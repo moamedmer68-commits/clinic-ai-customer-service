@@ -25,3 +25,25 @@ data/patient_accounts.sqlite3-*
 
 # Local pytest artifacts; keep test scratch output inside the project but out of Git
 dev/test-artifacts/pytest/
+
+
+# React/Vite frontend build artifacts and local frontend secrets
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Gemini-specific FAQ embeddings are stored separately from any legacy provider index
+data/faq_index_gemini/
+
+# Isolated synthetic patient demo database and local-only demo runtime data
+runtime-data-demo/
+
+# Local browser-test output
+frontend/test-results/
+frontend/playwright-report/
+
+# Local Python virtual environment and generated test cache
+.venv/
+.pytest_cache/

@@ -1,0 +1,10 @@
+# Historical notebook environment only; install in a separate virtualenv.
+# Not part of the CareDesk Gemini application.
+langchain-core==0.3.45
+langchain-openai==0.3.9
+langchain-groq==0.2.4
+langgraph==0.2.70
+pydantic==2.10.6
+pandas==2.2.3
+python-dotenv==1.0.1
+ipykernel==6.29.5

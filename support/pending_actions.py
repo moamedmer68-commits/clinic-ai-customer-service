@@ -237,11 +237,17 @@ def cancel_pending_action(thread_ref: str, outcome: str = "Patient declined conf
         return cursor.rowcount == 1
 
 
-def format_pending_action(action: dict[str, Any]) -> str:
+def format_pending_action(action: dict[str, Any], arabic: bool = False) -> str:
     payload = _deserialize(action) if "payload_json" in action else action
     details = payload["payload"]
     operation = payload["operation"]
     doctor = details["doctor_name"]
+    if arabic:
+        if operation == "book":
+            return f"حجز موعد مع {doctor} في {details['desired_date']}"
+        if operation == "cancel":
+            return f"إلغاء الموعد مع {doctor} في {details['date']}"
+        return f"تعديل الموعد مع {doctor} من {details['old_date']} إلى {details['new_date']}"
     if operation == "book":
         summary = f"book an appointment with {doctor} at {details['desired_date']}"
     elif operation == "cancel":
@@ -254,7 +260,7 @@ def format_pending_action(action: dict[str, Any]) -> str:
     return f"{operation.upper()}: {summary}"
 
 
-def build_prepare_tool(thread_ref: str):
+def build_prepare_tool(thread_ref: str, expected_operation: str | None = None, expected_slots: tuple[str, ...] | None = None, expected_doctors: tuple[str, ...] | None = None):
     """Build the only appointment-mutation-related tool the LLM is allowed to call."""
     @tool
     def prepare_appointment_change(
@@ -270,6 +276,8 @@ def build_prepare_tool(thread_ref: str):
     ) -> str:
         """Prepare a booking, cancellation, or reschedule for patient confirmation. This never mutates the appointment schedule."""
         try:
+            if expected_operation is not None and operation != expected_operation:
+                raise ValueError("Operation does not match the routed patient request")
             if operation == "book":
                 payload = {"doctor_name": doctor_name, "desired_date": appointment_date}
             elif operation == "cancel":
@@ -280,6 +288,15 @@ def build_prepare_tool(thread_ref: str):
                     "old_date": old_appointment_date,
                     "new_date": new_appointment_date,
                 }
+            if expected_doctors is not None and (len(expected_doctors) != 1 or doctor_name not in expected_doctors):
+                raise ValueError("Doctor must match the explicit patient request")
+            if expected_slots is not None:
+                validated = validate_action(operation, payload)
+                proposed_slots = ((validated["desired_date"],) if operation == "book" else
+                                  (validated["date"],) if operation == "cancel" else
+                                  (validated["old_date"], validated["new_date"]))
+                if proposed_slots != expected_slots:
+                    raise ValueError("Appointment times must match the explicit patient request")
             action, created = create_pending_action(thread_ref, operation, payload)
         except (ValueError, TypeError) as exc:
             return f"No action was prepared. Ask for the missing or correctly formatted details: {exc}."

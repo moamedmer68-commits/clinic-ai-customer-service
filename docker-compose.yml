@@ -20,19 +20,20 @@ services:
       dockerfile: Dockerfile
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8003"]
     environment:
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in the deployment environment}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in the deployment environment}
       API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?Set a strong API_ACCESS_TOKEN in the deployment environment}
       ALLOW_UNAUTHENTICATED_LOCAL_DEV: "false"
-      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o}
-      OPENAI_REQUEST_TIMEOUT_SECONDS: ${OPENAI_REQUEST_TIMEOUT_SECONDS:-30}
-      OPENAI_MAX_RETRIES: ${OPENAI_MAX_RETRIES:-2}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-3.8-flash}
+      GEMINI_REQUEST_TIMEOUT_SECONDS: ${GEMINI_REQUEST_TIMEOUT_SECONDS:-30}
+      GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-2}
+      FAQ_EMBEDDING_MODEL: ${FAQ_EMBEDDING_MODEL:-gemini-embedding-001}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       APPOINTMENT_CSV_PATH: /app/runtime-data/doctor_availability.csv
       CLINIC_FAQ_PATH: /app/runtime-data/clinic_faq.json
       CHECKPOINT_DB_PATH: /app/runtime-data/conversations.sqlite3
       HANDOFF_DB_PATH: /app/runtime-data/human_handoffs.sqlite3
       PENDING_ACTION_DB_PATH: /app/runtime-data/pending_actions.sqlite3
-      FAQ_RAG_INDEX_PATH: /app/runtime-data/faq_index
+      FAQ_RAG_INDEX_PATH: /app/runtime-data/faq_index_gemini
       PATIENT_DATABASE_URL: ${PATIENT_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-clinic_app}:${POSTGRES_PASSWORD:-local-development-only-change-me}@db:5432/${POSTGRES_DB:-clinic_accounts}}
       PATIENT_AUTH_REQUIRED: ${PATIENT_AUTH_REQUIRED:-true}
       STAFF_REVIEW_TOKEN: ${STAFF_REVIEW_TOKEN:-}
@@ -67,6 +68,17 @@ services:
       ALLOW_UNAUTHENTICATED_LOCAL_DEV: "false"
     ports:
       - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
     depends_on:
       api:
         condition: service_healthy

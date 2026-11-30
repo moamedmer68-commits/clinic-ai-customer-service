@@ -523,3 +523,96 @@ Append a dated entry after each work session: phase, files changed, exact test c
 - Ruff is not installed in the current virtual environment, so no Ruff result is claimed and no dependency was added. The large historical `requirements.txt` was not pruned because `setup.py` consumes it as `install_requires` and it may serve notebooks/experiments or downstream installs. Runtime dependencies remain separately pinned in `requirements-runtime.txt`.
 - No broad module moves or agent/prompt changes were made because Docker COPY paths and tests rely on the existing module layout, and the audit did not establish safe redundant agent layers. Arabic UI encoding repair is deferred to a focused change.
 - No commit, push, reset, deletion, secret access, or real-patient-data use. Full refactor is not complete; next priority is reconciling registration behavior and account tests, then rerunning validation.
+
+
+---
+
+## Approved next development cycle — 2026-11-29
+
+The owner approved a new post-baseline cycle covering authentication test repair, a My Clinic-inspired React frontend, Gemini migration, synthetic demo accounts, and a controlled dependency/repository cleanup.
+
+**Execution plan:** `docs/DEVELOPMENT_PLAN_2026-11-29.md`
+**Phase checklist:** `docs/PHASE_2_5_UI_GEMINI_PLAN.md`
+**Active branch:** `feat/phase-2-5-gemini-ui-redesign`
+
+### Decisions superseding older provider guidance
+- The older instruction to keep OpenAI is superseded by the owner's 2026-11-29 Gemini migration decision.
+- Chat default: `gemini-3.8-flash` (configurable as `GEMINI_CHAT_MODEL`).
+- Embedding default: `gemini-embedding-001` (configurable as `FAQ_EMBEDDING_MODEL`).
+- API key: `GEMINI_API_KEY`, backend only.
+- The earlier suggested `gemini-2.5-flash` is restricted for new projects and scheduled for shutdown/routing changes effective 2026-12-01; `text-embedding-004` is deprecated. Do not ship either as the new default.
+- Keep direct patient self-registration, Patient ID issuance, bearer sessions, session expiry/revocation, throttling, and cross-patient isolation.
+
+### Actual baseline evidence — 2026-11-29
+- Repository: `doctor-appoitment-multiagent`.
+- Branch created from clean `chore/organize-project-structure`: `feat/phase-2-5-gemini-ui-redesign`.
+- Python 3.12.13.
+- Full baseline pytest: **126 passed, 10 failed**.
+- All 10 failures are in `tests/test_patient_accounts.py`; tests still expect the obsolete manual staff-review flow (HTTP 202/pending-review), while current product code implements the approved direct-registration flow (HTTP 201 and automatic patient session). Repair tests to match the approved product behaviour; do not reintroduce staff approval.
+- A dry-run dependency resolution confirmed `langchain-google-genai==2.0.11` is compatible with the current pinned LangChain/LangGraph core versions and protobuf 5.29.3. This was a dry-run only; the environment has not been changed by that check.
+
+### Phase 2.5 work order
+1. Repair outdated patient-account tests and add patient-execution endpoint coverage.
+2. Inspect the five My Clinic reference screenshots and HTML prototype; build the shared React + TypeScript + Vite Sign In / Create Account UI with RTL/LTR and responsive behaviour.
+3. Add a patient-bearer-only execution endpoint for the browser; keep service API credentials server-side and preserve the existing service-authenticated route.
+4. Replace runtime OpenAI chat calls with Gemini and preserve LangGraph/tool behaviour.
+5. Replace OpenAI embeddings with Gemini; rebuild a separate model-specific index only from approved non-empty FAQ content.
+6. Create two synthetic patient demo accounts in a separate local demo database and verify account isolation before privately sharing credentials.
+7. Audit dependencies and clean only proven-unused packages/generated artifacts; preserve data, tests, fixtures, user files, and untracked work.
+
+**Acceptance gate:** all tests pass; frontend design is accepted by the owner; Arabic/English and responsive UI pass; patient sessions are enforced without browser secrets; Gemini chat and embeddings pass mocked and live checks; no OpenAI/Gemini vectors are mixed; no commit, push, merge, or deployment without owner approval.
+
+
+### Phase 2.5 implementation update — 2026-11-29
+
+**Completed in the active branch**
+- Corrected the 10 obsolete patient-account tests to match direct self-registration; added a patient-only browser execution route with bearer-session and Patient ID checks.
+- Full pytest: **141 passed**. Focused auth/provider/RAG/API suite: **57 passed**.
+- Added the first React + TypeScript + Vite patient UI under `frontend/`, including shared Sign In/Create Account screens and authenticated chat shell, bilingual strings, RTL/LTR direction, and responsive styling based on the five My Clinic reference pages.
+- Replaced runtime chat provider factory and FAQ embedding provider with LangChain Google Gemini. Defaults: `gemini-3.8-flash` and `gemini-embedding-001`; keys stay server-side.
+- Isolated Gemini FAQ vectors under `data/faq_index_gemini`; the empty canonical FAQ corpus was not indexed.
+- Updated runtime requirements, CI, Compose, .env.example, and operational docs.
+- Frontend TypeScript/Vite build: PASS; npm audit: **0 vulnerabilities**.
+- Python compileall: PASS; pip check: PASS; Docker Compose config: PASS.
+
+**Still open**
+- Owner's visual review and browser/manual accessibility acceptance.
+- Live Gemini API smoke test after the owner adds `GEMINI_API_KEY` to the ignored local `.env`.
+- Live embedding dimension/index test (requires key and clinic-approved FAQ content).
+- Two isolated synthetic demo accounts.
+- Full repository/dependency cleanup and final diff review.
+
+No commit, push, merge, or deployment has been performed.
+
+
+## Workstream 2 — Browser verification update (2026-11-29)
+
+- Improved the light theme, contrast, mobile controls and Arabic typography; removed external font requests.
+- Patient profile is no longer read from a browser cache. Restored sessions must pass /patients/me before the portal is displayed.
+- Sign-out clears local state immediately and aborts outstanding chat requests; late responses are discarded. API requests have bounded timeouts. The backend contract is unchanged.
+- Added accessible password labels, keyboard focus styling, IME-aware message submission and reduced-motion handling.
+- Structured text blocks from Gemini-compatible API responses are rendered as text.
+- Playwright browser tests in Microsoft Edge: 7 passed, including 1280/800/360px layouts, RTL/LTR, registration validation, mocked authentication/chat/logout, stale session removal, password visibility, and late response isolation.
+- TypeScript and Vite production build: PASS. npm audit: 0 known vulnerabilities.
+- Browser API calls were mocked with synthetic data; no live Gemini test or permanent demo-account creation occurred.
+- Remaining gate: owner visual approval, real backend browser integration, and a live Gemini test in the corresponding later workstream.
+- Run browser checks locally from frontend with npm run test:ui (Microsoft Edge installed). No commit or push.
+
+
+## Latest Phase 2.5 execution status — 2026-11-29
+
+The six workstreams have been implemented locally. See [execution and acceptance report](docs/PHASE_2_5_EXECUTION_REPORT_2026-11-29.md) for the authoritative current result. The previous 141-test and legacy SDK results are historical; the updated suite has 146 passing tests and the actual backend browser authentication check passed for both synthetic demo accounts. Runtime now uses langchain-google-genai 4.5.3 / google-genai 3.6.1 / LangGraph 1.2.24. Cleanup and isolated demo account creation are complete. Live Gemini generation/embeddings and approved-content indexing cannot be marked complete until a valid local GEMINI_API_KEY and approved FAQ content are supplied; owner visual acceptance is also pending. No commit, push, or deployment.
+
+
+### 2026-11-29 - Phase 3 React bilingual patient experience
+- Branch: `feat/phase-3-bilingual-patient-experience`; prior uncommitted Phase 2.5 changes preserved.
+- Language persistence, localized safe errors, masked patient ID and mixed-direction chat implemented.
+- Verified: 9 mocked browser tests, 146 Python tests, frontend build, pip check and git diff check passed. Two existing LangGraph deprecation warnings; CRLF notices only.
+- Manual owner acceptance and real Gemini acceptance remain pending. See `docs/PHASE_3_BILINGUAL_PATIENT_EXPERIENCE.md`. No commit or push. Next planned phase: Phase 4 agent workflow safety.
+
+
+### 2026-11-29 - Phase 4 workflow safety hardening
+- Branch: `feat/phase-4-workflow-safety-hardening`; prior uncommitted changes retained.
+- Added deterministic doctor/date/operation checks, stored-proposal confirmation, no-proposal rejection, unseen-proposal cancellation, prompt identity minimization, Arabic clarification and urgent escalation handling.
+- Full pytest: 159 passed, 2 existing deprecation warnings; compileall, pip check and git diff check passed.
+- Live Gemini and clinical/production acceptance remain pending. See `docs/PHASE_4_WORKFLOW_SAFETY.md` for limitations and verification. No commit or push. Next: Phase 5 approved data.

@@ -9,7 +9,7 @@
 
 ## 1. Agreed decisions â€” do not change without approval
 
-1. **LLM provider:** Keep OpenAI. Do not migrate to Gemini or change the model/provider as part of this work.
+1. **Historical LLM decision (superseded 2026-11-29):** The earlier plan kept OpenAI. The owner has now approved a Gemini migration. Follow `docs/DEVELOPMENT_PLAN_2026-11-29.md`: `gemini-3.8-flash` for chat and `gemini-embedding-001` for text embeddings because the earlier selected Gemini 2.5 Flash / text-embedding-004 models are no longer safe targets for a new integration.
 2. **New patients:** A first-time user can register through the application.
 3. **Patient ID:** The system generates a unique Patient ID only after the registration/identity-verification flow succeeds. Typing an arbitrary number is not identity verification.
 4. **Identity verification:** The product owner explicitly chose NO identity verification for self-registration (2026-10-24). No email/SMS OTP or staff approval is required. This decision is recorded, but implementation is INCOMPLETE until the API, UI, and tests support direct registration, unique Patient ID issuance, and automatic sign-in. Authentication, password hashing, session controls, and per-patient authorization remain mandatory.
@@ -337,3 +337,17 @@ After Phase 0 passes, start Phase 1 by agreeing the registration fields and iden
 - Verification currently FAILS: the focused account/UI suite reports 11 failed and 7 passed because tests/test_patient_accounts.py and related tests still assert the previous pending-review/staff-approval workflow. These tests must be rewritten to verify the new approved product decision before this phase can be accepted. Do not mark Phase 1 complete.
 - Arabic onboarding strings in streamlit_ui.py are already mojibake in the current file; this change did not attempt a broad encoding rewrite. Repair Arabic copy safely as a separate targeted edit.
 - The API/UI service health is not evidence of a working OpenAI response. Phase 0 remains blocked by the documented OpenAI 429 insufficient_quota / credit_balance_exhausted issue. No .env secrets or real patient data accessed; no commit/push/reset.
+
+
+### 2026-11-29 - Phase 3 React bilingual patient experience
+- Branch: `feat/phase-3-bilingual-patient-experience`; prior uncommitted Phase 2.5 changes preserved.
+- Language persistence, localized safe errors, masked patient ID and mixed-direction chat implemented.
+- Verified: 9 mocked browser tests, 146 Python tests, frontend build, pip check and git diff check passed. Two existing LangGraph deprecation warnings; CRLF notices only.
+- Manual owner acceptance and real Gemini acceptance remain pending. See `docs/PHASE_3_BILINGUAL_PATIENT_EXPERIENCE.md`. No commit or push. Next planned phase: Phase 4 agent workflow safety.
+
+
+### 2026-11-29 - Phase 4 workflow safety hardening
+- Branch: `feat/phase-4-workflow-safety-hardening`; prior uncommitted changes retained.
+- Added deterministic doctor/date/operation checks, stored-proposal confirmation, no-proposal rejection, unseen-proposal cancellation, prompt identity minimization, Arabic clarification and urgent escalation handling.
+- Full pytest: 159 passed, 2 existing deprecation warnings; compileall, pip check and git diff check passed.
+- Live Gemini and clinical/production acceptance remain pending. See `docs/PHASE_4_WORKFLOW_SAFETY.md` for limitations and verification. No commit or push. Next: Phase 5 approved data.

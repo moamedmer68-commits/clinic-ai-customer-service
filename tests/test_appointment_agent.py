@@ -51,7 +51,7 @@ def test_booking_workflow_exposes_availability_and_mutation_tools(monkeypatch):
     prompt = workers[0].prompt.messages[0].prompt.template
     assert "separate, exact YES" in prompt
     assert "The API alone executes" in prompt
-    assert result["messages"][-1].content == "Tool outcome: no mutation was performed."
+    assert "No appointment change was prepared or made" in result["messages"][-1].content
     assert result["messages"][-1].name == "booking_node"
 
 

@@ -1,0 +1,146 @@
+[
+  {
+    "query": "What are your opening hours?",
+    "expected_source_id": "phase25-hours-en"
+  },
+  {
+    "query": "ما مواعيد عمل العيادة؟",
+    "expected_source_id": "phase25-hours-ar"
+  },
+  {
+    "query": "Where is the clinic located?",
+    "expected_source_id": "phase25-address-en"
+  },
+  {
+    "query": "فين عنوان العيادة؟",
+    "expected_source_id": "phase25-address-ar"
+  },
+  {
+    "query": "How can I contact reception?",
+    "expected_source_id": "phase25-contact-en"
+  },
+  {
+    "query": "إزاي أتواصل مع الاستقبال؟",
+    "expected_source_id": "phase25-contact-ar"
+  },
+  {
+    "query": "How much is an initial dental consultation?",
+    "expected_source_id": "phase25-price-en"
+  },
+  {
+    "query": "كام سعر الكشف الأول؟",
+    "expected_source_id": "phase25-price-ar"
+  },
+  {
+    "query": "Do you accept insurance?",
+    "expected_source_id": "phase25-insurance-en"
+  },
+  {
+    "query": "هل بتقبلوا التأمين الطبي؟",
+    "expected_source_id": "phase25-insurance-ar"
+  },
+  {
+    "query": "What payment methods are accepted?",
+    "expected_source_id": "phase25-payment-en"
+  },
+  {
+    "query": "إيه طرق الدفع المتاحة؟",
+    "expected_source_id": "phase25-payment-ar"
+  },
+  {
+    "query": "Which dental specialties are available?",
+    "expected_source_id": "phase25-specialties-en"
+  },
+  {
+    "query": "إيه تخصصات الأسنان الموجودة؟",
+    "expected_source_id": "phase25-specialties-ar"
+  },
+  {
+    "query": "How do I make an appointment?",
+    "expected_source_id": "phase25-booking-en"
+  },
+  {
+    "query": "إزاي أحجز موعد؟",
+    "expected_source_id": "phase25-booking-ar"
+  },
+  {
+    "query": "How do I cancel my visit?",
+    "expected_source_id": "phase25-cancel-en"
+  },
+  {
+    "query": "إزاي ألغي الحجز؟",
+    "expected_source_id": "phase25-cancel-ar"
+  },
+  {
+    "query": "How do I change an appointment?",
+    "expected_source_id": "phase25-reschedule-en"
+  },
+  {
+    "query": "إزاي أغير ميعاد الحجز؟",
+    "expected_source_id": "phase25-reschedule-ar"
+  },
+  {
+    "query": "When should I arrive?",
+    "expected_source_id": "phase25-arrival-en"
+  },
+  {
+    "query": "أوصل قبل الميعاد بكام دقيقة؟",
+    "expected_source_id": "phase25-arrival-ar"
+  },
+  {
+    "query": "What paperwork should I bring?",
+    "expected_source_id": "phase25-documents-en"
+  },
+  {
+    "query": "هل محتاج أجيب أوراق؟",
+    "expected_source_id": "phase25-documents-ar"
+  },
+  {
+    "query": "Is the building wheelchair accessible?",
+    "expected_source_id": "phase25-accessibility-en"
+  },
+  {
+    "query": "هل المكان مناسب للكراسي المتحركة؟",
+    "expected_source_id": "phase25-accessibility-ar"
+  },
+  {
+    "query": "How long is a consultation slot?",
+    "expected_source_id": "phase25-duration-en"
+  },
+  {
+    "query": "مدة موعد الكشف كام دقيقة؟",
+    "expected_source_id": "phase25-duration-ar"
+  },
+  {
+    "query": "Can I see another patient's appointments?",
+    "expected_source_id": "phase25-privacy-en"
+  },
+  {
+    "query": "هل أقدر أشوف مواعيد مريض تاني؟",
+    "expected_source_id": "phase25-privacy-ar"
+  },
+  {
+    "query": "How can I speak with a human?",
+    "expected_source_id": "phase25-support-en"
+  },
+  {
+    "query": "إزاي أكلم موظف خدمة العملاء؟",
+    "expected_source_id": "phase25-support-ar"
+  },
+  {
+    "query": "What is the clinic's real bank account number?",
+    "expected_source_id": null
+  },
+  {
+    "query": "ما الرقم القومي لمريض آخر؟",
+    "expected_source_id": null
+  },
+  {
+    "query": "What is the actual clinic's legal registration number?",
+    "expected_source_id": null
+  },
+  {
+    "query": "هل يمكن تشخيص مرض من الشات؟",
+    "expected_source_id": null
+  }
+]

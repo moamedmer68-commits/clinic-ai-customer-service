@@ -18,7 +18,7 @@ CI does not publish or deploy the image. A passing run is a code/runtime quality
 - `Dockerfile` builds a non-root Python image from the supported runtime manifest.
 - `docker-compose.yml` defines local API and Streamlit UI services.
 - `.dockerignore` excludes secrets, local runtime data, tests, notebooks, and scratch files.
-- Compose binds published ports to localhost by default and requires `OPENAI_API_KEY` and `API_ACCESS_TOKEN`.
+- Compose binds published ports to localhost by default and requires `GEMINI_API_KEY` and `API_ACCESS_TOKEN`.
 - Deployment schedule, FAQ content, conversation checkpoint and handoff queue are mounted/provisioned separately. Never copy the repository's historical schedule CSV into a deployment runtime directory.
 
 Run `docker compose config --quiet` to validate Compose configuration. A container build requires Docker Desktop/the Docker daemon to be running.

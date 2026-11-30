@@ -12,7 +12,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 Place it in an untracked local .env file and share the same value with the API and Streamlit processes. Never commit .env or include the token in build arguments, logs, screenshots, or support tickets.
 
-The /health/live endpoint reports process liveness. /health/ready and /health fail when model dependencies or required API security configuration are missing. Request IDs are restricted to a safe character set; all responses disable caching. OpenAI requests have bounded timeout and retry configuration.
+The /health/live endpoint reports process liveness. /health/ready and /health fail when model dependencies or required API security configuration are missing. Request IDs are restricted to a safe character set; all responses disable caching. Gemini requests have bounded timeout and retry configuration.
 
 The shared API token is a prototype service credential, not patient authentication or role-based authorization. Do not expose the service to the public Internet without HTTPS via a reverse proxy, proper end-user authentication/authorization, rate limiting, and an operator-approved privacy/security design.
 
@@ -37,7 +37,7 @@ Required host setup before running docker compose up --build:
 1. For a disposable local demo only, run `deployment/prepare_demo_data.ps1`. It copies clearly labelled fake FAQ and appointment slots into ignored `runtime-data/`, requires explicit confirmation, and refuses to overwrite an existing runtime-data directory. Read `deployment/demo_data/README.md` first.
 2. For a real-clinic deployment, do not use the demo kit. Create runtime-data/clinic_faq.json from facts explicitly approved by the clinic owner, or copy deployment/clinic_faq.example.json and replace all placeholders with reviewed facts.
 3. Provision runtime-data/doctor_availability.csv only from an approved, current clinic source. Do not copy the historical repository CSV or synthetic demo CSV into a real-clinic deployment.
-4. Set OPENAI_API_KEY and a strong API_ACCESS_TOKEN in the local .env file or deployment secret store; never commit secrets.
+4. Set GEMINI_API_KEY and a strong API_ACCESS_TOKEN in the local .env file or deployment secret store; never commit secrets.
 5. Ensure the mounted runtime-data/ is writable by the container user and adequately backed up.
 
 Compose binds the API and UI ports to 127.0.0.1 by default. The image excludes .env, tests, notebooks, scratch files, and appointment CSV data. It runs as an unprivileged user. Runtime data is mounted outside the image so it can be provisioned and persisted independently.
@@ -83,3 +83,16 @@ The repository is still a prototype. Remaining release blockers include:
 - Staff review is currently protected by a shared STAFF_REVIEW_TOKEN rather than individual staff accounts/RBAC. This is a development scaffold, not a production staff identity system. Configure a strong unique secret locally and never expose the review routes publicly.
 - Streamlit now provides bilingual patient registration/sign-in and sends the patient bearer session for authenticated chat. Manual desktop/mobile, keyboard/accessibility, and live model acceptance remain outstanding. The staff review flow still uses a shared STAFF_REVIEW_TOKEN rather than individual staff identities/RBAC.
 - Remaining before production: database migrations and managed PostgreSQL configuration, staff identity/RBAC, edge/IP rate limiting beyond the per-email login throttle, password reset/account recovery, email/phone verification of contact details as clinic policy requires, CSRF/browser-session considerations, privacy/retention/audit review, security/load testing, backups/restore, and clinic approval. No real patient data should be used for tests.
+
+
+## 2026-11-29 update — patient portal and Gemini migration
+
+This section supersedes the older Phase 2 status notes above where they conflict with the current product decision.
+
+- Patient registration is direct self-registration: a successful registration creates an approved patient account, a unique 8-digit Patient ID, and a bearer session. There is no OTP or manual staff approval step in the patient sign-up flow.
+- The existing `POST /execute` remains service-token protected for trusted clients. The browser-facing `POST /patient/execute` requires a valid patient bearer session and checks that the supplied Patient ID belongs to that session. It does not accept or expose the service API token.
+- The new React + TypeScript + Vite patient UI is in `frontend/`. Streamlit remains a temporary fallback while the owner reviews the new UI.
+- Runtime chat and semantic embeddings now use the Google Gemini LangChain integration. Defaults are `gemini-3.8-flash` and `gemini-embedding-001`, configured by `GEMINI_CHAT_MODEL` and `FAQ_EMBEDDING_MODEL`. The `GEMINI_API_KEY` is server-side only.
+- Gemini vectors use a separate `faq_index_gemini` directory. The canonical FAQ file is still empty; no index is generated until clinic-approved content is supplied.
+- Automated suite: 141 passed. Frontend build, npm audit (0 vulnerabilities), pip check, compileall, and Compose configuration validation passed.
+- Not yet accepted: manual browser/accessibility review, live Gemini API call (the local environment still needs a valid Gemini key), synthetic demo accounts, and production security/privacy approval.

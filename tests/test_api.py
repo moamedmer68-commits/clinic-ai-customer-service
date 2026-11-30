@@ -43,7 +43,7 @@ class EscalationGraph:
 
 
 def test_health_reports_missing_configuration_without_exposing_details(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with TestClient(create_app()) as client:
         response = client.get("/health", headers={"X-Request-ID": "health-check"})
     assert response.status_code == 503
@@ -55,7 +55,7 @@ def test_health_reports_missing_configuration_without_exposing_details(monkeypat
 
 
 def test_liveness_does_not_depend_on_model_or_api_token(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("API_ACCESS_TOKEN", raising=False)
     with TestClient(create_app()) as client:
         response = client.get("/health/live")
@@ -64,7 +64,7 @@ def test_liveness_does_not_depend_on_model_or_api_token(monkeypatch):
 
 
 def test_readiness_requires_graph_and_token(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("API_ACCESS_TOKEN", raising=False)
     with TestClient(create_app()) as client:
         unavailable = client.get("/health/ready")
@@ -79,7 +79,7 @@ def test_readiness_requires_graph_and_token(monkeypatch):
 
 
 def test_execute_requires_configured_api_token(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("API_ACCESS_TOKEN", raising=False)
     monkeypatch.delenv("ALLOW_UNAUTHENTICATED_LOCAL_DEV", raising=False)
     with TestClient(create_app()) as client:
@@ -91,7 +91,7 @@ def test_execute_requires_configured_api_token(monkeypatch):
 
 
 def test_execute_rejects_invalid_api_token(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("API_ACCESS_TOKEN", "configured-test-token")
     with TestClient(create_app()) as client:
         response = client.post(
@@ -108,7 +108,7 @@ def test_execute_rejects_invalid_api_token(monkeypatch):
 
 
 def test_execute_valid_request_uses_hashed_thread_and_consistent_response(authorized_test_client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     graph = SuccessfulGraph()
     with authorized_test_client(create_app()) as client:
         client.app.state.graph = graph
@@ -127,7 +127,7 @@ def test_execute_valid_request_uses_hashed_thread_and_consistent_response(author
 
 
 def test_execute_invalid_payload_has_safe_validation_contract(authorized_test_client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with authorized_test_client(create_app()) as client:
         response = client.post("/execute", json={"id_number": 12, "messages": ""})
     assert response.status_code == 422
@@ -139,7 +139,7 @@ def test_execute_invalid_payload_has_safe_validation_contract(authorized_test_cl
 
 
 def test_execute_graph_failure_returns_safe_500(authorized_test_client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with authorized_test_client(create_app()) as client:
         client.app.state.graph = FailingGraph()
         response = client.post("/execute", json={"id_number": 1234567, "messages": "hello"})
@@ -151,7 +151,7 @@ def test_execute_graph_failure_returns_safe_500(authorized_test_client, monkeypa
 
 
 def test_execute_serializes_json_compatible_message_content(authorized_test_client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with authorized_test_client(create_app()) as client:
         client.app.state.graph = StructuredMessageGraph()
         response = client.post("/execute", json={"id_number": 1234567, "messages": "hello"})
@@ -160,7 +160,7 @@ def test_execute_serializes_json_compatible_message_content(authorized_test_clie
 
 
 def test_execute_returns_handoff_status_for_frontend(authorized_test_client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with authorized_test_client(create_app()) as client:
         client.app.state.graph = EscalationGraph()
         response = client.post("/execute", json={"id_number": 1234567, "messages": "connect me to a person"})
@@ -173,7 +173,7 @@ def test_execute_returns_handoff_status_for_frontend(authorized_test_client, mon
 
 
 def test_local_unauthenticated_mode_requires_explicit_opt_in(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("API_ACCESS_TOKEN", raising=False)
     monkeypatch.setenv("ALLOW_UNAUTHENTICATED_LOCAL_DEV", "true")
     monkeypatch.setenv("PATIENT_AUTH_REQUIRED", "false")
@@ -205,7 +205,7 @@ class CheckpointingGraph:
 def test_api_executes_only_the_stored_pending_action_after_exact_confirmation(
     authorized_test_client, monkeypatch, tmp_path
 ):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("PENDING_ACTION_DB_PATH", str(tmp_path / "pending.sqlite3"))
     patient_id = 9123456
     session_id = "approval-session"
@@ -250,7 +250,7 @@ def test_api_executes_only_the_stored_pending_action_after_exact_confirmation(
 
 
 def test_api_does_not_execute_ambiguous_confirmation(authorized_test_client, monkeypatch, tmp_path):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("PENDING_ACTION_DB_PATH", str(tmp_path / "pending.sqlite3"))
     patient_id = 9123456
     session_id = "ambiguous-session"
@@ -283,7 +283,7 @@ def test_api_does_not_execute_ambiguous_confirmation(authorized_test_client, mon
 
 
 def test_api_confirmation_is_scoped_to_patient_and_session(authorized_test_client, monkeypatch, tmp_path):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("PENDING_ACTION_DB_PATH", str(tmp_path / "pending.sqlite3"))
     patient_id = 9123456
     original_session = "original-session"
@@ -306,14 +306,15 @@ def test_api_confirmation_is_scoped_to_patient_and_session(authorized_test_clien
 
     assert response.status_code == 200
     assert calls == []
-    assert graph.calls  # Without the matching scoped pending action, normal conversation handling is used.
+    assert graph.calls == []  # A standalone confirmation without a matching proposal never reaches the model.
+    assert "No pending appointment action" in response.json()["messages"][-1]["content"]
     assert get_pending_action(thread_ref) is not None
 
 
 def test_api_negative_confirmation_cancels_pending_action_without_mutating(
     authorized_test_client, monkeypatch, tmp_path
 ):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("PENDING_ACTION_DB_PATH", str(tmp_path / "pending.sqlite3"))
     patient_id = 9123456
     session_id = "reject-session"
@@ -343,7 +344,7 @@ def test_api_negative_confirmation_cancels_pending_action_without_mutating(
 def test_confirmed_api_action_books_only_in_an_isolated_synthetic_schedule(
     authorized_test_client, monkeypatch, tmp_path
 ):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("PENDING_ACTION_DB_PATH", str(tmp_path / "pending.sqlite3"))
     sample_schedule = Path(__file__).resolve().parents[1] / "deployment" / "demo_data" / "doctor_availability.csv"
     original_bytes = sample_schedule.read_bytes()

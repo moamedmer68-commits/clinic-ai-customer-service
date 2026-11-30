@@ -28,7 +28,8 @@ from security_controls import (
 
 load_dotenv()
 
-from agent import DoctorAppointmentAgent
+from agent import DoctorAppointmentAgent, _is_arabic, _escalate
+from support.handoff import detect_escalation_trigger
 from data_models.models import DateTimeModel, IdentificationNumberModel
 from support.pending_actions import (
     cancel_pending_action,
@@ -106,8 +107,8 @@ def _error_response(request: Request, status_code: int, code: str, message: str,
 
 
 def _build_graph() -> tuple[object, sqlite3.Connection]:
-    if not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError("OPENAI_API_KEY is not configured")
+    if not os.getenv("GEMINI_API_KEY"):
+        raise RuntimeError("GEMINI_API_KEY is not configured")
     db_path = Path(os.getenv("CHECKPOINT_DB_PATH", "data/conversations.sqlite3"))
     db_path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(str(db_path), check_same_thread=False, timeout=10)
@@ -171,7 +172,7 @@ def _record_pending_turn(graph, config: dict, user_text: str, answer: str) -> di
         # A successful appointment write must not be re-executed just because
         # persisting the displayed response failed. The action has already been
         # claimed and finalized in the pending-action database.
-        logger.exception("Could not persist deterministic confirmation turn")
+        logger.error("Could not persist deterministic confirmation turn")
     return {
         "messages": [
             HumanMessage(content=user_text),
@@ -399,20 +400,24 @@ def create_app() -> FastAPI:
         logger.info("Patient account deactivated by staff", extra={"request_id": request.state.request_id})
         return {"status": "deactivated", "patient": _safe_account(account), "request_id": request.state.request_id}
 
+    # Public browser entry point: patient bearer authentication is mandatory here.
+    # The legacy /execute route remains protected by the service API key middleware.
+    @api.post("/patient/execute")
     @api.post("/execute")
     def execute_agent(user_input: UserQuery, request: Request):
         graph = request.app.state.graph
         authenticated_patient = None
-        if os.getenv("PATIENT_AUTH_REQUIRED", "true").strip().lower() == "true":
+        requires_patient_auth = (
+            request.url.path == "/patient/execute"
+            or os.getenv("PATIENT_AUTH_REQUIRED", "true").strip().lower() == "true"
+        )
+        if requires_patient_auth:
             with _db_session(request) as db:
                 authenticated_patient = account_for_token(db, _bearer_token(request))
             if authenticated_patient is None:
                 return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
             if str(user_input.id_number) != str(authenticated_patient.patient_id):
                 return _error_response(request, 403, "patient_identity_mismatch", "The requested patient does not match the authenticated account.")
-        if graph is None:
-            logger.error("Agent request rejected because graph is unavailable", extra={"request_id": request.state.request_id})
-            return _error_response(request, 503, "service_unavailable", "Service dependencies are unavailable.")
         session_id = user_input.session_id or str(uuid4())
         thread_id = make_thread_id(user_input.id_number, session_id)
         config = {"recursion_limit": 20, "configurable": {"thread_id": thread_id}}
@@ -420,12 +425,28 @@ def create_app() -> FastAPI:
         try:
             with request.app.state.invoke_lock:
                 pending = get_pending_action(thread_id)
-                if pending is not None:
-                    decision = classify_confirmation(user_input.messages)
+                decision = classify_confirmation(user_input.messages)
+                arabic = _is_arabic(user_input.messages)
+                sensitive = detect_escalation_trigger(user_input.messages) == "sensitive_medical_request"
+                if sensitive:
+                    if pending is not None:
+                        cancel_pending_action(thread_id, "Sensitive medical request interrupted confirmation")
+                    case, support = _escalate([HumanMessage(content=user_input.messages)], "sensitive_medical_request", thread_id, user_input.messages)
+                    advice = ("لو عندك صعوبة في التنفس أو نزيف شديد، اطلب الطوارئ فورًا ولا تنتظر رد الدعم. " if arabic
+                              else "If you have trouble breathing or severe bleeding, seek emergency care now. Do not wait for support. ")
+                    answer = advice + support
+                    response = _record_pending_turn(graph, config, user_input.messages, answer) if graph is not None else {
+                        "messages": [AIMessage(content=answer)]}
+                    response.update({"escalation_status": case["status"] if case else "failed",
+                                     "escalation_case_id": case["case_id"] if case else "",
+                                     "escalation_trigger": "sensitive_medical_request"})
+                elif graph is None:
+                    return _error_response(request, 503, "service_unavailable", "Service dependencies are unavailable.")
+                elif pending is not None:
                     if decision == "affirmative":
                         claimed = claim_pending_action(thread_id)
                         if claimed is None:
-                            answer = "No pending appointment action is available to confirm. No appointment change was made."
+                            answer = ("لا يوجد إجراء معلق للتأكيد. لم يتم تغيير أي موعد." if arabic else "No pending appointment action is available to confirm. No appointment change was made.")
                         else:
                             try:
                                 outcome = _perform_pending_action(claimed, user_input.id_number)
@@ -436,51 +457,59 @@ def create_app() -> FastAPI:
                                     outcome,
                                 )
                                 if success:
-                                    answer = f"Confirmed and completed: {format_pending_action(claimed)}."
+                                    answer = (f"تم التأكيد والتنفيذ: {format_pending_action(claimed, True)}." if arabic else f"Confirmed and completed: {format_pending_action(claimed)}.")
                                 else:
-                                    answer = (
-                                        "Your confirmation was received, but the appointment action could not be completed: "
-                                        f"{outcome}. No appointment change was reported as successful."
-                                    )
+                                    answer = ("وصل التأكيد، لكن تعذر إتمام الإجراء. لم يتم الإبلاغ عن نجاح أي تغيير." if arabic else
+                                              "Your confirmation was received, but the appointment action could not be completed. No appointment change was reported as successful.")
                             except Exception:
-                                logger.exception("Pending appointment action failed", extra={"request_id": request.state.request_id})
+                                logger.error("Pending appointment action failed", extra={"request_id": request.state.request_id})
                                 finish_pending_action(claimed["action_id"], "failed", "Internal action failure")
-                                answer = "Your confirmation was received, but the appointment action could not be completed. No success is being claimed."
+                                answer = ("وصل التأكيد، لكن تعذر التحقق من تنفيذ الإجراء. تحقق من الموعد قبل المحاولة مرة أخرى." if arabic else "Your confirmation was received, but execution could not be verified. Check the appointment before trying again. No success is being claimed.")
                     elif decision == "negative":
                         cancelled = cancel_pending_action(thread_id)
-                        answer = (
-                            "The pending appointment action was cancelled. No appointment change was made."
-                            if cancelled else
-                            "The pending appointment action could not be cancelled. No appointment change was made."
-                        )
+                        if arabic:
+                            answer = ("تم رفض الإجراء المعلق. لم يتم تغيير أي موعد." if cancelled else "تعذر رفض الإجراء المعلق. لم يتم تأكيد أي تغيير.")
+                        else:
+                            answer = (
+                                "The pending appointment action was cancelled. No appointment change was made."
+                                if cancelled else
+                                "The pending appointment action could not be cancelled. No appointment change was made."
+                            )
                     else:
-                        answer = (
-                            f"A pending action is awaiting confirmation: {format_pending_action(pending)}. "
-                            "No appointment change has been made. Reply with the exact message YES to confirm, "
-                            "or NO to decline. Other messages do not approve this action."
-                        )
+                        answer = (f"الإجراء المعلق: {format_pending_action(pending, True)}. لم يتم تغيير أي موعد. أرسل نعم للتأكيد أو لا للرفض." if arabic else
+                                  f"A pending action is awaiting confirmation: {format_pending_action(pending)}. "
+                                  "No appointment change has been made. Reply with the exact message YES to confirm, "
+                                  "or NO to decline. Other messages do not approve this action.")
+                    response = _record_pending_turn(graph, config, user_input.messages, answer)
+                elif decision in {"affirmative", "negative"}:
+                    answer = ("لا يوجد إجراء معلق. لم يتم تغيير أي موعد." if arabic else "No pending appointment action is available. No appointment change was made.")
                     response = _record_pending_turn(graph, config, user_input.messages, answer)
                 else:
-                    response = graph.invoke(
-                        {
-                            "messages": [HumanMessage(content=user_input.messages)],
-                            "id_number": user_input.id_number,
-                            "thread_ref": thread_id,
-                            "next": "",
-                            "query": "",
-                            "current_reasoning": "",
-                            "escalation_case_id": "",
-                            "escalation_status": "",
-                            "escalation_trigger": "",
-                        },
-                        config=config,
-                    )
+                    try:
+                        response = graph.invoke(
+                            {
+                                "messages": [HumanMessage(content=user_input.messages)],
+                                "id_number": user_input.id_number,
+                                "thread_ref": thread_id,
+                                "next": "",
+                                "query": "",
+                                "current_reasoning": "",
+                                "escalation_case_id": "",
+                                "escalation_status": "",
+                                "escalation_trigger": "",
+                            },
+                            config=config,
+                        )
+                    except Exception:
+                        # A failed generation must not leave an unseen proposal confirmable.
+                        cancel_pending_action(thread_id, "Proposal generation failed before response")
+                        raise
             messages = [
                 {"type": getattr(message, "type", "message"), "content": message.content}
                 for message in response.get("messages", [])
             ]
         except Exception:
-            logger.exception("Agent execution failed", extra={"request_id": request.state.request_id})
+            logger.error("Agent execution failed", extra={"request_id": request.state.request_id})
             return _error_response(request, 500, "agent_execution_failed", "The request could not be processed.")
         logger.info("Agent request completed", extra={"request_id": request.state.request_id})
         result_body = {"session_id": session_id, "messages": messages, "request_id": request.state.request_id}

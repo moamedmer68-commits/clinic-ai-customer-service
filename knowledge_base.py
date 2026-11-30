@@ -33,8 +33,8 @@ _STOPWORDS = {
     "how", "i", "in", "is", "it", "me", "my", "of", "on", "or", "our", "the", "to", "what",
     "when", "where", "which", "who", "with", "you", "your",
 }
-DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
-DEFAULT_INDEX_DIR = "data/faq_index"
+DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001"
+DEFAULT_INDEX_DIR = "data/faq_index_gemini"
 DEFAULT_TOP_K = 3
 DEFAULT_MIN_SCORE = 0.45
 
@@ -270,7 +270,11 @@ def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
     matrix = np.asarray(matrix, dtype=np.float32)
     if matrix.ndim != 2:
         raise ValueError("Embedding matrix must be two-dimensional")
+    if not np.isfinite(matrix).all():
+        raise ValueError("Embedding provider returned a non-finite vector")
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    if not np.isfinite(norms).all():
+        raise ValueError("Embedding provider returned a non-finite vector norm")
     if np.any(norms == 0):
         raise ValueError("Embedding provider returned a zero vector")
     return matrix / norms
@@ -278,11 +282,18 @@ def _normalize_rows(matrix: np.ndarray) -> np.ndarray:
 
 @lru_cache(maxsize=1)
 def get_default_embedding_model() -> EmbeddingModel:
-    """Return the configured OpenAI embedding model lazily."""
-    from langchain_openai import OpenAIEmbeddings
+    """Return the configured Gemini embedding model lazily."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    try:
+        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+    except ImportError as exc:
+        raise RuntimeError("langchain-google-genai is not installed") from exc
 
-    return OpenAIEmbeddings(
+    return GoogleGenerativeAIEmbeddings(
         model=os.getenv("FAQ_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
+        google_api_key=api_key,
     )
 
 

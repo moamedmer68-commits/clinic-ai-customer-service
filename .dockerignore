@@ -18,3 +18,12 @@ data/*
 !data/clinic_faq.json
 *.sqlite3
 *.sqlite3-*
+
+# Frontend development artifacts, isolated demo credentials/data and research
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.env*
+runtime-data-demo/
+dev/

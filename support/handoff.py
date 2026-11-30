@@ -217,7 +217,12 @@ def list_pending_handoffs(*, db_path: str | Path | None = None, limit: int = 50)
     return [dict(row) for row in rows]
 
 
-def format_handoff_response(case: dict[str, str]) -> str:
+def format_handoff_response(case: dict[str, str], arabic: bool = False) -> str:
+    if arabic:
+        return (
+            f"تم تسجيل طلبك في قائمة الدعم المحلية. رقم الحالة: {case['case_id']}. "
+            "الحالة بانتظار مراجعة بشرية؛ لم يصل رد من موظف حتى الآن."
+        )
     return (
         "I’ve escalated this request to the clinic support queue. "
         f"Your case ID is {case['case_id']}. "
@@ -226,7 +231,9 @@ def format_handoff_response(case: dict[str, str]) -> str:
     )
 
 
-def format_handoff_failure() -> str:
+def format_handoff_failure(arabic: bool = False) -> str:
+    if arabic:
+        return "تعذر تسجيل طلب الدعم. لم يتم التواصل مع موظف؛ تواصل مع العيادة مباشرة."
     return (
         "I’m unable to create the human-support case right now. "
         "No human has been contacted through the system. Please contact the clinic directly."
@@ -236,6 +243,15 @@ def format_handoff_failure() -> str:
 def detect_escalation_trigger(query: str) -> str | None:
     """Detect high-confidence user-requested or sensitive escalation signals."""
     normalized = re.sub(r"\s+", " ", query.casefold()).strip()
+    arabic = re.sub(r"[\u064b-\u065f\u0640]", "", normalized)
+    if re.search(r"صعوب[هة] (?:في )?التنفس|مش قادر اتنفس|اختناق|نزيف (?:شديد|غزير|مستمر)|(?:severe|heavy|uncontrolled) bleeding|difficulty breathing|can.t breathe|trouble breathing", arabic):
+        return "sensitive_medical_request"
+    if re.search(r"شكوى|شكوه|اشتكي|أشتكي", arabic):
+        return "complaint_requested"
+    if re.search(r"(?:اكلم|أكلم|اتكلم|أتكلم|حولني|تواصل|كلم).{0,35}(?:موظف|بشري|شخص|الاستقبال|خدمة العملاء)", arabic):
+        return "human_requested"
+    if re.search(r"(?:الم|ألم|وجع|تورم).{0,15}(?:شديد|قوي)|(?:شديد|قوي).{0,15}(?:الم|ألم|وجع|تورم)", arabic):
+        return "sensitive_medical_request"
     if re.search(r"\b(speak|talk|connect|transfer)\b.{0,40}\b(human|person|representative|operator|manager)\b", normalized):
         return "human_requested"
     if re.search(r"\b(human|person|representative|operator|manager)\b.{0,40}\b(agent|support|help|please)\b", normalized):

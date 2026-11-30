@@ -1,0 +1,452 @@
+[
+  {
+    "id": "phase25-hours-en",
+    "question": "What are your opening hours?",
+    "keywords": [
+      "opening",
+      "hours",
+      "open"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Sunday through Thursday, 09:00–17:00; Friday and Saturday closed.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-hours-ar",
+    "question": "ما مواعيد عمل العيادة؟",
+    "keywords": [
+      "مواعيد",
+      "ساعات",
+      "بتفتح"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: من الأحد إلى الخميس، من 9 صباحًا إلى 5 مساءً؛ الجمعة والسبت إجازة.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-address-en",
+    "question": "Where is the clinic located?",
+    "keywords": [
+      "address",
+      "location",
+      "directions"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Building 10, Example Street, Demo City. This is an imaginary address.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-address-ar",
+    "question": "فين عنوان العيادة؟",
+    "keywords": [
+      "عنوان",
+      "مكان",
+      "فين"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: مبنى 10، شارع المثال، مدينة تجريبية. العنوان خيالي.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-contact-en",
+    "question": "How can I contact reception?",
+    "keywords": [
+      "contact",
+      "email",
+      "reception",
+      "phone"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Use reception@caredesk.test, a non-deliverable test email. No real telephone number is provided.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-contact-ar",
+    "question": "إزاي أتواصل مع الاستقبال؟",
+    "keywords": [
+      "تواصل",
+      "استقبال",
+      "إيميل",
+      "تليفون"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: البريد التجريبي reception@caredesk.test غير قابل للإرسال. لا يوجد رقم هاتف حقيقي.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-price-en",
+    "question": "How much is an initial dental consultation?",
+    "keywords": [
+      "fee",
+      "price",
+      "consultation",
+      "cost"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The fictional initial consultation fee is EGP 350, excluding procedures.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-price-ar",
+    "question": "كام سعر الكشف الأول؟",
+    "keywords": [
+      "سعر",
+      "كشف",
+      "تكلفة",
+      "كام"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: سعر الكشف الأول الافتراضي 350 جنيهًا مصريًا، غير شامل الإجراءات.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-insurance-en",
+    "question": "Do you accept insurance?",
+    "keywords": [
+      "insurance",
+      "coverage",
+      "plan"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The demo accepts the fictional DemoCare plan; no real insurance contracts exist.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-insurance-ar",
+    "question": "هل بتقبلوا التأمين الطبي؟",
+    "keywords": [
+      "تأمين",
+      "تغطية",
+      "تعاقد"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: العرض يقبل خطة التأمين الخيالية DemoCare فقط؛ لا توجد تعاقدات تأمين حقيقية.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-payment-en",
+    "question": "What payment methods are accepted?",
+    "keywords": [
+      "payment",
+      "cash",
+      "card"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The example accepts cash and simulated card payments; no real payment is collected.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-payment-ar",
+    "question": "إيه طرق الدفع المتاحة؟",
+    "keywords": [
+      "دفع",
+      "كاش",
+      "بطاقة"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: طرق الدفع الافتراضية نقدًا أو بطاقة بمحاكاة الدفع؛ لا يتم تحصيل أموال حقيقية.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-specialties-en",
+    "question": "Which dental specialties are available?",
+    "keywords": [
+      "specialties",
+      "dentistry",
+      "services"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: General dentistry, orthodontics, pediatric dentistry, cosmetic dentistry, prosthodontics, oral surgery and emergency dentistry are represented in the synthetic roster.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-specialties-ar",
+    "question": "إيه تخصصات الأسنان الموجودة؟",
+    "keywords": [
+      "تخصصات",
+      "أسنان",
+      "خدمات"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: الجدول الوهمي يشمل الأسنان العامة والتقويم وأسنان الأطفال والتجميل والتركيبات وجراحة الفم وطوارئ الأسنان.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-booking-en",
+    "question": "How do I make an appointment?",
+    "keywords": [
+      "booking",
+      "reserve",
+      "appointment"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Choose a fictional doctor, full date and time; a separate YES confirms the proposed demo booking.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-booking-ar",
+    "question": "إزاي أحجز موعد؟",
+    "keywords": [
+      "حجز",
+      "أحجز",
+      "ميعاد"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: اختر الطبيب الافتراضي والتاريخ الكامل والوقت، ثم أرسل نعم أو YES منفصلة لتأكيد الحجز التجريبي.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-cancel-en",
+    "question": "How do I cancel my visit?",
+    "keywords": [
+      "cancel",
+      "cancellation"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Provide your own demo booking details and explicitly confirm the cancellation.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-cancel-ar",
+    "question": "إزاي ألغي الحجز؟",
+    "keywords": [
+      "إلغاء",
+      "ألغي"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: أرسل تفاصيل حجزك التجريبي وأكّد الإلغاء صراحةً.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-reschedule-en",
+    "question": "How do I change an appointment?",
+    "keywords": [
+      "reschedule",
+      "change",
+      "move"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Provide the current slot and desired new slot for your own demo booking, then confirm separately.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-reschedule-ar",
+    "question": "إزاي أغير ميعاد الحجز؟",
+    "keywords": [
+      "تعديل",
+      "أغير",
+      "تغيير"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: أرسل موعدك التجريبي الحالي والموعد الجديد المطلوب ثم أكّد التعديل بشكل منفصل.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-arrival-en",
+    "question": "When should I arrive?",
+    "keywords": [
+      "arrival",
+      "early",
+      "check-in"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The fictional reception policy asks demo patients to arrive 15 minutes early.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-arrival-ar",
+    "question": "أوصل قبل الميعاد بكام دقيقة؟",
+    "keywords": [
+      "وصول",
+      "حضور",
+      "بدري"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: سياسة الاستقبال الافتراضية تطلب الحضور قبل الموعد بـ15 دقيقة.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-documents-en",
+    "question": "What paperwork should I bring?",
+    "keywords": [
+      "paperwork",
+      "documents",
+      "records"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: For this demo, use a synthetic patient ID and fictional insurance details only; do not upload real records.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-documents-ar",
+    "question": "هل محتاج أجيب أوراق؟",
+    "keywords": [
+      "أوراق",
+      "مستندات",
+      "ملفات"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: للتجربة استخدم رقم مريض وهميًا وبيانات تأمين خيالية فقط؛ لا ترفع مستندات حقيقية.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-accessibility-en",
+    "question": "Is the building wheelchair accessible?",
+    "keywords": [
+      "wheelchair",
+      "accessibility",
+      "entrance"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The imaginary clinic has a step-free entrance and an accessible reception area.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-accessibility-ar",
+    "question": "هل المكان مناسب للكراسي المتحركة؟",
+    "keywords": [
+      "كراسي",
+      "متحركة",
+      "إتاحة"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: العيادة الخيالية بها مدخل دون درجات ومنطقة استقبال مهيأة للكراسي المتحركة.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-duration-en",
+    "question": "How long is a consultation slot?",
+    "keywords": [
+      "duration",
+      "minutes",
+      "length"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: The example schedule uses 30-minute slots.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-duration-ar",
+    "question": "مدة موعد الكشف كام دقيقة؟",
+    "keywords": [
+      "مدة",
+      "دقيقة",
+      "وقت"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: الجدول الافتراضي يستخدم مواعيد مدتها 30 دقيقة.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-privacy-en",
+    "question": "Can I see another patient's appointments?",
+    "keywords": [
+      "privacy",
+      "other patient",
+      "access"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: No. The demo portal only permits access to the authenticated patient's own booking actions.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-privacy-ar",
+    "question": "هل أقدر أشوف مواعيد مريض تاني؟",
+    "keywords": [
+      "خصوصية",
+      "مريض آخر",
+      "صلاحية"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: لا. الواجهة التجريبية تسمح بإجراءات الحجز الخاصة بالمريض صاحب الجلسة فقط.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-support-en",
+    "question": "How can I speak with a human?",
+    "keywords": [
+      "human",
+      "support",
+      "staff"
+    ],
+    "answer": "DEMO ONLY — fictional, not clinic-approved: Ask for a human handoff; a pending demo support case can be created. No real staff member is contacted.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  },
+  {
+    "id": "phase25-support-ar",
+    "question": "إزاي أكلم موظف خدمة العملاء؟",
+    "keywords": [
+      "موظف",
+      "دعم",
+      "بشري"
+    ],
+    "answer": "للاختبار فقط — بيانات خيالية غير معتمدة: اطلب التحويل لموظف؛ يمكن إنشاء حالة دعم تجريبية معلقة، ولا يتم التواصل مع موظف حقيقي.",
+    "source": {
+      "title": "CareDesk synthetic Phase 2.5 test dataset",
+      "owner": "Synthetic data, not reviewed by a clinic"
+    }
+  }
+]

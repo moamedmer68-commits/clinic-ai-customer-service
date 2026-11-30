@@ -1,6 +1,6 @@
 # Clinic AI Customer Service
 
-An AI multi-agent system for clinic customer service and appointment management built with **LangGraph**, **FastAPI**, **Streamlit**, **SQLAlchemy**, and **OpenAI**. It answers clinic FAQs using semantic search (RAG) and manages doctor appointments (check availability, book, cancel, reschedule) through validated tools and a `YES`/`NO` confirmation gate.
+An AI multi-agent system for clinic customer service and appointment management built with **LangGraph**, **FastAPI**, **Streamlit**, **SQLAlchemy**, and **Google Gemini**. It answers clinic FAQs using semantic search (RAG) and manages doctor appointments (check availability, book, cancel, reschedule) through validated tools and a `YES`/`NO` confirmation gate.
 
 ---
 
@@ -9,7 +9,7 @@ An AI multi-agent system for clinic customer service and appointment management 
 | Agent / Node | Role & Tools |
 | :--- | :--- |
 | **Supervisor (`supervisor_node`)** | Entry point that checks for escalation triggers and classifies the user's intent (`faq`, `availability`, `book`, `cancel`, `reschedule`, or `fallback`) to route the request to the right specialist. |
-| **FAQ Agent (`faq_node`)** | Searches approved clinic FAQs via OpenAI embeddings and a local vector index (`knowledge_base.py`). Refuses medical-advice requests and escalates unanswered questions. |
+| **FAQ Agent (`faq_node`)** | Searches approved clinic FAQs via Gemini embeddings and a local vector index (`knowledge_base.py`). Refuses medical-advice requests and escalates unanswered questions. |
 | **Information Agent (`information_node`)** | ReAct agent that checks available appointment slots using `check_availability_by_doctor` and `check_availability_by_specialization` (`toolkit/toolkits.py`). |
 | **Booking Agent (`booking_node`)** | ReAct agent that validates booking, cancellation, and rescheduling details and stages a pending proposal via `prepare_appointment_change` (`support/pending_actions.py`). |
 | **Escalation Handler (`escalation_node`)** | Triggered on human-agent requests, complaints, urgent symptoms, or unresolved FAQs; records a redacted support case in SQLite (`support/handoff.py`). |
@@ -43,12 +43,13 @@ flowchart TD
 
 ```text
 doctor-appoitment-multiagent/
-├── main.py                    # FastAPI app, patient auth routes, confirmation gate, and /execute
+├── main.py                    # FastAPI app, patient auth routes, confirmation gate, /execute, and /patient/execute
 ├── agent.py                   # LangGraph workflow (Supervisor, FAQ, Information, Booking nodes)
-├── streamlit_ui.py            # Streamlit chat interface (English & Arabic registration, login, chat)
+├── streamlit_ui.py            # Legacy Streamlit chat interface (kept as a fallback)
+├── frontend/                   # React + TypeScript + Vite patient sign-in, registration, and chat UI
 ├── ui_helpers.py              # Validation and message formatting helpers for Streamlit
 ├── patient_accounts.py        # SQLAlchemy models and bearer session authentication
-├── knowledge_base.py          # Semantic FAQ retrieval (OpenAI embeddings + local vector index)
+├── knowledge_base.py          # Semantic FAQ retrieval (Gemini embeddings + local vector index)
 ├── prompt_library/prompt.py   # System prompt and routing rules for the Supervisor
 ├── toolkit/toolkits.py        # CSV availability lookup, booking, cancellation, and rescheduling tools
 ├── support/
@@ -56,7 +57,7 @@ doctor-appoitment-multiagent/
 │   └── handoff.py             # SQLite queue for human support escalation
 ├── data_models/models.py      # Pydantic models for dates (DD-MM-YYYY HH:MM) and patient IDs
 ├── utils/
-│   ├── llms.py                # OpenAI model loader with timeout and retry configuration
+│   ├── llms.py                # Gemini model loader with timeout and retry configuration
 │   └── session.py             # SHA-256 thread ID generator for conversation memory
 ├── data/                      # Default FAQ JSON and appointment schedule CSV
 ├── deployment/                # Synthetic demo data and prepare_demo_data.ps1 script
@@ -91,23 +92,31 @@ Copy-Item .env.example .env
 Update `.env` with your keys and local paths:
 
 ```dotenv
-OPENAI_API_KEY=your_openai_api_key
+GEMINI_API_KEY=your_google_ai_studio_key
+GEMINI_CHAT_MODEL=gemini-3.8-flash
+GEMINI_REQUEST_TIMEOUT_SECONDS=30
+GEMINI_MAX_RETRIES=2
 API_ACCESS_TOKEN=your_random_secret_token
 PATIENT_DATABASE_URL=sqlite:///./runtime-data/patient_accounts.sqlite3
 APPOINTMENT_CSV_PATH=runtime-data/doctor_availability.csv
 CLINIC_FAQ_PATH=runtime-data/clinic_faq.json
-FAQ_RAG_INDEX_PATH=runtime-data/faq_index
+FAQ_RAG_INDEX_PATH=runtime-data/faq_index_gemini
 ```
 
 ### 3. Start the Application
 
-**Run Locally (Two Terminals):**
+**Run Locally (Two required terminals; Streamlit is optional):**
 
 ```powershell
 # Terminal 1 — FastAPI Backend (http://127.0.0.1:8003)
 uvicorn main:app --host 127.0.0.1 --port 8003 --reload
 
-# Terminal 2 — Streamlit UI (http://127.0.0.1:8501)
+# Terminal 2 — New React patient UI (http://127.0.0.1:5173)
+cd frontend
+npm install
+npm run dev
+
+# Optional: Terminal 3 — legacy Streamlit fallback (http://127.0.0.1:8501)
 streamlit run streamlit_ui.py
 ```
 
@@ -116,3 +125,13 @@ streamlit run streamlit_ui.py
 ```powershell
 docker compose up --build
 ```
+
+
+## Latest development plan (2026-11-29)
+
+The active next cycle is documented in:
+- [Approved Development Plan](docs/DEVELOPMENT_PLAN_2026-11-29.md)
+- [Phase 2.5 UI + Gemini checklist](docs/PHASE_2_5_UI_GEMINI_PLAN.md)
+- [Implementation Roadmap](ROADMAP.md)
+
+Active branch: `feat/phase-2-5-gemini-ui-redesign`. The React frontend proxies same-origin `/api` requests to FastAPI on port 8003. Patient chat uses `/patient/execute` with the patient's bearer session; it never receives `API_ACCESS_TOKEN` or `GEMINI_API_KEY`. The older Streamlit UI remains a fallback.

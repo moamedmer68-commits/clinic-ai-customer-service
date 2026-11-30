@@ -17,16 +17,16 @@ The FAQ agent now uses a persistent semantic retrieval layer backed by embedding
 9. Reject weak evidence below the configured similarity threshold.
 10. Return the grounded answer and source ID when available.
 
-The default embedding model is `text-embedding-3-small` through `langchain-openai`. Override it with `FAQ_EMBEDDING_MODEL`.
+The default embedding model is `gemini-embedding-001` through `langchain-google-genai`. Override it with `FAQ_EMBEDDING_MODEL`. The Gemini API key is read from `GEMINI_API_KEY` on the backend only.
 
-The default persistent index location is `data/faq_index`. Override it with `FAQ_RAG_INDEX_PATH`.
+The default persistent index location is `data/faq_index_gemini`. Override it with `FAQ_RAG_INDEX_PATH`. Keep provider-specific indexes separate; never query Gemini with OpenAI vectors.
 
 ## Ingestion
 
 Run the strict preflight and build/rebuild the vector index with:
 
 ```powershell
-.\.venv\Scripts\python.exe -m knowledge_base --source data\clinic_faq.json --index-dir data\faq_index
+.\.venv\Scripts\python.exe -m knowledge_base --source data\clinic_faq.json --index-dir data\faq_index_gemini
 ```
 
 Only clinic-approved FAQ content may be indexed. The ingestion command now rejects missing/unreadable sources, malformed JSON, non-list JSON, invalid records, and empty files before writing an index. It cannot silently turn a partial or empty FAQ source into a successful content publish. The ingestion process is content-hash aware and rebuilds the index when the validated FAQ corpus changes.

@@ -34,7 +34,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $sourceDir $file) -Destination (Join-Path $runtimeDir $file)
     }
     Write-Host "Synthetic demo files were copied to ignored runtime-data\."
-    Write-Host "Next: configure OPENAI_API_KEY and API_ACCESS_TOKEN in your local .env, then run docker compose config --quiet and docker compose up --build."
+    Write-Host "Next: configure GEMINI_API_KEY and API_ACCESS_TOKEN in your local .env, then run docker compose config --quiet and docker compose up --build."
 }
 catch {
     if ($createdDirectory -and (Test-Path -LiteralPath $runtimeDir)) {

@@ -18,7 +18,7 @@ From the repository root in PowerShell:
 
 The script requires the confirmation phrase `DEMO-ONLY` and refuses to run if `runtime-data\` already exists. It never overwrites existing local runtime data. Review its output before continuing.
 
-Then provide an OpenAI API key and a fresh, high-entropy API access token in your ignored local `.env` file, without committing either secret. A token can be generated with:
+Then provide a Google AI Studio Gemini API key and a fresh, high-entropy API access token in your ignored local `.env` file, without committing either secret. A token can be generated with:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"

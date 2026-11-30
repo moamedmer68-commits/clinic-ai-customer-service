@@ -1,6 +1,8 @@
 import json
 import math
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import agent as agent_module
 from agent import DoctorAppointmentAgent
@@ -301,3 +303,106 @@ def test_faq_node_refuses_medical_advice_requests(tmp_path, monkeypatch):
     result = service.faq_node({"query": "What medicine should I take for tooth pain?", "messages": []})
     assert "can’t diagnose" in result.update["messages"][0].content
     assert "treatment" in result.update["messages"][0].content
+
+
+def test_default_embedding_provider_uses_gemini_and_configured_model(monkeypatch):
+    import knowledge_base as knowledge_module
+
+    calls = []
+
+    class FakeGoogleGenerativeAIEmbeddings:
+        def __init__(self, **kwargs):
+            calls.append(kwargs)
+
+    knowledge_module.get_default_embedding_model.cache_clear()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only-key")
+    monkeypatch.setenv("FAQ_EMBEDDING_MODEL", "test-embedding-model")
+    monkeypatch.setitem(
+        sys.modules,
+        "langchain_google_genai",
+        SimpleNamespace(GoogleGenerativeAIEmbeddings=FakeGoogleGenerativeAIEmbeddings),
+    )
+
+    model = knowledge_module.get_default_embedding_model()
+    assert isinstance(model, FakeGoogleGenerativeAIEmbeddings)
+    assert calls == [{
+        "model": "test-embedding-model",
+        "google_api_key": "test-only-key",
+    }]
+    knowledge_module.get_default_embedding_model.cache_clear()
+
+
+def test_default_embedding_provider_requires_gemini_key(monkeypatch):
+    import pytest
+    import knowledge_base as knowledge_module
+
+    knowledge_module.get_default_embedding_model.cache_clear()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY is not configured"):
+        knowledge_module.get_default_embedding_model()
+    knowledge_module.get_default_embedding_model.cache_clear()
+
+
+def test_gemini_embedding_defaults_use_a_separate_index_directory():
+    from knowledge_base import DEFAULT_EMBEDDING_MODEL, DEFAULT_INDEX_DIR
+
+    assert DEFAULT_EMBEDDING_MODEL == "gemini-embedding-001"
+    assert DEFAULT_INDEX_DIR == "data/faq_index_gemini"
+
+
+def test_model_change_rebuilds_index_and_checks_vector_dimensions(tmp_path):
+    import pytest
+    source = tmp_path / "faq.json"
+    source.write_text(json.dumps([{"id":"hours","question":"Clinic opening hours","answer":"Synthetic answer"}]), encoding="utf-8")
+    index_dir = tmp_path / "index"
+    first = FakeEmbeddings()
+    load_or_build_faq_index(source, index_dir, embedding_model=first, model_name="legacy-test")
+    second = FakeEmbeddings()
+    rebuilt = load_or_build_faq_index(source, index_dir, embedding_model=second, model_name="gemini-test")
+    assert second.document_calls == 1
+    assert rebuilt.model_name == "gemini-test"
+    meta = json.loads((index_dir / "metadata.json").read_text(encoding="utf-8"))
+    assert meta["dimension"] == 4 and meta["model_name"] == "gemini-test"
+
+    class WrongDimension(FakeEmbeddings):
+        def embed_query(self, text):
+            return [1.0, 0.0]
+    with pytest.raises(ValueError, match="dimension"):
+        rebuilt.search("hours", embedding_model=WrongDimension())
+
+
+def test_nonfinite_embeddings_are_rejected():
+    import pytest
+
+    class BadEmbeddings(FakeEmbeddings):
+        def embed_documents(self, texts):
+            return [[float("nan"), 1.0] for _ in texts]
+    with pytest.raises(ValueError, match="non-finite"):
+        build_semantic_index([{"question":"Hours", "answer":"Synthetic"}], embedding_model=BadEmbeddings())
+
+
+def test_bilingual_semantic_retrieval_with_synthetic_vectors():
+    # These controlled vectors test the pipeline, not Google's semantic quality.
+    class BilingualEmbeddings(FakeEmbeddings):
+        @staticmethod
+        def _embed(text):
+            lowered = text.casefold()
+            if any(w in lowered for w in ("hours", "open", "\u0645\u0648\u0627\u0639\u064a\u062f", "\u0633\u0627\u0639\u0627\u062a")):
+                return [1.0, 0.0, 0.0]
+            if any(w in lowered for w in ("insurance", "\u062a\u0623\u0645\u064a\u0646")):
+                return [0.0, 1.0, 0.0]
+            return [0.0, 0.0, 1.0]
+
+    entries = [
+        {"id":"hours","question":"Clinic opening hours", "answer":"Synthetic hours"},
+        {"id":"insurance","question":"Insurance plans", "answer":"Synthetic insurance"},
+    ]
+    index = build_semantic_index(entries, embedding_model=BilingualEmbeddings(), model_name="synthetic")
+    cases = [
+        {"query":"When are you open?", "expected_source_id":"hours"},
+        {"query":"\u0645\u0627 \u0645\u0648\u0627\u0639\u064a\u062f \u0627\u0644\u0639\u0645\u0644\u061f", "expected_source_id":"hours"},
+        {"query":"\u0647\u0644 \u064a\u0648\u062c\u062f \u062a\u0623\u0645\u064a\u0646\u061f", "expected_source_id":"insurance"},
+        {"query":"Unrelated question", "expected_source_id":None},
+    ]
+    metrics = evaluate_retrieval(cases, index, k=1, min_score=0.9)
+    assert metrics["hit_rate_at_k"] == metrics["no_answer_rate"] == 1.0
