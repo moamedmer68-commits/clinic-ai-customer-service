@@ -64,3 +64,7 @@ hosted CI result is not yet verified. Latest live Gemini smoke retry failed
 with GoogleAPIError before the structured-output pass marker. No live model
 acceptance is claimed. Owner UI acceptance, staging, recovery rehearsal and
 production release remain open.
+
+
+## Continuation — isolated staging and recovery
+CI run 48997183548 for 00ab70a passed both jobs, including the real browser/auth backend check. The new local recovery rehearsal passed for five SQLite stores and two synthetic source files, including 2,960 appointment slots, and rejected a corrupted backup and an existing restore target. The isolated staging Compose config and script compilation passed. New hosted staging job covers PostgreSQL import, proxy authentication, API restart and PostgreSQL dump/restore to a separate database. Actual hosted staging result remains pending; Docker Engine is unavailable locally. See [STAGING_RECOVERY.md](STAGING_RECOVERY.md). No real data or system settings changed.

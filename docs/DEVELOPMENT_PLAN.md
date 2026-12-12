@@ -377,3 +377,7 @@ Recorded 13 open gaps in docs/GAPS.md per owner direction. Local checks: 166 Pyt
 
 ### Phase 8 continuation — verified hosted CI and browser/auth flow
 CI run 48985097545 for 80a44c8 passed: 169 Python tests including PostgreSQL 16, 10 mocked browser tests (1 opt-in skipped), both Docker image builds. A disposable real browser/FastAPI authentication and patient isolation test was added and passed locally; its new CI step awaits verification. Latest live Gemini smoke failed with GoogleAPIError; production migration and release are not approved. GAPS.md and the Phase 8 report were updated.
+
+
+### Phase 8 continuation — isolated staging and recovery
+Hosted CI run 48997183548 for 00ab70a passed, including actual browser-to-backend authentication. Project-local synthetic recovery rehearsal passed for five SQLite stores and two source files, including 2,960 appointment slots, login/session, audit, handoff, pending action and checkpoint. Corruption and overwrite protection passed. Standalone internal staging Compose validated; CI now includes disposable PostgreSQL migration, API restart and dump/restore checks. Hosted staging execution is pending. See docs/STAGING_RECOVERY.md. No existing runtime data, machine settings or other project files were changed; no production deployment.

@@ -1,0 +1,66 @@
+# Synthetic staging only. No public ports, no production mounts or credentials.
+name: caredesk-staging
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: caredesk_staging
+      POSTGRES_USER: caredesk_staging
+      POSTGRES_PASSWORD: staging-only-not-production
+    volumes:
+      - staging-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "caredesk_staging", "-d", "caredesk_staging"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      CAREDESK_SYNTHETIC_STAGING: "1"
+      GEMINI_API_KEY: synthetic-placeholder-never-call-provider
+      API_ACCESS_TOKEN: staging-only-service-key
+      PATIENT_AUTH_REQUIRED: "true"
+      ALLOW_UNAUTHENTICATED_LOCAL_DEV: "false"
+      STAFF_REVIEW_TOKEN: ""
+      PATIENT_DATABASE_URL: postgresql+psycopg://caredesk_staging:staging-only-not-production@db:5432/caredesk_staging
+      APPOINTMENT_DATABASE_URL: postgresql+psycopg://caredesk_staging:staging-only-not-production@db:5432/caredesk_staging
+      APPOINTMENT_CSV_PATH: /app/runtime-data/schedule.csv
+      CLINIC_FAQ_PATH: /staging-fixtures/clinic_faq_phase25.json
+      FAQ_RAG_INDEX_PATH: /app/runtime-data/faq_index
+      CHECKPOINT_DB_PATH: /app/runtime-data/checkpoints.sqlite3
+      HANDOFF_DB_PATH: /app/runtime-data/handoffs.sqlite3
+      PENDING_ACTION_DB_PATH: /app/runtime-data/pending.sqlite3
+    volumes:
+      - staging-runtime:/app/runtime-data
+      - ./deployment/demo_data:/staging-fixtures:ro
+      - ./deployment/staging_smoke.py:/staging-checks/staging_smoke.py:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health/ready',timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  staging-postgres:
+  staging-runtime:
+
+networks:
+  default:
+    internal: true

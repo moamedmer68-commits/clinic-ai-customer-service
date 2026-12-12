@@ -11,14 +11,14 @@ Owner assignments below are proposed roles, not confirmed people.
 | G07-03 | 7 | Named staff accounts and RBAC | High | Open | Engineering: identity, role and negative authorization tests; replace shared token |
 | G07-04 | 7 | Secure account recovery | High | Open | Engineering/clinic owner: verified delivery, token expiry and abuse tests |
 | G07-05 | 7 | Security and privacy hardening | High | Open | Security/clinic owner: TLS, rate limiting, secrets, least privilege, audit and privacy approval |
-| G07-06 | 7 | Monitoring, alerts, backups, restore and rollback | High | Open | Operations: alert and recovery rehearsal with evidence |
+| G07-06 | 7 | Monitoring, alerts, backups, restore and rollback | High | Partial: synthetic SQLite recovery passed; hosted PostgreSQL restore and production operations open | Operations: alert and recovery rehearsal with evidence |
 | G06-01 | 6 | Actual staffed handoff, notification, SLA and ownership | High | Open | Clinic owner: approved channel and staffed end-to-end test |
 | G06-02 | 6 | Retention, patient export and deletion | High | Open | Clinic owner/privacy: approved policy and verified lifecycle tests |
 | G05-01 | 5 | Real clinic-approved knowledge and schedule | High | Open | Clinic owner: approved source, review date, authorized schedule; demo data is not real |
 | G04-01 | 4 | Live Gemini tool-calling round trip | High | Blocked: previous HTTP 504; latest live smoke failed with GoogleAPIError (stage not confirmed) | Engineering: successful live synthetic workflow |
 | G04-02 | 4 | Relative dates, doctor aliases, multi-turn appointment details and replay safeguards | Medium | Open | Engineering: deterministic ambiguity, confirmation and replay tests |
 | G08-01 | 8 | Owner bilingual UI acceptance and actual browser-to-live-model flow | High | Partial: real browser/auth API passed; live model and owner approval open | Owner/engineering: documented acceptance and live synthetic flow |
-| G08-02 | 8 | Staging target, deployment verification and production release approval | High | Open | Operations/owner: named target, health, load/security tests, restore, rollback and explicit approval |
+| G08-02 | 8 | Staging target, deployment verification and production release approval | High | Partial: isolated staging config validated; hosted execution and approved persistent target open | Operations/owner: named target, health, load/security tests, restore, rollback and explicit approval |
 
 Review this register at each milestone. Close a gap only with dated evidence,
 not merely because a later phase has begun. Never publish real patient data or

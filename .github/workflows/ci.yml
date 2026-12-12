@@ -104,3 +104,37 @@ jobs:
         run: python deployment/verify_browser_backend.py
       - name: Build frontend container
         run: docker build -t caredesk-frontend:ci .
+
+
+  staging:
+    name: Isolated synthetic staging and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-runtime.txt
+      - run: python -m pip install --prefer-binary -r requirements-runtime.txt
+      - name: Local store recovery rehearsal
+        run: python deployment/verify_staging_recovery.py
+      - name: Validate staging configuration
+        run: docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml config --quiet
+      - name: Start disposable staging
+        run: docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml up -d --build --wait --wait-timeout 180
+      - name: Import synthetic schedule and verify proxy authentication
+        run: docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml exec -T -e PYTHONPATH=/app api python /staging-checks/staging_smoke.py seed
+      - name: Restart API and verify persisted state
+        run: |
+          docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml restart api
+          docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml up -d --wait --wait-timeout 120
+          docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml exec -T -e PYTHONPATH=/app api python /staging-checks/staging_smoke.py restart
+      - name: PostgreSQL dump and restore to separate database
+        run: |
+          docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml exec -T db sh -ec 'pg_dump -Fc -U caredesk_staging -d caredesk_staging -f /tmp/caredesk-staging.dump; createdb -U caredesk_staging caredesk_staging_restore; pg_restore --exit-on-error -U caredesk_staging -d caredesk_staging_restore /tmp/caredesk-staging.dump'
+          docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml exec -T -e PYTHONPATH=/app api python /staging-checks/staging_smoke.py restore
+      - name: Dispose of CI-only staging resources
+        if: always()
+        run: docker compose -p caredesk-staging-ci --env-file deployment/staging.env.example -f compose.staging.yml down --volumes --remove-orphans
