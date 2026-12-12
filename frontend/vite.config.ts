@@ -9,7 +9,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:8003",
+        target: "http://127.0.0.1:" + (process.env.CAREDESK_TEST_API_PORT || "8003"),
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ""),
       },

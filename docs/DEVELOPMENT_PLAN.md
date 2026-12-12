@@ -373,3 +373,7 @@ Added an opt-in SQLAlchemy appointment store, atomic conditional booking and can
 
 ### Phase 8 start — final verification (2026-12-12)
 Recorded 13 open gaps in docs/GAPS.md per owner direction. Local checks: 166 Python tests passed (2 warnings), pip check and compileall passed, Compose config passed, frontend build passed, 10 browser tests passed and 1 real-backend test skipped. CI extended with PostgreSQL 16 integration and frontend build/browser/image jobs; focused SQLite tests still pass (4). Actual PostgreSQL/hosted CI/image results, live Gemini workflow, owner UI acceptance, staging and release remain unverified or blocked. See docs/PHASE_8_VERIFICATION_2026-12-12.md. Advancing Phase 8 does not waive prior release gates.
+
+
+### Phase 8 continuation — verified hosted CI and browser/auth flow
+CI run 48985097545 for 80a44c8 passed: 169 Python tests including PostgreSQL 16, 10 mocked browser tests (1 opt-in skipped), both Docker image builds. A disposable real browser/FastAPI authentication and patient isolation test was added and passed locally; its new CI step awaits verification. Latest live Gemini smoke failed with GoogleAPIError; production migration and release are not approved. GAPS.md and the Phase 8 report were updated.

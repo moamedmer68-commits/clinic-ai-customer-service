@@ -630,3 +630,7 @@ The six workstreams have been implemented locally. See [execution and acceptance
 - Verification report: docs/PHASE_8_VERIFICATION_2026-12-12.md.
 - Local: 166 Python tests passed; 10 mocked browser tests passed, one opt-in real-backend test skipped; dependency, compilation, Compose config and frontend build passed.
 - CI expanded for PostgreSQL and frontend browser/container checks. Hosted results pending. Docker engine unavailable locally. No staging or production deployment approved or executed.
+
+
+### Phase 8 continuation
+Hosted CI run 48985097545 passed (169 Python tests, PostgreSQL 16, 10 browser tests and both image builds). Real browser/auth backend test passed locally with isolated temporary synthetic accounts; runner added to CI. Live Gemini retry failed with GoogleAPIError. Staging cutover, operational and release gaps remain open.

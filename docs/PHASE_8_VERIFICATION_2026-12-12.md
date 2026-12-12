@@ -45,3 +45,22 @@ before marking those gates passed.
 
 No real data has been migrated, no production service has been deployed, and
 no external notifications or destructive retention actions have been enabled.
+
+
+## Continuation — hosted CI and real browser/auth acceptance
+
+Hosted CI for commit 80a44c8 completed successfully:
+https://github.com/moamedmer68-commits/clinic-ai-customer-service/actions/runs/48985097545
+Both jobs passed; Python 169 passed (3 warnings), browser 10 passed and 1 opt-in
+skipped. PostgreSQL 16 service tests and both backend/frontend container builds
+passed. Local Docker Engine remains unavailable. Staging cutover is still open.
+
+Added deployment/verify_browser_backend.py and an opt-in browser test which
+creates two synthetic accounts through the actual local FastAPI service and
+checks account isolation, login, logout and revoked sessions. It uses disposable
+temporary SQLite data and disables Gemini; the isolated test passed locally
+(1 passed, 4.1 seconds). The new runner is included in CI; this revision's
+hosted CI result is not yet verified. Latest live Gemini smoke retry failed
+with GoogleAPIError before the structured-output pass marker. No live model
+acceptance is claimed. Owner UI acceptance, staging, recovery rehearsal and
+production release remain open.

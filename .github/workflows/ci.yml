@@ -91,5 +91,16 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-runtime.txt
+      - name: Install backend dependencies
+        working-directory: .
+        run: python -m pip install --prefer-binary -r requirements-runtime.txt
+      - name: Verify isolated browser-to-backend flow
+        working-directory: .
+        run: python deployment/verify_browser_backend.py
       - name: Build frontend container
         run: docker build -t caredesk-frontend:ci .
