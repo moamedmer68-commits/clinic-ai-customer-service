@@ -2,6 +2,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+@pytest.fixture(autouse=True)
+def isolate_appointment_database(monkeypatch):
+    # Test code must never inherit a configured live appointment database.
+    monkeypatch.setenv("APPOINTMENT_DATABASE_URL", "")
+
+
 @pytest.fixture
 def authorized_test_client(monkeypatch):
     """Build a test API client with a deterministic non-production API token."""

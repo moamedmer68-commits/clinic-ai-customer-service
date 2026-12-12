@@ -48,6 +48,7 @@ def main():
         "PENDING_ACTION_DB_PATH": str(DEMO / "pending_actions.sqlite3"),
         "CLINIC_FAQ_PATH": str(DEMO / "clinic_faq_phase25.json"),
         "FAQ_RAG_INDEX_PATH": str(DEMO / "faq_index_gemini_phase25"),
+        "APPOINTMENT_DATABASE_URL": "",  # Never inherit a production appointment database.
         "APPOINTMENT_CSV_PATH": str(DEMO / "doctor_availability_phase25.csv"),
     })
     import uvicorn

@@ -8,12 +8,30 @@ from uuid import uuid4
 
 import pandas as pd
 from langchain_core.tools import tool
+from sqlalchemy.exc import SQLAlchemyError
+from toolkit import appointment_store as store
 
 from data_models.models import DateModel, DateTimeModel, IdentificationNumberModel
 
 
 REQUIRED_COLUMNS = {"date_slot", "specialization", "doctor_name", "is_available", "patient_to_attend"}
 DATA_ERROR = "Appointment data is unavailable. Please try again later."
+
+
+def _database_engine():
+    url = os.getenv("APPOINTMENT_DATABASE_URL", "").strip()
+    return store.engine_for(url) if url else None
+
+
+def _db_availability(engine, day, column, value, grouped=False):
+    rows = store.available(engine, day, column, value)
+    df = pd.DataFrame([{"date_slot": row.starts_at.strftime("%d-%m-%Y %H:%M"),
+                        "doctor_name": row.doctor_name, "specialization": row.specialization,
+                        "is_available": True} for row in rows],
+                      columns=["date_slot", "doctor_name", "specialization", "is_available"])
+    if df.empty:
+        return "No availability in the entire day"
+    return _availability_message(df, day, df["is_available"], grouped=grouped)
 
 
 class AppointmentDataError(Exception):
@@ -121,9 +139,12 @@ def _availability_message(df: pd.DataFrame, desired_date: str, filter_mask: pd.S
 def check_availability_by_doctor(desired_date: DateModel, doctor_name: Literal['kevin anderson', 'robert martinez', 'susan davis', 'daniel miller', 'sarah wilson', 'michael green', 'lisa brown', 'jane smith', 'emily johnson', 'john doe']):
     """Check available slots for a doctor on the requested date."""
     try:
+        engine = _database_engine()
+        if engine is not None:
+            return _db_availability(engine, desired_date.date, store.slots.c.doctor_name, doctor_name)
         df = _load_appointments(get_csv_path())
         return _availability_message(df, desired_date.date, df["doctor_name"].eq(doctor_name))
-    except AppointmentDataError:
+    except (AppointmentDataError, SQLAlchemyError):
         return DATA_ERROR
 
 
@@ -131,9 +152,12 @@ def check_availability_by_doctor(desired_date: DateModel, doctor_name: Literal['
 def check_availability_by_specialization(desired_date: DateModel, specialization: Literal["general_dentist", "cosmetic_dentist", "prosthodontist", "pediatric_dentist", "emergency_dentist", "oral_surgeon", "orthodontist"]):
     """Check available slots for a specialization on the requested date."""
     try:
+        engine = _database_engine()
+        if engine is not None:
+            return _db_availability(engine, desired_date.date, store.slots.c.specialization, specialization, grouped=True)
         df = _load_appointments(get_csv_path())
         return _availability_message(df, desired_date.date, df["specialization"].eq(specialization), grouped=True)
-    except AppointmentDataError:
+    except (AppointmentDataError, SQLAlchemyError):
         return DATA_ERROR
 
 
@@ -142,6 +166,9 @@ def set_appointment(desired_date: DateTimeModel, id_number: IdentificationNumber
     """Book one available appointment, without allowing double booking."""
     try:
         formatted_date = parse_and_format_datetime(desired_date.date)
+        engine = _database_engine()
+        if engine is not None:
+            return "Successfully done" if store.book(engine, doctor_name, formatted_date, id_number.id) else "No available appointments for that particular case"
         csv_path = get_csv_path()
         with _csv_lock(csv_path):
             df = _load_appointments(csv_path)
@@ -151,7 +178,7 @@ def set_appointment(desired_date: DateTimeModel, id_number: IdentificationNumber
             df.loc[mask, ["is_available", "patient_to_attend"]] = [False, id_number.id]
             _write_appointments(df, csv_path)
         return "Successfully done"
-    except (AppointmentDataError, OSError):
+    except (AppointmentDataError, OSError, SQLAlchemyError):
         return DATA_ERROR
     except ValueError:
         return "No available appointments for that particular case"
@@ -162,6 +189,9 @@ def cancel_appointment(date: DateTimeModel, id_number: IdentificationNumberModel
     """Cancel only the matching patient's existing appointment."""
     try:
         formatted_date = parse_and_format_datetime(date.date)
+        engine = _database_engine()
+        if engine is not None:
+            return "Successfully cancelled" if store.cancel(engine, doctor_name, formatted_date, id_number.id) else "No appointment found matching the provided details."
         csv_path = get_csv_path()
         with _csv_lock(csv_path):
             df = _load_appointments(csv_path)
@@ -172,7 +202,7 @@ def cancel_appointment(date: DateTimeModel, id_number: IdentificationNumberModel
             df.loc[mask, ["is_available", "patient_to_attend"]] = [True, None]
             _write_appointments(df, csv_path)
         return "Successfully cancelled"
-    except (AppointmentDataError, OSError):
+    except (AppointmentDataError, OSError, SQLAlchemyError):
         return DATA_ERROR
     except ValueError:
         return "No appointment found matching the provided details."
@@ -184,6 +214,10 @@ def reschedule_appointment(old_date: DateTimeModel, new_date: DateTimeModel, id_
     try:
         old_slot = parse_and_format_datetime(old_date.date)
         new_slot = parse_and_format_datetime(new_date.date)
+        engine = _database_engine()
+        if engine is not None:
+            result = store.reschedule(engine, doctor_name, old_slot, new_slot, id_number.id)
+            return {"success": "Successfully rescheduled for the desired time", "missing": "No appointment found matching the provided details.", "unavailable": "Not available slots in the desired period"}[result]
         csv_path = get_csv_path()
         with _csv_lock(csv_path):
             df = _load_appointments(csv_path)
@@ -198,7 +232,7 @@ def reschedule_appointment(old_date: DateTimeModel, new_date: DateTimeModel, id_
             df.loc[new_mask, ["is_available", "patient_to_attend"]] = [False, id_number.id]
             _write_appointments(df, csv_path)
         return "Successfully rescheduled for the desired time"
-    except (AppointmentDataError, OSError):
+    except (AppointmentDataError, OSError, SQLAlchemyError):
         return DATA_ERROR
     except ValueError:
         return "Not available slots in the desired period"

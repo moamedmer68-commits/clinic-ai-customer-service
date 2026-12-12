@@ -365,3 +365,7 @@ After Phase 0 passes, start Phase 1 by agreeing the registration fields and iden
 
 ### Phase 6 continuation — internal staff console
 Implemented the internal, same-origin staff queue console with active-case filters, terminal-case lookup, status actions, in-memory access key and lock. It is opt-in for the isolated demo via --staff-console with a dedicated DEMO_STAFF_REVIEW_TOKEN. Staff API remains protected; patient proxy remains unchanged. Focused backend tests: 12 passed; mocked Playwright staff console workflow: 1 passed. Real staffed notification, individual staff identity/RBAC, retention and patient data export/deletion policies and end-to-end operational acceptance remain open. No automatic deletion or external notification was enabled.
+
+
+### Phase 7 start — transactional appointments (2026-12-12)
+Added an opt-in SQLAlchemy appointment store, atomic conditional booking and cancellation, transactional rescheduling with rollback, validated initial CSV import and fail-closed SQL selection. The demo remains isolated in CSV mode. Compose and the environment example support the new URL. The synthetic 2,960-slot fixture passed validation; 18 focused tests passed on SQLite, including the concurrent booking race. Docker Desktop's engine was unavailable, so real PostgreSQL testing and migration are still pending. See docs/APPOINTMENT_DATABASE.md. No live data migration performed. Staff RBAC, shared checkpoint/pending/handoff storage, account recovery, retention, monitoring, backups and release acceptance are still open.

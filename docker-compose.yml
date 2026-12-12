@@ -28,6 +28,7 @@ services:
       GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-2}
       FAQ_EMBEDDING_MODEL: ${FAQ_EMBEDDING_MODEL:-gemini-embedding-001}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APPOINTMENT_DATABASE_URL: ${APPOINTMENT_DATABASE_URL:-}
       APPOINTMENT_CSV_PATH: /app/runtime-data/doctor_availability.csv
       CLINIC_FAQ_PATH: /app/runtime-data/clinic_faq.json
       CHECKPOINT_DB_PATH: /app/runtime-data/conversations.sqlite3
