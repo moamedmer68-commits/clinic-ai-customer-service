@@ -1,0 +1,47 @@
+# Phase 8 — verification and release gate (2026-12-12)
+
+Status: IN PROGRESS; production release blocked. The owner authorized starting
+Phase 8 and recording unfinished work as gaps, not waiving release criteria.
+See [GAPS.md](GAPS.md) for the open risks and closure evidence.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Python suite | PASS | 166 passed, 2 existing LangGraph deprecation warnings |
+| Dependencies | PASS | pip check: no broken requirements |
+| Compile | PASS | compileall of API, UI, support, tools and deployment |
+| Compose syntax | PASS | docker compose config --quiet exit 0 |
+| Frontend production build | PASS | npm run build (TypeScript + Vite) |
+| Browser tests | PASS for mocked suite | 10 passed; 1 real-backend test skipped without configured synthetic credentials |
+| Transactional tests after CI parameterization | PASS locally | 4 SQLite cases passed |
+| PostgreSQL integration | PENDING | Docker engine unavailable locally; CI now includes isolated PostgreSQL 16 |
+| Backend/frontend image builds | PENDING | CI jobs configured; local Docker engine unavailable |
+| Hosted CI | PENDING | Verify the result of the pushed revision |
+| Live Gemini tool calling | BLOCKED | Last observed HTTP 504; no live end-to-end pass |
+| Owner UI visual approval | PENDING | Arabic/English responsive automated tests are not owner approval |
+| Staging deploy, restart, load/security, backup/restore, rollback | PENDING | No approved staging target or complete operational controls |
+| Production release | BLOCKED | Open high-priority gaps, no release approval |
+
+## CI improvements
+
+GitHub Actions now provisions a disposable PostgreSQL service, reruns the
+transactional booking suite against PostgreSQL in isolated generated schemas,
+and builds/tests the React frontend on Chromium, followed by a frontend image
+build. The real-backend browser test remains opt-in; no live Gemini key or
+actual patient data is used in CI. The PostgreSQL test target is restricted to
+a dedicated local caredesk_ci database. Hosted CI results must be checked
+before marking those gates passed.
+
+## Staging sequence (not executed)
+
+1. Close the release-blocking security, data and ownership gaps; nominate
+   owners and approve an isolated hosting target and TLS configuration.
+2. Build immutable images from a verified commit; provision dedicated staging
+   storage and synthetic data only. Keep secret values outside Git.
+3. Verify readiness, patient authorization, bilingual browser flows, staff
+   permissions, SQL migration and concurrent bookings; exercise a live Gemini
+   synthetic request and staffed support channel.
+4. Rehearse restart, backup restoration, rollback, alerts and load/security checks.
+5. Record evidence and obtain explicit approval before any real-patient release.
+
+No real data has been migrated, no production service has been deployed, and
+no external notifications or destructive retention actions have been enabled.

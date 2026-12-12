@@ -369,3 +369,7 @@ Implemented the internal, same-origin staff queue console with active-case filte
 
 ### Phase 7 start — transactional appointments (2026-12-12)
 Added an opt-in SQLAlchemy appointment store, atomic conditional booking and cancellation, transactional rescheduling with rollback, validated initial CSV import and fail-closed SQL selection. The demo remains isolated in CSV mode. Compose and the environment example support the new URL. The synthetic 2,960-slot fixture passed validation; 18 focused tests passed on SQLite, including the concurrent booking race. Docker Desktop's engine was unavailable, so real PostgreSQL testing and migration are still pending. See docs/APPOINTMENT_DATABASE.md. No live data migration performed. Staff RBAC, shared checkpoint/pending/handoff storage, account recovery, retention, monitoring, backups and release acceptance are still open.
+
+
+### Phase 8 start — final verification (2026-12-12)
+Recorded 13 open gaps in docs/GAPS.md per owner direction. Local checks: 166 Python tests passed (2 warnings), pip check and compileall passed, Compose config passed, frontend build passed, 10 browser tests passed and 1 real-backend test skipped. CI extended with PostgreSQL 16 integration and frontend build/browser/image jobs; focused SQLite tests still pass (4). Actual PostgreSQL/hosted CI/image results, live Gemini workflow, owner UI acceptance, staging and release remain unverified or blocked. See docs/PHASE_8_VERIFICATION_2026-12-12.md. Advancing Phase 8 does not waive prior release gates.

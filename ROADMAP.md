@@ -623,3 +623,10 @@ The six workstreams have been implemented locally. See [execution and acceptance
 - Live Gemini structured output and embeddings/indexing passed (32 x 3072). Tool calling remains blocked by HTTP 504; no successful live end-to-end workflow claimed.
 - Fixed FAQ fixture isolation and verified the expanded schedule's booking lifecycle. Added staff-token-protected handoff list/detail/status endpoints and lifecycle/audit coverage; no external staff notification or individual staff RBAC yet.
 - 161 pytest tests passed, two existing warnings; pip check and diff check passed. Phase 5 demo work verified; Phase 6 partially implemented; production storage, security and release gates remain open.
+
+
+### Phase 8 start — 2026-12-12
+- Open development gaps recorded in docs/GAPS.md (13 entries, including six Phase 7 gaps).
+- Verification report: docs/PHASE_8_VERIFICATION_2026-12-12.md.
+- Local: 166 Python tests passed; 10 mocked browser tests passed, one opt-in real-backend test skipped; dependency, compilation, Compose config and frontend build passed.
+- CI expanded for PostgreSQL and frontend browser/container checks. Hosted results pending. Docker engine unavailable locally. No staging or production deployment approved or executed.

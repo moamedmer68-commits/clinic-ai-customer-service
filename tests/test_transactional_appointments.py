@@ -1,30 +1,55 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+import os
 import threading
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, create_engine, text
+from sqlalchemy.engine import make_url
 from toolkit import appointment_store as store
 from toolkit.toolkits import (check_availability_by_doctor, check_availability_by_specialization,
     set_appointment, cancel_appointment, reschedule_appointment, DATA_ERROR)
 from deployment.import_appointment_schedule import read_rows
 
 
-@pytest.fixture
-def database(tmp_path, monkeypatch):
-    url = "sqlite:///" + (tmp_path / "appointments.sqlite3").as_posix()
-    monkeypatch.setenv("APPOINTMENT_DATABASE_URL", url)
-    engine = store.engine_for(url)
-    store.initialize(engine)
-    rows = [
-        dict(doctor_name="john doe", specialization="general_dentist",
-             starts_at=datetime(2026, 12, 20, hour), patient_id=patient)
-        for hour, patient in [(9, None), (10, 12345678), (11, None), (12, 87654321)]
-    ]
-    store.import_initial_slots(engine, rows)
-    yield engine
-    engine.dispose()
+@pytest.fixture(params=["sqlite", "postgresql"] if os.getenv("CAREDESK_TEST_POSTGRES_URL") else ["sqlite"])
+def database(request, tmp_path, monkeypatch):
+    admin = None
+    schema = None
+    engine = None
+    try:
+        if request.param == "postgresql":
+            base = make_url(os.environ["CAREDESK_TEST_POSTGRES_URL"])
+            if (base.get_backend_name() != "postgresql" or base.database != "caredesk_ci"
+                    or base.host not in {"127.0.0.1", "localhost"}):
+                pytest.fail("PostgreSQL tests require the dedicated local caredesk_ci database")
+            admin = create_engine(base)
+            schema = "test_" + uuid4().hex
+            with admin.begin() as conn:
+                conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            url = base.update_query_dict({"options": f"-csearch_path={schema}"}).render_as_string(hide_password=False)
+        else:
+            url = "sqlite:///" + (tmp_path / "appointments.sqlite3").as_posix()
+        monkeypatch.setenv("APPOINTMENT_DATABASE_URL", url)
+        engine = store.engine_for(url)
+        store.initialize(engine)
+        rows = [
+            dict(doctor_name="john doe", specialization="general_dentist",
+                 starts_at=datetime(2026, 12, 20, hour), patient_id=patient)
+            for hour, patient in [(9, None), (10, 12345678), (11, None), (12, 87654321)]
+        ]
+        store.import_initial_slots(engine, rows)
+        yield engine
+    finally:
+        if engine is not None:
+            engine.dispose()
+        if admin is not None:
+            if schema is not None:
+                with admin.begin() as conn:
+                    conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+            admin.dispose()
 
 
 def date(hour):

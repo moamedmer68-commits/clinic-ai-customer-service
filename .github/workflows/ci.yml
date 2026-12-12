@@ -18,6 +18,20 @@ jobs:
     name: Tests (Python 3.12 / Ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: caredesk_ci
+          POSTGRES_USER: caredesk_ci
+          POSTGRES_PASSWORD: ci-only-test-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U caredesk_ci -d caredesk_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       GEMINI_API_KEY: ci-test-placeholder
       API_ACCESS_TOKEN: ci-test-api-token
@@ -52,7 +66,30 @@ jobs:
         env:
           CHECKPOINT_DB_PATH: ${{ runner.temp }}/clinic-ci-conversations.sqlite3
           HANDOFF_DB_PATH: ${{ runner.temp }}/clinic-ci-handoffs.sqlite3
+          CAREDESK_TEST_POSTGRES_URL: postgresql+psycopg://caredesk_ci:ci-only-test-password@127.0.0.1:${{ job.services.postgres.ports[5432] }}/caredesk_ci
         run: python -m pytest -q -p no:cacheprovider
 
       - name: Build production container
         run: docker build --pull -t clinic-ai-customer-service:${{ github.sha }} .
+
+
+  frontend:
+    name: Frontend build and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - name: Build frontend container
+        run: docker build -t caredesk-frontend:ci .
