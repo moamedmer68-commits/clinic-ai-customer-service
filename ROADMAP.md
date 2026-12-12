@@ -616,3 +616,10 @@ The six workstreams have been implemented locally. See [execution and acceptance
 - Added deterministic doctor/date/operation checks, stored-proposal confirmation, no-proposal rejection, unseen-proposal cancellation, prompt identity minimization, Arabic clarification and urgent escalation handling.
 - Full pytest: 159 passed, 2 existing deprecation warnings; compileall, pip check and git diff check passed.
 - Live Gemini and clinical/production acceptance remain pending. See `docs/PHASE_4_WORKFLOW_SAFETY.md` for limitations and verification. No commit or push. Next: Phase 5 approved data.
+
+
+### 2026-12-12 — Synthetic demo expansion and internal staff handoff API
+- 2,960 demo appointment slots for 10 fictional doctors across seven specialties; 32 bilingual FAQ records. Real clinic data remains separate.
+- Live Gemini structured output and embeddings/indexing passed (32 x 3072). Tool calling remains blocked by HTTP 504; no successful live end-to-end workflow claimed.
+- Fixed FAQ fixture isolation and verified the expanded schedule's booking lifecycle. Added staff-token-protected handoff list/detail/status endpoints and lifecycle/audit coverage; no external staff notification or individual staff RBAC yet.
+- 161 pytest tests passed, two existing warnings; pip check and diff check passed. Phase 5 demo work verified; Phase 6 partially implemented; production storage, security and release gates remain open.

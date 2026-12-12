@@ -43,6 +43,8 @@ def test_faq_unknown_answer_does_not_invent_policy(tmp_path, monkeypatch):
     faq_dir = tmp_path / "data"
     faq_dir.mkdir()
     (faq_dir / "clinic_faq.json").write_text("[]", encoding="utf-8")
+    monkeypatch.setenv("CLINIC_FAQ_PATH", str(faq_dir / "clinic_faq.json"))
+    monkeypatch.setenv("FAQ_RAG_INDEX_PATH", str(tmp_path / "faq_index"))
     monkeypatch.setattr(agent_module, "__file__", str(tmp_path / "agent.py"))
     monkeypatch.setenv("HANDOFF_DB_PATH", str(tmp_path / "handoffs.sqlite3"))
     service = DoctorAppointmentAgent(llm_model=UnusedLLM())

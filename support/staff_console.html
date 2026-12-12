@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareDesk | Staff support</title>
+<link rel="stylesheet" href="/staff/console/console.css">
+<script src="/staff/console/console.js" defer></script>
+</head>
+<body>
+<header><strong>CareDesk <span> / Staff support</span></strong><button id="lock" hidden>Lock console</button></header>
+<main>
+<section id="signin" class="panel">
+<p class="eyebrow">INTERNAL WORKSPACE</p><h1>Support desk</h1>
+<p>Enter the configured staff access key. This is a local prototype, not individual staff authentication.</p>
+<form id="auth"><label for="key">Staff access key</label><input id="key" type="password" required autocomplete="off"><button type="submit">Open queue</button></form>
+</section>
+<p id="notice" role="status" aria-live="polite"></p>
+<section id="workspace" hidden>
+<div class="heading"><div><p class="eyebrow">SUPPORT OPERATIONS</p><h1>Patient support queue</h1><p>Review and acknowledge requests. A case status does not notify a patient or external staff.</p></div><button id="refresh">Refresh</button></div>
+<div class="metrics"><div class="panel"><span>Loaded cases</span><strong id="total">0</strong></div><div class="panel"><span>Pending</span><strong id="pending">0</strong></div><div class="panel"><span>Acknowledged</span><strong id="acknowledged">0</strong></div></div>
+<section class="panel">
+<div class="heading"><h2>Active cases</h2><label>Filter <select id="filter"><option value="">All active</option><option value="pending">Pending</option><option value="acknowledged">Acknowledged</option></select></label></div>
+<p class="muted">Oldest cases first. Displays up to 50 active cases per refresh.</p>
+<div id="cases"></div>
+</section>
+<section class="panel"><h2>Case lookup</h2><form id="lookup"><label for="case-id">Case ID</label><input id="case-id" required maxlength="64" placeholder="HND-..."><button type="submit">Find case</button></form><div id="detail"></div></section>
+</section>
+</main>
+</body>
+</html>

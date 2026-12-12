@@ -1,0 +1,78 @@
+"use strict";
+const $ = id => document.getElementById(id);
+let key = "", cases = [], busy = false, generation = 0;
+const notice = text => { $("notice").textContent = text; };
+function lock(message = "") {
+  generation++; key = ""; cases = []; busy = false;
+  $("key").value = ""; $("case-id").value = ""; $("filter").value = "";
+  $("cases").replaceChildren(); $("detail").replaceChildren();
+  $("workspace").hidden = true; $("lock").hidden = true; $("signin").hidden = false;
+  notice(message); $("key").focus();
+}
+async function request(path, options = {}) {
+  const current = generation;
+  const response = await fetch("/staff/handoffs" + path, {
+    ...options, cache: "no-store", credentials: "omit",
+    headers: {"X-Staff-Review-Key": key, "Content-Type": "application/json"}
+  });
+  if (current !== generation) throw new Error("Session closed.");
+  if (response.status === 401 || response.status === 503) {
+    lock("Staff access denied or unavailable."); throw new Error("Session closed.");
+  }
+  if (response.status === 409) throw new Error("Case changed or transition is invalid. Refresh and review.");
+  if (response.status === 404) throw new Error("Case not found.");
+  if (!response.ok) throw new Error("Request failed. Try again.");
+  const payload = await response.json();
+  if (current !== generation) throw new Error("Session closed.");
+  return payload;
+}
+function node(tag, text, cls) {
+  const el = document.createElement(tag); el.textContent = text;
+  if (cls) el.className = cls; return el;
+}
+function card(item, detail = false) {
+  const el = node("article", "", "case");
+  el.append(node("h3", item.case_id), node("p", item.status + " • " + item.trigger.replaceAll("_", " "), "muted"),
+    node("p", "Created: " + new Date(item.created_at).toLocaleString(), "muted"), node("p", item.summary));
+  const actions = node("div", "", "actions");
+  const transitions = {pending: ["acknowledged", "cancelled"], acknowledged: ["resolved", "cancelled"]};
+  for (const status of transitions[item.status] || []) {
+    const button = node("button", {acknowledged:"Acknowledge", resolved:"Resolve", cancelled:"Cancel case"}[status], status === "cancelled" ? "secondary" : "");
+    button.addEventListener("click", () => run(async () => {
+      if (!window.confirm("Change " + item.case_id + " to " + status + "?")) return;
+      await request("/" + encodeURIComponent(item.case_id), {method:"PATCH", body:JSON.stringify({status})});
+      await refresh();
+      if (detail) await lookup(item.case_id);
+      notice("Case updated to " + status + ".");
+    }));
+    actions.append(button);
+  }
+  el.append(actions); return el;
+}
+function render() {
+  $("total").textContent = String(cases.length);
+  for (const status of ["pending", "acknowledged"]) $(""+status).textContent = String(cases.filter(x => x.status === status).length);
+  const filtered = cases.filter(x => !$("filter").value || x.status === $("filter").value);
+  $("cases").replaceChildren(...(filtered.length ? filtered.map(x => card(x)) : [node("p", "No matching active cases.", "muted")]));
+}
+async function refresh() { cases = (await request("")).items; render(); }
+async function lookup(id) {
+  const item = (await request("/" + encodeURIComponent(id))).case;
+  $("detail").replaceChildren(card(item, true));
+}
+async function run(fn) {
+  if (busy) return;
+  const current = generation; busy = true; notice("");
+  try { await fn(); } catch (e) {
+    if (current === generation) notice(e.message || "Request failed.");
+  } finally { if (current === generation) busy = false; }
+}
+$("auth").addEventListener("submit", event => {
+  event.preventDefault(); if (busy) return; key = $("key").value.trim(); $("key").value = "";
+  run(async () => { await refresh(); $("signin").hidden = true; $("workspace").hidden = false; $("lock").hidden = false; });
+});
+$("refresh").addEventListener("click", () => run(refresh));
+$("filter").addEventListener("change", render);
+$("lookup").addEventListener("submit", e => {e.preventDefault(); $("detail").replaceChildren(); run(() => lookup($("case-id").value.trim()));});
+$("lock").addEventListener("click", () => lock());
+window.addEventListener("pagehide", () => lock());

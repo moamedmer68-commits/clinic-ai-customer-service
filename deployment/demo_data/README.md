@@ -38,3 +38,14 @@ Open `http://127.0.0.1:8501`. The API remains bound to `127.0.0.1:8003`. Use a d
 Never point this data at real patient workflows or describe the displayed slots as genuine availability. The API writes bookings to the configured CSV, so a demo booking will change the local copy under ignored `runtime-data\`. To reset the demo, first stop Compose and manually verify that `runtime-data\` contains only these disposable fake files and demo-created local databases; only then remove that directory and re-run the setup script. Do not delete it if it contains any data you need.
 
 This sample is deliberately not copied automatically into `data/clinic_faq.json` or `data/doctor_availability.csv`. The historical repository CSV remains untouched.
+
+
+## Expanded isolated Phase 2.5/5 demo — 2026-12-12
+
+The phase25 FAQ fixture has 32 bilingual records. The expanded phase25 schedule has 2,960 synthetic 30-minute slots for 10 fictional doctors across seven specialties; the existing slots were preserved and dates extended through 2027-01-11 (weekdays Sunday–Thursday). All data is demo-only. Launch the isolated runtime with:
+
+```powershell
+.\.venv\Scripts\python.exe deployment/run_demo.py --live-gemini
+```
+
+This uses runtime-data-demo, not production data, and requires a valid server-side Gemini key. Existing local copies are preserved by the launcher. The fixture has fixed dates; future demos will require a deliberate schedule refresh. Do not replace existing booked runtime data with the fixture.

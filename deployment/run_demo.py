@@ -14,6 +14,7 @@ DEMO = ROOT / "runtime-data-demo"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-gemini", action="store_true", help="Enable paid/live Gemini calls for synthetic demo use only.")
+    parser.add_argument("--staff-console", action="store_true", help="Enable the isolated local staff console with a dedicated demo key.")
     args = parser.parse_args()
     DEMO.mkdir(exist_ok=True)
     if DEMO.is_symlink() or DEMO.resolve() != DEMO:
@@ -26,6 +27,9 @@ def main():
             shutil.copyfile(ROOT / "deployment" / "demo_data" / name, target)
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
+    staff_key = os.getenv("DEMO_STAFF_REVIEW_TOKEN", "").strip() if args.staff_console else ""
+    if args.staff_console and len(staff_key) < 24:
+        raise SystemExit("Set a dedicated DEMO_STAFF_REVIEW_TOKEN of at least 24 characters in your local environment.")
     if not args.live_gemini:
         os.environ["GEMINI_API_KEY"] = ""
     elif not os.getenv("GEMINI_API_KEY", "").strip():
@@ -36,7 +40,7 @@ def main():
     os.environ.update({
         "PATIENT_DATABASE_URL": "sqlite:///" + (DEMO / "demo_patient_accounts.sqlite3").as_posix(),
         "API_ACCESS_TOKEN": secrets.token_urlsafe(32),
-        "STAFF_REVIEW_TOKEN": "",
+        "STAFF_REVIEW_TOKEN": staff_key,
         "PATIENT_AUTH_REQUIRED": "true",
         "ALLOW_UNAUTHENTICATED_LOCAL_DEV": "false",
         "CHECKPOINT_DB_PATH": str(DEMO / "conversations.sqlite3"),

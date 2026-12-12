@@ -351,3 +351,17 @@ After Phase 0 passes, start Phase 1 by agreeing the registration fields and iden
 - Added deterministic doctor/date/operation checks, stored-proposal confirmation, no-proposal rejection, unseen-proposal cancellation, prompt identity minimization, Arabic clarification and urgent escalation handling.
 - Full pytest: 159 passed, 2 existing deprecation warnings; compileall, pip check and git diff check passed.
 - Live Gemini and clinical/production acceptance remain pending. See `docs/PHASE_4_WORKFLOW_SAFETY.md` for limitations and verification. No commit or push. Next: Phase 5 approved data.
+
+
+## 2026-12-12 — Phase 5 synthetic data and Phase 6 internal support API
+
+- Expanded the isolated phase25 synthetic schedule to 2,960 slots, preserving existing rows, with 10 fictional doctors and seven specialties. The bilingual FAQ fixture has 32 records. The local demo copy was extended without replacing the production data source.
+- Live Gemini structured routing succeeded; embedding query and index build succeeded (32 records, dimension 3072). Live tool calling failed twice; the second diagnostic returned HTTP 504 from the provider. Live end-to-end acceptance remains open.
+- Fixed the FAQ unknown-answer regression test to select the isolated empty corpus rather than inherit local runtime configuration. Added a regression for the expanded synthetic schedule, availability, booking, double-booking protection, reschedule and cancellation.
+- Phase 6: added protected staff queue list, detail and lifecycle update endpoints; omitted thread references, enforced the existing shared staff token and wrote minimal status audit events. Added a staff API lifecycle/authorization regression.
+- Verification: 161 pytest tests passed (two existing LangGraph deprecation warnings); pip check passed; git diff --check passed with line-ending notices only.
+- Remaining: clinic-approved production data (synthetic demo is not real data), live Gemini tool calling, staff dashboard and named identities/RBAC, staffed notification channel, retention policy, transactional storage/migrations, account recovery, production security and deployment verification. No claim of production readiness.
+
+
+### Phase 6 continuation — internal staff console
+Implemented the internal, same-origin staff queue console with active-case filters, terminal-case lookup, status actions, in-memory access key and lock. It is opt-in for the isolated demo via --staff-console with a dedicated DEMO_STAFF_REVIEW_TOKEN. Staff API remains protected; patient proxy remains unchanged. Focused backend tests: 12 passed; mocked Playwright staff console workflow: 1 passed. Real staffed notification, individual staff identity/RBAC, retention and patient data export/deletion policies and end-to-end operational acceptance remain open. No automatic deletion or external notification was enabled.

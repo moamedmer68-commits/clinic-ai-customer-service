@@ -88,3 +88,37 @@ def test_bilingual_synthetic_faq_evaluation_fixture_has_supported_and_unsupporte
     assert len(cases) == 32
     assert sum(case["expected_source_id"] is not None for case in cases) == 26
     assert sum(case["expected_source_id"] is None for case in cases) == 6
+
+
+def test_expanded_demo_schedule_and_appointment_lifecycle(tmp_path, monkeypatch):
+    from data_models.models import DateModel
+    from toolkit.toolkits import check_availability_by_doctor, reschedule_appointment
+
+    source = DEMO_DIR / "doctor_availability_phase25.csv"
+    data = _load_appointments(source)
+    assert len(data) >= 2960
+    assert data["doctor_name"].nunique() == 10
+    assert data["specialization"].nunique() == 7
+    assert len(load_faq(DEMO_DIR / "clinic_faq_phase25.json")) == 32
+    original = source.read_bytes()
+    isolated = tmp_path / "appointments.csv"
+    shutil.copyfile(source, isolated)
+    monkeypatch.setenv("APPOINTMENT_CSV_PATH", str(isolated))
+    doctor = "john doe"
+    patient = IdentificationNumberModel(id=91234567)
+    old = DateTimeModel(date="20-12-2026 11:00")
+    new = DateTimeModel(date="20-12-2026 11:30")
+    availability = check_availability_by_doctor.invoke({
+        "desired_date": DateModel(date="20-12-2026"), "doctor_name": doctor,
+    })
+    assert "11:00" in availability
+    booking = {"desired_date": old, "id_number": patient, "doctor_name": doctor}
+    assert set_appointment.invoke(booking) == "Successfully done"
+    assert set_appointment.invoke(booking) != "Successfully done"
+    assert reschedule_appointment.invoke({
+        "old_date": old, "new_date": new, "id_number": patient, "doctor_name": doctor,
+    }) == "Successfully rescheduled for the desired time"
+    assert cancel_appointment.invoke({
+        "date": new, "id_number": patient, "doctor_name": doctor,
+    }) == "Successfully cancelled"
+    assert source.read_bytes() == original

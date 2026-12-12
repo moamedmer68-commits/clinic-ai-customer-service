@@ -6,12 +6,13 @@ import sqlite3
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 from pydantic import BaseModel, Field, field_validator
@@ -29,7 +30,7 @@ from security_controls import (
 load_dotenv()
 
 from agent import DoctorAppointmentAgent, _is_arabic, _escalate
-from support.handoff import detect_escalation_trigger
+from support.handoff import detect_escalation_trigger, get_handoff_case, list_pending_handoffs, update_handoff_status
 from data_models.models import DateTimeModel, IdentificationNumberModel
 from support.pending_actions import (
     cancel_pending_action,
@@ -81,6 +82,10 @@ class PatientRegistration(BaseModel):
 class PatientLogin(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+
+
+class HandoffStatusUpdate(BaseModel):
+    status: Literal["acknowledged", "resolved", "cancelled"]
 
 
 class RequestIdFilter(logging.Filter):
@@ -399,6 +404,59 @@ def create_app() -> FastAPI:
             write_audit_event(security_db, event_type="staff_account_deactivated", request_id=request.state.request_id, target_account_id=account.id)
         logger.info("Patient account deactivated by staff", extra={"request_id": request.state.request_id})
         return {"status": "deactivated", "patient": _safe_account(account), "request_id": request.state.request_id}
+
+    # The console shell contains no credentials or patient data. All data requests
+    # still require staff authentication. The patient proxy does not expose it.
+    @api.get("/staff/console", include_in_schema=False)
+    @api.get("/staff/console/{asset}", include_in_schema=False)
+    def staff_console(request: Request, asset: str = "index.html"):
+        if not os.getenv("STAFF_REVIEW_TOKEN", "").strip():
+            return _error_response(request, 503, "staff_review_not_configured", "Staff review access is not configured.")
+        assets = {"index.html": ("staff_console.html", "text/html"), "console.js": ("staff_console.js", "text/javascript"), "console.css": ("staff_console.css", "text/css")}
+        if asset not in assets:
+            return _error_response(request, 404, "asset_not_found", "Asset not found.")
+        filename, media_type = assets[asset]
+        return FileResponse(Path(__file__).resolve().parent / "support" / filename, media_type=media_type, headers={
+            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+        })
+
+    # Internal staff queue: not exposed through the patient frontend proxy.
+    @api.get("/staff/handoffs")
+    def staff_handoffs(request: Request):
+        denied = _authorize_staff(request)
+        if denied is not None:
+            return denied
+        items = list_pending_handoffs()
+        return {"items": [{k: v for k, v in item.items() if k != "thread_ref"} for item in items]}
+
+    @api.get("/staff/handoffs/{case_id}")
+    def staff_handoff(case_id: str, request: Request):
+        denied = _authorize_staff(request)
+        if denied is not None:
+            return denied
+        item = get_handoff_case(case_id)
+        if item is None:
+            return _error_response(request, 404, "handoff_not_found", "Support case was not found.")
+        return {"case": {k: v for k, v in item.items() if k != "thread_ref"}}
+
+    @api.patch("/staff/handoffs/{case_id}")
+    def staff_update_handoff(case_id: str, payload: HandoffStatusUpdate, request: Request):
+        denied = _authorize_staff(request)
+        if denied is not None:
+            return denied
+        factory = request.app.state.security_session_factory
+        if factory is None:
+            return _error_response(request, 503, "security_store_unavailable", "Staff audit storage is unavailable.")
+        try:
+            updated = update_handoff_status(case_id, payload.status)
+        except ValueError:
+            return _error_response(request, 409, "handoff_state_conflict", "Invalid support case transition.")
+        if not updated:
+            return _error_response(request, 404, "handoff_not_found", "Support case was not found.")
+        with factory() as audit_db:
+            write_audit_event(audit_db, event_type="staff_handoff_" + payload.status, request_id=request.state.request_id)
+        return {"case_id": case_id, "status": payload.status}
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
