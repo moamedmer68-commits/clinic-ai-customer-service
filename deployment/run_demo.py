@@ -40,6 +40,7 @@ def main():
     os.environ.update({
         "PATIENT_DATABASE_URL": "sqlite:///" + (DEMO / "demo_patient_accounts.sqlite3").as_posix(),
         "API_ACCESS_TOKEN": secrets.token_urlsafe(32),
+        "STAFF_AUTH_MODE": "legacy",  # Isolated demo does not inherit named staff configuration.
         "STAFF_REVIEW_TOKEN": staff_key,
         "PATIENT_AUTH_REQUIRED": "true",
         "ALLOW_UNAUTHENTICATED_LOCAL_DEV": "false",

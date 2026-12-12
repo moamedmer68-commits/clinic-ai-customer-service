@@ -68,3 +68,7 @@ production release remain open.
 
 ## Continuation — isolated staging and recovery
 CI run 48997183548 for 00ab70a passed both jobs, including the real browser/auth backend check. The new local recovery rehearsal passed for five SQLite stores and two synthetic source files, including 2,960 appointment slots, and rejected a corrupted backup and an existing restore target. The isolated staging Compose config and script compilation passed. New hosted staging job covers PostgreSQL import, proxy authentication, API restart and PostgreSQL dump/restore to a separate database. Actual hosted staging result remains pending; Docker Engine is unavailable locally. See [STAGING_RECOVERY.md](STAGING_RECOVERY.md). No real data or system settings changed.
+
+
+### Continuation — staging evidence and staff security
+Hosted CI run 48998174914 for e6e2612 passed all jobs, including disposable PostgreSQL staging import of 2,960 synthetic slots, frontend proxy authentication, API restart/persistence and database dump/restore. Named staff accounts, three backend-enforced roles, revocable hashed sessions, identity audit, staff login throttling and admin-only per-process metrics added. Local full Python suite 167 passed (two existing warnings), focused staff backend 3 passed, mocked staff browser suite 2 passed. See docs/STAFF_SECURITY.md. New revision hosted CI pending. Legacy mode retained for backward-compatible local demos; named rollout, production security/privacy, centralized alerting and real-data deployment remain open. No machine settings or existing .env changed.

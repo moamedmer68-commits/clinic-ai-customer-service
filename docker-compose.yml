@@ -37,6 +37,7 @@ services:
       FAQ_RAG_INDEX_PATH: /app/runtime-data/faq_index_gemini
       PATIENT_DATABASE_URL: ${PATIENT_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-clinic_app}:${POSTGRES_PASSWORD:-local-development-only-change-me}@db:5432/${POSTGRES_DB:-clinic_accounts}}
       PATIENT_AUTH_REQUIRED: ${PATIENT_AUTH_REQUIRED:-true}
+      STAFF_AUTH_MODE: ${STAFF_AUTH_MODE:-legacy}
       STAFF_REVIEW_TOKEN: ${STAFF_REVIEW_TOKEN:-}
     volumes:
       - ./runtime-data:/app/runtime-data

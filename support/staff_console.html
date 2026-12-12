@@ -12,8 +12,8 @@
 <main>
 <section id="signin" class="panel">
 <p class="eyebrow">INTERNAL WORKSPACE</p><h1>Support desk</h1>
-<p>Enter the configured staff access key. This is a local prototype, not individual staff authentication.</p>
-<form id="auth"><label for="key">Staff access key</label><input id="key" type="password" required autocomplete="off"><button type="submit">Open queue</button></form>
+<p>Use your named staff account, or leave username empty for the legacy local demo key.</p>
+<form id="auth"><label for="username">Staff username (named mode)</label><input id="username" maxlength="128" autocomplete="username"><label for="key">Staff access key or password</label><input id="key" type="password" required autocomplete="off"><button type="submit">Open queue</button></form>
 </section>
 <p id="notice" role="status" aria-live="polite"></p>
 <section id="workspace" hidden>

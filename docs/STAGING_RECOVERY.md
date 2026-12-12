@@ -49,3 +49,7 @@ verification. The local configuration and script compilation passed.
 Do not run the CI cleanup command against a production or shared project.
 A hosted disposable staging pass does not establish a persistent approved
 staging destination or authorize real-patient release.
+
+
+### Continuation — staging evidence and staff security
+Hosted CI run 48998174914 for e6e2612 passed all jobs, including disposable PostgreSQL staging import of 2,960 synthetic slots, frontend proxy authentication, API restart/persistence and database dump/restore. Named staff accounts, three backend-enforced roles, revocable hashed sessions, identity audit, staff login throttling and admin-only per-process metrics added. Local full Python suite 167 passed (two existing warnings), focused staff backend 3 passed, mocked staff browser suite 2 passed. See docs/STAFF_SECURITY.md. New revision hosted CI pending. Legacy mode retained for backward-compatible local demos; named rollout, production security/privacy, centralized alerting and real-data deployment remain open. No machine settings or existing .env changed.

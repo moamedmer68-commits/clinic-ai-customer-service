@@ -4,6 +4,8 @@ import os
 import re
 import sqlite3
 import threading
+import time
+from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -30,6 +32,7 @@ from security_controls import (
 load_dotenv()
 
 from agent import DoctorAppointmentAgent, _is_arabic, _escalate
+from support import staff_auth
 from support.handoff import detect_escalation_trigger, get_handoff_case, list_pending_handoffs, update_handoff_status
 from data_models.models import DateTimeModel, IdentificationNumberModel
 from support.pending_actions import (
@@ -81,6 +84,11 @@ class PatientRegistration(BaseModel):
 
 class PatientLogin(BaseModel):
     email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class StaffLogin(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -223,9 +231,13 @@ def create_app() -> FastAPI:
 
     api = FastAPI(title="Clinic AI Customer Service", lifespan=lifespan)
     api.state.invoke_lock = threading.Lock()
+    metrics_lock = threading.Lock()
+    metrics = Counter()
+    started_at = time.monotonic()
 
     @api.middleware("http")
     async def add_request_context(request: Request, call_next):
+        request.state.staff_id = None
         incoming_id = request.headers.get("X-Request-ID", "")
         request.state.request_id = incoming_id if _REQUEST_ID_PATTERN.fullmatch(incoming_id) else str(uuid4())
 
@@ -252,6 +264,8 @@ def create_app() -> FastAPI:
                 response = _error_response(request, 500, "internal_error", "The request could not be processed.")
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
+        with metrics_lock:
+            metrics[f"http_{response.status_code // 100}xx"] += 1
         return response
 
     @api.exception_handler(RequestValidationError)
@@ -355,14 +369,85 @@ def create_app() -> FastAPI:
             return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
         return {"status": "logged_out", "request_id": request.state.request_id}
 
-    def _authorize_staff(request: Request):
+    def _staff_mode():
+        return os.getenv("STAFF_AUTH_MODE", "legacy").strip().lower()
+
+    def _authorize_staff(request: Request, permission="patient:manage"):
+        mode = _staff_mode()
+        if mode == "named":
+            factory = request.app.state.security_session_factory
+            if factory is None:
+                return _error_response(request, 503, "security_store_unavailable", "Staff authentication is unavailable.")
+            with factory() as db:
+                account = staff_auth.identify(db, _bearer_token(request))
+                if account is None:
+                    return _error_response(request, 401, "unauthorized_staff", "Valid staff credentials are required.")
+                if permission not in staff_auth.ROLES[account.role]:
+                    return _error_response(request, 403, "staff_forbidden", "Insufficient staff permissions.")
+                request.state.staff_id = account.id
+            return None
         configured = os.getenv("STAFF_REVIEW_TOKEN", "").strip()
         supplied = request.headers.get("X-Staff-Review-Key", "")
-        if not configured:
+        if mode != "legacy" or not configured:
             return _error_response(request, 503, "staff_review_not_configured", "Staff review access is not configured.")
         if not supplied or not hmac.compare_digest(configured, supplied):
             return _error_response(request, 401, "unauthorized_staff", "Valid staff review credentials are required.")
         return None
+
+    def _staff_audit(db, request, action):
+        if request.state.staff_id is not None:
+            staff_auth.audit(db, request.state.staff_id, action, request.state.request_id)
+
+    @api.get("/staff/auth-mode")
+    def staff_auth_mode(request: Request):
+        mode = _staff_mode()
+        if mode == "named":
+            return {"mode": "named"}
+        if mode == "legacy" and os.getenv("STAFF_REVIEW_TOKEN", "").strip():
+            return {"mode": "legacy"}
+        return _error_response(request, 503, "staff_review_not_configured", "Staff access is not configured.")
+
+    @api.post("/staff/login")
+    def staff_login(payload: StaffLogin, request: Request):
+        factory = request.app.state.security_session_factory
+        if _staff_mode() != "named" or factory is None:
+            return _error_response(request, 503, "staff_review_not_configured", "Named staff access is not configured.")
+        identifier = "staff:" + payload.username.strip().lower()
+        with factory() as db:
+            if login_is_locked(db, identifier):
+                return _error_response(request, 429, "login_throttled", "Too many failed attempts.")
+            account, token = staff_auth.authenticate(db, payload.username, payload.password)
+            if account is None:
+                record_login_failure(db, identifier)
+                return _error_response(request, 401, "unauthorized_staff", "Invalid staff credentials.")
+            clear_login_failures(db, identifier)
+            staff_auth.audit(db, account.id, "login", request.state.request_id)
+            return {"access_token": token, "role": account.role, "expires_in": 28800}
+
+    @api.post("/staff/logout")
+    def staff_logout(request: Request):
+        denied = _authorize_staff(request, "handoff:read")
+        if denied is not None:
+            return denied
+        if _staff_mode() != "named":
+            return _error_response(request, 503, "staff_review_not_configured", "Named staff access is not configured.")
+        with request.app.state.security_session_factory() as db:
+            staff_auth.revoke(db, _bearer_token(request))
+            _staff_audit(db, request, "logout")
+        return {"status": "logged_out"}
+
+    @api.get("/staff/ops/metrics")
+    def staff_metrics(request: Request):
+        if _staff_mode() != "named":
+            return _error_response(request, 503, "staff_review_not_configured", "Named staff access is required.")
+        denied = _authorize_staff(request, "ops:read")
+        if denied is not None:
+            return denied
+        with metrics_lock:
+            counts = dict(metrics)
+        return {"scope": "current_process", "uptime_seconds": int(time.monotonic() - started_at),
+                "responses": counts, "graph_ready": request.app.state.graph is not None,
+                "patient_database_ready": request.app.state.patient_session_factory is not None}
 
     @api.get("/staff/pending-registrations")
     def pending_registrations(request: Request):
@@ -389,6 +474,7 @@ def create_app() -> FastAPI:
             return _error_response(request, 404, "registration_not_found", "Registration was not found.")
         with request.app.state.security_session_factory() as security_db:
             write_audit_event(security_db, event_type="staff_account_approved", request_id=request.state.request_id, target_account_id=account.id)
+            _staff_audit(security_db, request, "patient:approve")
         return {"status": "approved", "patient": _safe_account(account), "request_id": request.state.request_id}
 
     @api.post("/staff/accounts/{account_id}/deactivate")
@@ -402,6 +488,7 @@ def create_app() -> FastAPI:
             return _error_response(request, 404, "account_not_found", "Patient account was not found.")
         with request.app.state.security_session_factory() as security_db:
             write_audit_event(security_db, event_type="staff_account_deactivated", request_id=request.state.request_id, target_account_id=account.id)
+            _staff_audit(security_db, request, "patient:deactivate")
         logger.info("Patient account deactivated by staff", extra={"request_id": request.state.request_id})
         return {"status": "deactivated", "patient": _safe_account(account), "request_id": request.state.request_id}
 
@@ -410,7 +497,7 @@ def create_app() -> FastAPI:
     @api.get("/staff/console", include_in_schema=False)
     @api.get("/staff/console/{asset}", include_in_schema=False)
     def staff_console(request: Request, asset: str = "index.html"):
-        if not os.getenv("STAFF_REVIEW_TOKEN", "").strip():
+        if _staff_mode() != "named" and (_staff_mode() != "legacy" or not os.getenv("STAFF_REVIEW_TOKEN", "").strip()):
             return _error_response(request, 503, "staff_review_not_configured", "Staff review access is not configured.")
         assets = {"index.html": ("staff_console.html", "text/html"), "console.js": ("staff_console.js", "text/javascript"), "console.css": ("staff_console.css", "text/css")}
         if asset not in assets:
@@ -424,7 +511,7 @@ def create_app() -> FastAPI:
     # Internal staff queue: not exposed through the patient frontend proxy.
     @api.get("/staff/handoffs")
     def staff_handoffs(request: Request):
-        denied = _authorize_staff(request)
+        denied = _authorize_staff(request, "handoff:read")
         if denied is not None:
             return denied
         items = list_pending_handoffs()
@@ -432,7 +519,7 @@ def create_app() -> FastAPI:
 
     @api.get("/staff/handoffs/{case_id}")
     def staff_handoff(case_id: str, request: Request):
-        denied = _authorize_staff(request)
+        denied = _authorize_staff(request, "handoff:read")
         if denied is not None:
             return denied
         item = get_handoff_case(case_id)
@@ -442,7 +529,7 @@ def create_app() -> FastAPI:
 
     @api.patch("/staff/handoffs/{case_id}")
     def staff_update_handoff(case_id: str, payload: HandoffStatusUpdate, request: Request):
-        denied = _authorize_staff(request)
+        denied = _authorize_staff(request, "handoff:write")
         if denied is not None:
             return denied
         factory = request.app.state.security_session_factory
@@ -456,6 +543,7 @@ def create_app() -> FastAPI:
             return _error_response(request, 404, "handoff_not_found", "Support case was not found.")
         with factory() as audit_db:
             write_audit_event(audit_db, event_type="staff_handoff_" + payload.status, request_id=request.state.request_id)
+            _staff_audit(audit_db, request, "handoff:" + payload.status)
         return {"case_id": case_id, "status": payload.status}
 
     # Public browser entry point: patient bearer authentication is mandatory here.

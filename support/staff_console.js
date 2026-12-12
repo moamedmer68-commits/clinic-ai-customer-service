@@ -1,9 +1,11 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let key = "", cases = [], busy = false, generation = 0;
+let key = "", bearer = "", role = "", cases = [], busy = false, generation = 0;
 const notice = text => { $("notice").textContent = text; };
 function lock(message = "") {
-  generation++; key = ""; cases = []; busy = false;
+  const token = bearer;
+  generation++; key = ""; bearer = ""; role = ""; cases = []; busy = false;
+  if (token) fetch("/staff/logout", {method:"POST", credentials:"omit", headers:{Authorization:"Bearer "+token}, keepalive:true}).catch(()=>{});
   $("key").value = ""; $("case-id").value = ""; $("filter").value = "";
   $("cases").replaceChildren(); $("detail").replaceChildren();
   $("workspace").hidden = true; $("lock").hidden = true; $("signin").hidden = false;
@@ -13,7 +15,7 @@ async function request(path, options = {}) {
   const current = generation;
   const response = await fetch("/staff/handoffs" + path, {
     ...options, cache: "no-store", credentials: "omit",
-    headers: {"X-Staff-Review-Key": key, "Content-Type": "application/json"}
+    headers: {...(bearer ? {Authorization:"Bearer "+bearer} : {"X-Staff-Review-Key":key}), "Content-Type":"application/json"}
   });
   if (current !== generation) throw new Error("Session closed.");
   if (response.status === 401 || response.status === 503) {
@@ -36,7 +38,7 @@ function card(item, detail = false) {
     node("p", "Created: " + new Date(item.created_at).toLocaleString(), "muted"), node("p", item.summary));
   const actions = node("div", "", "actions");
   const transitions = {pending: ["acknowledged", "cancelled"], acknowledged: ["resolved", "cancelled"]};
-  for (const status of transitions[item.status] || []) {
+  for (const status of (role === "viewer" ? [] : transitions[item.status] || [])) {
     const button = node("button", {acknowledged:"Acknowledge", resolved:"Resolve", cancelled:"Cancel case"}[status], status === "cancelled" ? "secondary" : "");
     button.addEventListener("click", () => run(async () => {
       if (!window.confirm("Change " + item.case_id + " to " + status + "?")) return;
@@ -68,8 +70,21 @@ async function run(fn) {
   } finally { if (current === generation) busy = false; }
 }
 $("auth").addEventListener("submit", event => {
-  event.preventDefault(); if (busy) return; key = $("key").value.trim(); $("key").value = "";
-  run(async () => { await refresh(); $("signin").hidden = true; $("workspace").hidden = false; $("lock").hidden = false; });
+  event.preventDefault(); if (busy) return;
+  const username = $("username").value.trim(), password = $("key").value;
+  $("key").value = "";
+  run(async () => {
+    const current = generation;
+    if (username) {
+      const response = await fetch("/staff/login", {method:"POST", credentials:"omit", cache:"no-store",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify({username,password})});
+      if (!response.ok) { notice("Staff access denied or unavailable."); return; }
+      const result = await response.json();
+      if (current !== generation) return;
+      bearer = result.access_token; role = result.role;
+    } else { key = password.trim(); }
+    await refresh(); $("signin").hidden = true; $("workspace").hidden = false; $("lock").hidden = false;
+  });
 });
 $("refresh").addEventListener("click", () => run(refresh));
 $("filter").addEventListener("change", render);

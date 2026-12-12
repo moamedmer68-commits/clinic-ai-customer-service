@@ -638,3 +638,7 @@ Hosted CI run 48985097545 passed (169 Python tests, PostgreSQL 16, 10 browser te
 
 ### Phase 8 continuation — recovery and isolated staging
 CI for 00ab70a passed including the actual browser/backend authentication flow. Local synthetic backup/restore passed (five SQLite databases and two source files); corrupt backup and overwrite rejected. Added standalone internal staging Compose and hosted PostgreSQL migration/restart/restore job; config validated, hosted execution pending. G07-06 and G08-02 partially satisfied. No production deployment or changes outside project files.
+
+
+### Continuation — staging evidence and staff security
+Hosted CI run 48998174914 for e6e2612 passed all jobs, including disposable PostgreSQL staging import of 2,960 synthetic slots, frontend proxy authentication, API restart/persistence and database dump/restore. Named staff accounts, three backend-enforced roles, revocable hashed sessions, identity audit, staff login throttling and admin-only per-process metrics added. Local full Python suite 167 passed (two existing warnings), focused staff backend 3 passed, mocked staff browser suite 2 passed. See docs/STAFF_SECURITY.md. New revision hosted CI pending. Legacy mode retained for backward-compatible local demos; named rollout, production security/privacy, centralized alerting and real-data deployment remain open. No machine settings or existing .env changed.

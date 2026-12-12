@@ -16,7 +16,7 @@ COPY prompt_library ./prompt_library
 COPY toolkit ./toolkit
 COPY utils ./utils
 COPY support ./support
-COPY deployment/import_appointment_schedule.py ./deployment/import_appointment_schedule.py
+COPY deployment/import_appointment_schedule.py deployment/manage_staff.py ./deployment/
 COPY data/clinic_faq.json ./data/clinic_faq.json
 
 RUN useradd --create-home --uid 10001 app \

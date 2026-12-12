@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 def isolate_appointment_database(monkeypatch):
     # Test code must never inherit a configured live appointment database.
     monkeypatch.setenv("APPOINTMENT_DATABASE_URL", "")
+    monkeypatch.setenv("STAFF_AUTH_MODE", "legacy")
 
 
 @pytest.fixture
