@@ -77,7 +77,14 @@ def login_is_locked(db: Session, email: str) -> bool:
     return True
 
 
-def record_login_failure(db: Session, email: str) -> None:
+def record_login_failure(
+    db: Session,
+    email: str,
+    *,
+    max_attempts: int = 5,
+    window_minutes: int = 15,
+    lock_minutes: int = 15,
+) -> None:
     now = _now()
     key = _identifier(email)
     row = db.get(LoginThrottle, key)
@@ -88,19 +95,40 @@ def record_login_failure(db: Session, email: str) -> None:
     window_start = row.window_started_at
     if window_start.tzinfo is None:
         window_start = window_start.replace(tzinfo=timezone.utc)
-    if now - window_start > timedelta(minutes=15):
+    if now - window_start > timedelta(minutes=window_minutes):
         row.failures = 0
         row.window_started_at = now
         row.locked_until = None
     row.failures += 1
-    if row.failures >= 5:
-        row.locked_until = now + timedelta(minutes=15)
+    if row.failures >= max_attempts:
+        row.locked_until = now + timedelta(minutes=lock_minutes)
     db.commit()
 
 
 def clear_login_failures(db: Session, email: str) -> None:
     db.execute(delete(LoginThrottle).where(LoginThrottle.identifier_hash == _identifier(email)))
     db.commit()
+
+
+def check_and_record_rate_limit(
+    db: Session,
+    identifier: str,
+    *,
+    max_attempts: int,
+    window_minutes: int = 15,
+    lock_minutes: int = 15,
+) -> bool:
+    """Return True if the identifier is allowed; False if temporarily rate-limited."""
+    if login_is_locked(db, identifier):
+        return False
+    record_login_failure(
+        db,
+        identifier,
+        max_attempts=max_attempts,
+        window_minutes=window_minutes,
+        lock_minutes=lock_minutes,
+    )
+    return True
 
 
 def write_audit_event(

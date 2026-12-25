@@ -11,22 +11,72 @@ import os
 import re
 import sqlite3
 import unicodedata
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
 from langchain_core.tools import tool
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    delete,
+    select,
+    update,
+)
+from sqlalchemy.pool import NullPool, StaticPool
 
 ALLOWED_DOCTORS = {
     "kevin anderson", "robert martinez", "susan davis", "daniel miller",
     "sarah wilson", "michael green", "lisa brown", "jane smith",
     "emily johnson", "john doe",
 }
+DOCTOR_ALIASES: dict[str, tuple[str, ...]] = {
+    "kevin anderson": ("كيفن أندرسون", "كيفن اندرسون", "كيفين اندرسون", "كيفين أندرسون"),
+    "robert martinez": ("روبرت مارتينيز", "روبرت مارتنيز"),
+    "susan davis": ("سوزان ديفيس", "سوزان ديفس"),
+    "daniel miller": ("دانيال ميلر", "دانييل ميلر"),
+    "sarah wilson": ("سارة ويلسون", "ساره ويلسون"),
+    "michael green": ("مايكل جرين", "مايكل غرين"),
+    "lisa brown": ("ليزا براون", "ليسا براون"),
+    "jane smith": ("جين سميث",),
+    "emily johnson": ("إيميلي جونسون", "ايميلي جونسون", "إميلي جونسون", "اميلي جونسون"),
+    "john doe": ("جون دو",),
+}
 DEFAULT_TTL_SECONDS = 900
+DEFAULT_REPLAY_WINDOW_SECONDS = 300
 VALID_OPERATIONS = {"book", "cancel", "reschedule"}
 TERMINAL_STATUSES = {"executed", "cancelled", "failed", "expired"}
+
+
+metadata = MetaData()
+pending_actions_table = Table(
+    "pending_appointment_actions",
+    metadata,
+    Column("action_id", String(64), primary_key=True),
+    Column("thread_ref", String(256), nullable=False),
+    Column("operation", String(24), nullable=False),
+    Column("payload_json", Text, nullable=False),
+    Column("status", String(24), nullable=False),
+    Column("created_at", Integer, nullable=False),
+    Column("expires_at", Integer, nullable=False),
+    Column("outcome", Text, nullable=True),
+    CheckConstraint("operation IN ('book', 'cancel', 'reschedule')", name="ck_pending_op"),
+    CheckConstraint(
+        "status IN ('pending', 'processing', 'executed', 'cancelled', 'failed', 'expired')",
+        name="ck_pending_status",
+    ),
+)
+Index("idx_pending_actions_thread_status", pending_actions_table.c.thread_ref, pending_actions_table.c.status, pending_actions_table.c.expires_at)
+
+_ENGINES: dict[str, Any] = {}
 
 
 def _database_path() -> Path:
@@ -36,41 +86,38 @@ def _database_path() -> Path:
 
 
 def _connect() -> sqlite3.Connection:
+    """Open a raw SQLite connection to the configured local pending-actions store."""
     connection = sqlite3.connect(str(_database_path()), timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA busy_timeout = 10000")
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS pending_appointment_actions (
-            action_id TEXT PRIMARY KEY,
-            thread_ref TEXT NOT NULL,
-            operation TEXT NOT NULL CHECK(operation IN ('book', 'cancel', 'reschedule')),
-            payload_json TEXT NOT NULL,
-            status TEXT NOT NULL CHECK(status IN ('pending', 'processing', 'executed', 'cancelled', 'failed', 'expired')),
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL,
-            outcome TEXT
-        )
-        """
-    )
-    connection.execute(
-        "CREATE INDEX IF NOT EXISTS idx_pending_actions_thread_status "
-        "ON pending_appointment_actions(thread_ref, status, expires_at)"
-    )
+    metadata.create_all(_engine())
     return connection
 
 
-@contextmanager
-def _database():
-    connection = _connect()
-    try:
-        yield connection
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
+def _database_url() -> str:
+    configured = os.getenv("PENDING_ACTION_DATABASE_URL", "").strip()
+    if configured:
+        return configured
+    return f"sqlite:///{_database_path().resolve().as_posix()}"
+
+
+def _engine():
+    url = _database_url()
+    cached = _ENGINES.get(url)
+    if cached is not None:
+        return cached
+    kwargs: dict[str, Any] = {"pool_pre_ping": True}
+    if url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 10}
+        if url in ("sqlite://", "sqlite:///:memory:"):
+            kwargs["poolclass"] = StaticPool
+        else:
+            kwargs["poolclass"] = NullPool
+    engine = create_engine(url, **kwargs)
+    metadata.create_all(engine)
+    if not url.startswith("sqlite:///"):
+        _ENGINES[url] = engine
+    return engine
 
 
 def _now() -> int:
@@ -105,6 +152,13 @@ def validate_action(operation: str, payload: dict[str, Any]) -> dict[str, str]:
     return normalized
 
 
+def _replay_window_seconds() -> int:
+    try:
+        return max(0, min(int(os.getenv("PENDING_ACTION_REPLAY_WINDOW_SECONDS", str(DEFAULT_REPLAY_WINDOW_SECONDS))), 3600))
+    except ValueError:
+        return DEFAULT_REPLAY_WINDOW_SECONDS
+
+
 def create_pending_action(
     thread_ref: str,
     operation: str,
@@ -118,42 +172,63 @@ def create_pending_action(
     normalized = validate_action(operation, payload)
     now = _now()
     ttl = max(60, min(int(ttl_seconds), 3600))
+    replay_window = _replay_window_seconds()
     encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":"))
 
-    with _database() as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute(
-            "UPDATE pending_appointment_actions SET status='expired', outcome='Confirmation expired' "
-            "WHERE status='pending' AND expires_at <= ?",
-            (now,),
+    engine = _engine()
+    with engine.begin() as conn:
+        conn.execute(
+            update(pending_actions_table)
+            .where(pending_actions_table.c.status == "pending", pending_actions_table.c.expires_at <= now)
+            .values(status="expired", outcome="Confirmation expired")
         )
-        existing = connection.execute(
-            """
-            SELECT * FROM pending_appointment_actions
-            WHERE thread_ref = ? AND status IN ('pending', 'processing')
-            ORDER BY created_at DESC LIMIT 1
-            """,
-            (thread_ref,),
-        ).fetchone()
+        existing = conn.execute(
+            select(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status.in_(("pending", "processing")),
+            )
+            .order_by(pending_actions_table.c.created_at.desc())
+            .limit(1)
+        ).mappings().first()
         if existing is not None:
             return dict(existing), False
 
+        if replay_window > 0:
+            replayed = conn.execute(
+                select(pending_actions_table)
+                .where(
+                    pending_actions_table.c.thread_ref == thread_ref,
+                    pending_actions_table.c.operation == operation,
+                    pending_actions_table.c.payload_json == encoded,
+                    pending_actions_table.c.status == "executed",
+                    pending_actions_table.c.created_at > now - replay_window,
+                )
+                .order_by(pending_actions_table.c.created_at.desc())
+                .limit(1)
+            ).mappings().first()
+            if replayed is not None:
+                return dict(replayed), False
+
         action_id = "PA-" + uuid4().hex[:16].upper()
-        connection.execute(
-            """
-            INSERT INTO pending_appointment_actions
-            (action_id, thread_ref, operation, payload_json, status, created_at, expires_at)
-            VALUES (?, ?, ?, ?, 'pending', ?, ?)
-            """,
-            (action_id, thread_ref, operation, encoded, now, now + ttl),
+        conn.execute(
+            pending_actions_table.insert().values(
+                action_id=action_id,
+                thread_ref=thread_ref,
+                operation=operation,
+                payload_json=encoded,
+                status="pending",
+                created_at=now,
+                expires_at=now + ttl,
+            )
         )
-        row = connection.execute(
-            "SELECT * FROM pending_appointment_actions WHERE action_id = ?", (action_id,)
-        ).fetchone()
+        row = conn.execute(
+            select(pending_actions_table).where(pending_actions_table.c.action_id == action_id)
+        ).mappings().first()
         return dict(row), True
 
 
-def _deserialize(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+def _deserialize(row: Any) -> dict[str, Any]:
     result = dict(row)
     result["payload"] = json.loads(result.pop("payload_json"))
     return result
@@ -162,51 +237,66 @@ def _deserialize(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
 def get_pending_action(thread_ref: str) -> dict[str, Any] | None:
     """Return an unexpired pending action for this exact patient/session thread."""
     now = _now()
-    with _database() as connection:
-        connection.execute(
-            "UPDATE pending_appointment_actions SET status='expired', outcome='Confirmation expired' "
-            "WHERE thread_ref = ? AND status='pending' AND expires_at <= ?",
-            (thread_ref, now),
+    engine = _engine()
+    with engine.begin() as conn:
+        conn.execute(
+            update(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status == "pending",
+                pending_actions_table.c.expires_at <= now,
+            )
+            .values(status="expired", outcome="Confirmation expired")
         )
-        row = connection.execute(
-            """
-            SELECT * FROM pending_appointment_actions
-            WHERE thread_ref = ? AND status = 'pending' AND expires_at > ?
-            ORDER BY created_at DESC LIMIT 1
-            """,
-            (thread_ref, now),
-        ).fetchone()
+        row = conn.execute(
+            select(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status == "pending",
+                pending_actions_table.c.expires_at > now,
+            )
+            .order_by(pending_actions_table.c.created_at.desc())
+            .limit(1)
+        ).mappings().first()
     return _deserialize(row) if row else None
 
 
 def claim_pending_action(thread_ref: str) -> dict[str, Any] | None:
     """Atomically claim the pending action so repeated requests cannot execute it twice."""
     now = _now()
-    with _database() as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute(
-            "UPDATE pending_appointment_actions SET status='expired', outcome='Confirmation expired' "
-            "WHERE thread_ref = ? AND status='pending' AND expires_at <= ?",
-            (thread_ref, now),
+    engine = _engine()
+    with engine.begin() as conn:
+        conn.execute(
+            update(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status == "pending",
+                pending_actions_table.c.expires_at <= now,
+            )
+            .values(status="expired", outcome="Confirmation expired")
         )
-        row = connection.execute(
-            """
-            SELECT * FROM pending_appointment_actions
-            WHERE thread_ref = ? AND status = 'pending' AND expires_at > ?
-            ORDER BY created_at DESC LIMIT 1
-            """,
-            (thread_ref, now),
-        ).fetchone()
+        row = conn.execute(
+            select(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status == "pending",
+                pending_actions_table.c.expires_at > now,
+            )
+            .order_by(pending_actions_table.c.created_at.desc())
+            .limit(1)
+        ).mappings().first()
         if row is None:
             return None
-        cursor = connection.execute(
-            """
-            UPDATE pending_appointment_actions SET status='processing'
-            WHERE action_id = ? AND status = 'pending' AND expires_at > ?
-            """,
-            (row["action_id"], now),
+        result = conn.execute(
+            update(pending_actions_table)
+            .where(
+                pending_actions_table.c.action_id == row["action_id"],
+                pending_actions_table.c.status == "pending",
+                pending_actions_table.c.expires_at > now,
+            )
+            .values(status="processing")
         )
-        if cursor.rowcount != 1:
+        if result.rowcount != 1:
             return None
         return _deserialize(row)
 
@@ -214,27 +304,44 @@ def claim_pending_action(thread_ref: str) -> dict[str, Any] | None:
 def finish_pending_action(action_id: str, status: str, outcome: str) -> bool:
     if status not in TERMINAL_STATUSES:
         raise ValueError("Invalid terminal pending-action status")
-    with _database() as connection:
-        cursor = connection.execute(
-            """
-            UPDATE pending_appointment_actions SET status = ?, outcome = ?
-            WHERE action_id = ? AND status = 'processing'
-            """,
-            (status, str(outcome)[:500], action_id),
+    engine = _engine()
+    with engine.begin() as conn:
+        result = conn.execute(
+            update(pending_actions_table)
+            .where(
+                pending_actions_table.c.action_id == action_id,
+                pending_actions_table.c.status == "processing",
+            )
+            .values(status=status, outcome=str(outcome)[:500])
         )
-        return cursor.rowcount == 1
+        return result.rowcount == 1
 
 
 def cancel_pending_action(thread_ref: str, outcome: str = "Patient declined confirmation") -> bool:
-    with _database() as connection:
-        cursor = connection.execute(
-            """
-            UPDATE pending_appointment_actions SET status='cancelled', outcome=?
-            WHERE thread_ref=? AND status='pending'
-            """,
-            (outcome[:500], thread_ref),
+    engine = _engine()
+    with engine.begin() as conn:
+        result = conn.execute(
+            update(pending_actions_table)
+            .where(
+                pending_actions_table.c.thread_ref == thread_ref,
+                pending_actions_table.c.status == "pending",
+            )
+            .values(status="cancelled", outcome=outcome[:500])
         )
-        return cursor.rowcount == 1
+        return result.rowcount == 1
+
+
+def purge_terminal_pending_actions(older_than_epoch: int) -> int:
+    """Delete terminal pending actions created before the given UTC epoch timestamp."""
+    engine = _engine()
+    with engine.begin() as conn:
+        result = conn.execute(
+            delete(pending_actions_table).where(
+                pending_actions_table.c.status.in_(tuple(TERMINAL_STATUSES)),
+                pending_actions_table.c.created_at < int(older_than_epoch),
+            )
+        )
+        return int(result.rowcount or 0)
 
 
 def format_pending_action(action: dict[str, Any], arabic: bool = False) -> str:
@@ -303,6 +410,11 @@ def build_prepare_tool(thread_ref: str, expected_operation: str | None = None, e
 
         label = format_pending_action(action)
         if not created:
+            if action.get("status") == "executed":
+                return (
+                    f"This identical appointment action was already executed recently ({action['action_id']}): {label}. "
+                    "It will not be prepared again to prevent duplicate changes."
+                )
             return (
                 f"An appointment action is already awaiting confirmation for this conversation: {label}. "
                 "Do not replace it or claim any change was made."

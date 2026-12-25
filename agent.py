@@ -3,7 +3,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from langgraph.types import Command
 from langgraph.graph.message import add_messages
@@ -16,7 +16,7 @@ from prompt_library.prompt import system_prompt
 from utils.llms import LLMModel
 from toolkit.toolkits import *
 from knowledge_base import retrieve_semantic_faq
-from support.pending_actions import ALLOWED_DOCTORS, build_prepare_tool, get_pending_action, format_pending_action
+from support.pending_actions import ALLOWED_DOCTORS, DOCTOR_ALIASES, build_prepare_tool, get_pending_action, format_pending_action
 from support.handoff import (
     HandoffError,
     create_handoff_case,
@@ -88,50 +88,186 @@ def _model_messages(state: AgentState) -> list[Any]:
     return messages
 
 
+_ARABIC_WEEKDAYS = {
+    "الاثنين": 0, "الاتنين": 0,
+    "الثلاثاء": 1, "التلات": 1,
+    "الاربعاء": 2, "الاربع": 2,
+    "الخميس": 3,
+    "الجمعه": 4,
+    "السبت": 5,
+    "الاحد": 6, "الحد": 6,
+}
+_ENGLISH_WEEKDAYS = {
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+    "friday": 4, "saturday": 5, "sunday": 6,
+}
+_COMPLETED_OUTCOME_MARKERS = (
+    "Confirmed and completed:",
+    "تم التأكيد والتنفيذ:",
+    "was cancelled.",
+    "تم رفض الإجراء المعلق",
+)
+
+
+def _normalize_text(value: str) -> str:
+    text = value.casefold().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
+    text = re.sub(r"[\u064b-\u065f\u0640]", "", text)
+    text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
+    return " ".join(text.split())
+
+
 def _explicit_doctors(query: str) -> tuple[str, ...]:
     text = query.casefold()
-    full = tuple(sorted(name for name in ALLOWED_DOCTORS if re.search(r"\b" + re.escape(name) + r"\b", text)))
+    norm = _normalize_text(query)
+    full = set(name for name in ALLOWED_DOCTORS if re.search(r"\b" + re.escape(name) + r"\b", text))
+    for canonical, aliases in DOCTOR_ALIASES.items():
+        for alias in aliases:
+            if _normalize_text(alias) in norm:
+                full.add(canonical)
     if full:
-        return full
+        return tuple(sorted(full))
     return tuple(sorted(name for name in ALLOWED_DOCTORS if re.search(r"\b" + re.escape(name.split()[-1]) + r"\b", text)))
 
 
-def _explicit_slots(query: str) -> tuple[str, ...]:
-    normalized = query.lower().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
-    normalized = re.sub(r"[\u064b-\u065f]", "", normalized)
-    pairs = re.findall(r"(?<!\d)(\d{1,2}[-/]\d{1,2}[-/]\d{4})\s*(?:at\s+|الساعة\s*|ساعه\s*)?(\d{1,2}:\d{2})\s*(am|pm|صباحا|مساء|ص|م)?", normalized)
-    slots = []
-    for date, time, marker in pairs:
+def _parse_time_parts(hour_minute: str, marker: str) -> tuple[int, int] | None:
+    if ":" in hour_minute:
+        hour_s, minute_s = hour_minute.split(":", 1)
+    else:
+        hour_s, minute_s = hour_minute, "00"
+    try:
+        hour, minute = int(hour_s), int(minute_s)
+    except ValueError:
+        return None
+    if not 0 <= minute <= 59:
+        return None
+    if marker:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if marker in {"pm", "مساء", "م"} else 0)
+    elif not 0 <= hour <= 23:
+        return None
+    return hour, minute
+
+
+def _next_weekday(base: date, target_weekday: int) -> date:
+    days_ahead = (target_weekday - base.weekday()) % 7
+    if days_ahead == 0:
+        days_ahead = 7
+    return base + timedelta(days=days_ahead)
+
+
+def _explicit_slots(query: str, *, reference_date: date | None = None) -> tuple[str, ...]:
+    ref = reference_date or datetime.now().date()
+    normalized = _normalize_text(query)
+    matches: list[tuple[int, str]] = []
+    occupied_spans: list[tuple[int, int]] = []
+
+    def _overlaps(start: int, end: int) -> bool:
+        return any(not (end <= s or start >= e) for s, e in occupied_spans)
+
+    # 1. Explicit numeric dates (DD-MM-YYYY or DD/MM/YYYY + time)
+    numeric_pattern = re.compile(
+        r"(?<!\d)(\d{1,2}[-/]\d{1,2}[-/]\d{4})\s*(?:at\s+|الساعه\s*|ساعه\s*)?(\d{1,2}:\d{2})\s*(am|pm|صباحا|مساء|ص|م)?"
+    )
+    for m in numeric_pattern.finditer(normalized):
+        date_str, time_str, marker = m.groups()
         try:
-            value = datetime.strptime(date.replace("/", "-") + " " + time, "%d-%m-%Y %H:%M")
+            value = datetime.strptime(date_str.replace("/", "-") + " " + time_str, "%d-%m-%Y %H:%M")
             if marker:
                 if not 1 <= value.hour <= 12:
                     continue
                 value = value.replace(hour=value.hour % 12 + (12 if marker in {"pm", "مساء", "م"} else 0))
-            slots.append(value.strftime("%d-%m-%Y %H:%M"))
+            matches.append((m.start(), value.strftime("%d-%m-%Y %H:%M")))
+            occupied_spans.append((m.start(), m.end()))
         except ValueError:
             continue
-    return tuple(slots)
+
+    # 2. Relative date expressions paired with an explicit time
+    rel_date_specs: list[tuple[str, date]] = [
+        (r"day\s+after\s+tomorrow", ref + timedelta(days=2)),
+        (r"tomorrow", ref + timedelta(days=1)),
+        (r"today", ref),
+        (r"بعد\s+بكره|بعد\s+غد", ref + timedelta(days=2)),
+        (r"بكره|غدا", ref + timedelta(days=1)),
+        (r"اليوم|النهارده", ref),
+    ]
+    for name, wd in _ENGLISH_WEEKDAYS.items():
+        rel_date_specs.append((rf"next\s+{name}", _next_weekday(ref, wd)))
+    for name, wd in _ARABIC_WEEKDAYS.items():
+        rel_date_specs.append((rf"(?:يوم\s+)?{name}\s+(?:القادم|الجاي)", _next_weekday(ref, wd)))
+
+    time_part = r"(?:\s*(?:at|الساعه|ساعه))?\s*(\d{1,2}(?::\d{2})?)\s*(am|pm|صباحا|مساء|ص|م)?"
+    for date_pat, target_day in rel_date_specs:
+        rel_pattern = re.compile(rf"(?<!\w)(?:{date_pat}){time_part}(?!\w)")
+        for m in rel_pattern.finditer(normalized):
+            if _overlaps(m.start(), m.end()):
+                continue
+            time_str, marker = m.groups()
+            # Require either HH:MM or an explicit am/pm/صباحا/مساء marker so bare numbers aren't misread as hours.
+            if ":" not in time_str and not marker:
+                continue
+            parsed_time = _parse_time_parts(time_str, marker or "")
+            if parsed_time is None:
+                continue
+            hour, minute = parsed_time
+            value = datetime(target_day.year, target_day.month, target_day.day, hour, minute)
+            matches.append((m.start(), value.strftime("%d-%m-%Y %H:%M")))
+            occupied_spans.append((m.start(), m.end()))
+
+    matches.sort(key=lambda item: item[0])
+    return tuple(slot for _, slot in matches)
 
 
-def _clarification_for_incomplete_appointment(intent: str, query: str) -> str | None:
+def _appointment_context_text(messages: list[Any], intent: str, *, reference_date: date | None = None) -> str:
+    """Combine up to the last 3 trailing human turns since the last completed booking action.
+
+    If the latest message alone already specifies the required doctor and slot(s),
+    use only the latest message so earlier unrelated details do not collide.
+    """
+    latest = _latest_human_query(messages)
+    required = 2 if intent == "reschedule" else 1
+    if len(_explicit_doctors(latest)) == 1 and len(_explicit_slots(latest, reference_date=reference_date)) == required:
+        return latest
+
+    trailing: list[str] = []
+    for message in reversed(messages):
+        if isinstance(message, AIMessage) and getattr(message, "name", None) == "booking_node":
+            content = getattr(message, "content", "")
+            if isinstance(content, str) and any(marker in content for marker in _COMPLETED_OUTCOME_MARKERS):
+                break
+            continue
+        if isinstance(message, HumanMessage):
+            content = message.content
+        elif isinstance(message, dict) and message.get("role") in {"user", "human"}:
+            content = message.get("content", "")
+        elif getattr(message, "type", None) in {"human", "user"}:
+            content = getattr(message, "content", "")
+        else:
+            continue
+        if isinstance(content, str) and content.strip():
+            trailing.append(content.strip())
+            if len(trailing) >= 3:
+                break
+    trailing.reverse()
+    return "\n".join(trailing) if trailing else latest
+
+
+def _clarification_for_incomplete_appointment(intent: str, query: str, *, reference_date: date | None = None) -> str | None:
     """Prevent incomplete appointment requests from reaching mutation-capable agents."""
     if intent not in {"book", "cancel", "reschedule"}:
         return None
 
-    normalized = query.lower().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
-    has_provider = bool(re.search(r"\b(?:dr\.?|doctor|specialist)\s+\w+|\bwith\s+\w+|(?:دكتور[ة]?|الطبيب|طبيب|د\.)\s*\w+", normalized))
-    date_references = re.findall(r"(?<!\d)\d{1,2}[-/]\d{1,2}[-/]\d{4}(?!\d)", normalized)
-    time_references = re.findall(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm|صباحا|مساء|ص|م)\b|\b\d{1,2}:\d{2}\b", normalized)
     required = 2 if intent == "reschedule" else 1
-    if not has_provider or len(_explicit_doctors(query)) != 1 or len(date_references) != required or len(time_references) != required or len(_explicit_slots(query)) != required:
+    doctors = _explicit_doctors(query)
+    slots = _explicit_slots(query, reference_date=reference_date)
+    if len(doctors) != 1 or len(slots) != required:
         if _is_arabic(query):
-            return ("لتعديل الموعد، اذكر الطبيب والموعد الحالي والجديد بالتاريخ الكامل (اليوم والشهر والسنة) والوقت." if required == 2
-                    else "اذكر اسم الطبيب وتاريخ الموعد الكامل (اليوم والشهر والسنة) والوقت من فضلك.")
+            return ("لتعديل الموعد، اذكر الطبيب والموعد الحالي والجديد بالتاريخ الكامل (أو يوم نسبي مثل بكرة) والوقت." if required == 2
+                    else "اذكر اسم الطبيب وتاريخ الموعد (مثل DD-MM-YYYY أو بكرة) والوقت من فضلك.")
         if required == 2:
             return "To reschedule, please provide the doctor, your current appointment date and time, and the new date and time."
         action = "cancel" if intent == "cancel" else "book"
-        return f"To {action} an appointment, please provide the doctor (or specialty) and the appointment date and time, including the year."
+        return f"To {action} an appointment, please provide the doctor and the appointment date and time."
 
     return None
 
@@ -224,12 +360,13 @@ class DoctorAppointmentAgent:
         goto = INTENT_DESTINATIONS.get(intent)
         logger.info("Supervisor classified request as %s", intent)
 
+        appointment_context = _appointment_context_text(state["messages"], intent)
         update = {
             "intent": intent,
-            "query": query,
+            "query": appointment_context if intent in {"book", "cancel", "reschedule"} else query,
             "current_reasoning": reasoning,
         }
-        clarification = _clarification_for_incomplete_appointment(intent, query)
+        clarification = _clarification_for_incomplete_appointment(intent, appointment_context)
         if clarification:
             logger.info("Supervisor requested appointment details before routing")
             update.update({

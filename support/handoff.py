@@ -3,11 +3,14 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
+
+from sqlalchemy import Column, MetaData, String, Table, Text, create_engine, delete, select, update
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool, StaticPool
 
 
 HandoffStatus = Literal["pending", "acknowledged", "resolved", "cancelled"]
@@ -24,9 +27,24 @@ _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.\w+\b")
 _LONG_NUMBER_RE = re.compile(r"\b\d{7,16}\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+\d{1,3}[\s.-]?)?(?:\d{3,4}[\s.-]?){2,3}\d{3,4}(?!\d)")
 
+metadata = MetaData()
+handoff_cases = Table(
+    "handoff_cases",
+    metadata,
+    Column("case_id", String(64), primary_key=True),
+    Column("created_at", String(40), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+    Column("status", String(24), nullable=False, index=True),
+    Column("trigger", String(64), nullable=False),
+    Column("summary", Text, nullable=False),
+    Column("thread_ref", String(256), nullable=True),
+)
+
+_ENGINES: dict[str, Any] = {}
+
 
 class HandoffError(RuntimeError):
-    """Raised when a local human-handoff case cannot be created or updated."""
+    """Raised when a human-handoff case cannot be created or updated."""
 
 
 def default_handoff_db_path() -> Path:
@@ -38,6 +56,45 @@ def _db_path(path: str | Path | None = None) -> Path:
         return Path(path)
     configured = os.getenv("HANDOFF_DB_PATH")
     return Path(configured) if configured else default_handoff_db_path()
+
+
+def _database_url(db_path: str | Path | None = None) -> str:
+    if db_path is not None:
+        return f"sqlite:///{Path(db_path).resolve().as_posix()}"
+    configured_url = os.getenv("HANDOFF_DATABASE_URL", "").strip()
+    if configured_url:
+        return configured_url
+    return f"sqlite:///{_db_path().resolve().as_posix()}"
+
+
+def _engine(db_path: str | Path | None = None):
+    url = _database_url(db_path)
+    if url.startswith("sqlite:///"):
+        Path(url.replace("sqlite:///", "", 1)).parent.mkdir(parents=True, exist_ok=True)
+    cached = _ENGINES.get(url)
+    if cached is not None:
+        return cached
+    kwargs: dict[str, Any] = {"pool_pre_ping": True}
+    if url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 10}
+        if url in ("sqlite://", "sqlite:///:memory:"):
+            kwargs["poolclass"] = StaticPool
+        else:
+            kwargs["poolclass"] = NullPool
+    engine = create_engine(url, **kwargs)
+    if not url.startswith("sqlite:///") or url in ("sqlite://", "sqlite:///:memory:"):
+        _ENGINES[url] = engine
+    return engine
+
+
+def _ensure_schema(engine) -> None:
+    metadata.create_all(engine)
+
+
+def _sqlite_file_exists(db_path: str | Path | None = None) -> bool:
+    if db_path is None and os.getenv("HANDOFF_DATABASE_URL", "").strip():
+        return True
+    return _db_path(db_path).exists()
 
 
 def _utc_now() -> str:
@@ -87,23 +144,6 @@ def build_handoff_summary(messages: list[Any], max_messages: int = 6, max_chars_
     return "\n".join(lines) or "No conversation context was available."
 
 
-def _ensure_schema(connection: sqlite3.Connection) -> None:
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS handoff_cases (
-            case_id TEXT PRIMARY KEY,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            status TEXT NOT NULL,
-            trigger TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            thread_ref TEXT
-        )
-        """
-    )
-    connection.commit()
-
-
 def _new_case_id() -> str:
     suffix = hashlib.sha256(uuid4().bytes).hexdigest()[:10].upper()
     return _CASE_ID_RE.sub("", f"HND-{datetime.now(timezone.utc):%Y%m%d}-{suffix}")
@@ -116,47 +156,61 @@ def create_handoff_case(
     thread_ref: str | None = None,
     db_path: str | Path | None = None,
 ) -> dict[str, str]:
-    """Create a pending local handoff case without claiming human response."""
-    path = _db_path(db_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Create a pending handoff case without claiming human response."""
     case_id = _new_case_id()
     now = _utc_now()
     summary = build_handoff_summary(messages)
     safe_thread_ref = _redact_sensitive(thread_ref) if thread_ref else None
     try:
-        with sqlite3.connect(str(path), timeout=10) as connection:
-            _ensure_schema(connection)
-            connection.execute(
-                """
-                INSERT INTO handoff_cases
-                    (case_id, created_at, updated_at, status, trigger, summary, thread_ref)
-                VALUES (?, ?, ?, 'pending', ?, ?, ?)
-                """,
-                (case_id, now, now, trigger, summary, safe_thread_ref),
+        engine = _engine(db_path)
+        _ensure_schema(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                handoff_cases.insert().values(
+                    case_id=case_id,
+                    created_at=now,
+                    updated_at=now,
+                    status="pending",
+                    trigger=trigger,
+                    summary=summary,
+                    thread_ref=safe_thread_ref,
+                )
             )
-            connection.commit()
-    except sqlite3.Error as exc:
-        raise HandoffError("Unable to persist the local handoff case") from exc
-    return {
+    except SQLAlchemyError as exc:
+        raise HandoffError("Unable to persist the handoff case") from exc
+    case = {
         "case_id": case_id,
         "status": "pending",
         "trigger": trigger,
         "created_at": now,
         "summary": summary,
     }
+    try:
+        from support.handoff_notifier import notify_handoff_created
+        notify_handoff_created(case)
+    except Exception:
+        # Notification failures must never lose or block the persisted handoff case.
+        pass
+    return case
 
 
 def get_handoff_case(case_id: str, *, db_path: str | Path | None = None) -> dict[str, str] | None:
-    path = _db_path(db_path)
-    if not path.exists():
+    if not _sqlite_file_exists(db_path):
         return None
-    with sqlite3.connect(str(path), timeout=10) as connection:
-        connection.row_factory = sqlite3.Row
-        _ensure_schema(connection)
-        row = connection.execute(
-            "SELECT case_id, created_at, updated_at, status, trigger, summary, thread_ref FROM handoff_cases WHERE case_id = ?",
-            (case_id,),
-        ).fetchone()
+    engine = _engine(db_path)
+    _ensure_schema(engine)
+    with engine.connect() as conn:
+        row = conn.execute(
+            select(
+                handoff_cases.c.case_id,
+                handoff_cases.c.created_at,
+                handoff_cases.c.updated_at,
+                handoff_cases.c.status,
+                handoff_cases.c.trigger,
+                handoff_cases.c.summary,
+                handoff_cases.c.thread_ref,
+            ).where(handoff_cases.c.case_id == case_id)
+        ).mappings().first()
     return dict(row) if row else None
 
 
@@ -168,53 +222,68 @@ def update_handoff_status(
 ) -> bool:
     if status not in _VALID_HANDOFF_STATUSES:
         raise ValueError(f"Unsupported handoff status: {status}")
-    path = _db_path(db_path)
-    if not path.exists():
+    if not _sqlite_file_exists(db_path):
         return False
     now = _utc_now()
-    with sqlite3.connect(str(path), timeout=10) as connection:
-        _ensure_schema(connection)
-        connection.execute("BEGIN IMMEDIATE")
-        row = connection.execute(
-            "SELECT status FROM handoff_cases WHERE case_id = ?", (case_id,)
-        ).fetchone()
-        if row is None:
-            connection.rollback()
+    engine = _engine(db_path)
+    _ensure_schema(engine)
+    with engine.begin() as conn:
+        current_row = conn.execute(
+            select(handoff_cases.c.status).where(handoff_cases.c.case_id == case_id)
+        ).first()
+        if current_row is None:
             return False
-        current = str(row[0])
+        current = str(current_row[0])
         if status == current:
-            connection.commit()
             return True
         if status not in _ALLOWED_HANDOFF_TRANSITIONS.get(current, set()):
-            connection.rollback()
             raise ValueError(f"Invalid handoff status transition: {current} -> {status}")
-        connection.execute(
-            "UPDATE handoff_cases SET status = ?, updated_at = ? WHERE case_id = ?",
-            (status, now, case_id),
+        result = conn.execute(
+            update(handoff_cases)
+            .where(handoff_cases.c.case_id == case_id, handoff_cases.c.status == current)
+            .values(status=status, updated_at=now)
         )
-        connection.commit()
-    return True
+        return result.rowcount == 1
 
 
 def list_pending_handoffs(*, db_path: str | Path | None = None, limit: int = 50) -> list[dict[str, str]]:
-    path = _db_path(db_path)
-    if not path.exists():
+    if not _sqlite_file_exists(db_path):
         return []
     safe_limit = max(1, min(int(limit), 200))
-    with sqlite3.connect(str(path), timeout=10) as connection:
-        connection.row_factory = sqlite3.Row
-        _ensure_schema(connection)
-        rows = connection.execute(
-            """
-            SELECT case_id, created_at, updated_at, status, trigger, summary, thread_ref
-            FROM handoff_cases
-            WHERE status IN ('pending', 'acknowledged')
-            ORDER BY created_at ASC
-            LIMIT ?
-            """,
-            (safe_limit,),
-        ).fetchall()
+    engine = _engine(db_path)
+    _ensure_schema(engine)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            select(
+                handoff_cases.c.case_id,
+                handoff_cases.c.created_at,
+                handoff_cases.c.updated_at,
+                handoff_cases.c.status,
+                handoff_cases.c.trigger,
+                handoff_cases.c.summary,
+                handoff_cases.c.thread_ref,
+            )
+            .where(handoff_cases.c.status.in_(("pending", "acknowledged")))
+            .order_by(handoff_cases.c.created_at.asc())
+            .limit(safe_limit)
+        ).mappings().all()
     return [dict(row) for row in rows]
+
+
+def purge_closed_handoffs(older_than_iso: str, *, db_path: str | Path | None = None) -> int:
+    """Delete resolved or cancelled handoff cases updated before the given UTC ISO timestamp."""
+    if not _sqlite_file_exists(db_path):
+        return 0
+    engine = _engine(db_path)
+    _ensure_schema(engine)
+    with engine.begin() as conn:
+        result = conn.execute(
+            delete(handoff_cases).where(
+                handoff_cases.c.status.in_(("resolved", "cancelled")),
+                handoff_cases.c.updated_at < older_than_iso,
+            )
+        )
+        return int(result.rowcount or 0)
 
 
 def format_handoff_response(case: dict[str, str], arabic: bool = False) -> str:
@@ -274,6 +343,8 @@ __all__ = [
     "format_handoff_failure",
     "format_handoff_response",
     "get_handoff_case",
+    "handoff_cases",
     "list_pending_handoffs",
+    "purge_closed_handoffs",
     "update_handoff_status",
 ]

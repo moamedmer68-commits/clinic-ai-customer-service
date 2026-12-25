@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -37,6 +38,18 @@ class PatientSession(Base):
     account_id: Mapped[int] = mapped_column(ForeignKey("patient_accounts.id", ondelete="CASCADE"), index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("patient_accounts.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -172,5 +185,103 @@ def deactivate_account(db: Session, account_id: int) -> PatientAccount | None:
     ).all()
     for session_row in sessions:
         session_row.revoked_at = now
+    db.commit()
+    return account
+
+
+def _reset_ttl_minutes(ttl_minutes: int | None = None) -> int:
+    if ttl_minutes is None:
+        try:
+            ttl_minutes = int(os.getenv("PASSWORD_RESET_TOKEN_TTL_MINUTES", "30"))
+        except ValueError:
+            ttl_minutes = 30
+    return max(5, min(ttl_minutes, 120))
+
+
+def create_password_reset_token(
+    db: Session, *, email: str, ttl_minutes: int | None = None
+) -> tuple[PatientAccount | None, str | None, int]:
+    """Issue a single-use password reset token for an approved account.
+
+    Prior unused reset tokens for the same account are invalidated atomically.
+    Only the SHA-256 hash is persisted; the raw token is returned solely for
+    delivery to the verified contact channel.
+    """
+    ttl = _reset_ttl_minutes(ttl_minutes)
+    expires_in = ttl * 60
+    normalized_email = email.strip().lower()
+    account = db.scalar(select(PatientAccount).where(PatientAccount.email == normalized_email))
+    if account is None or account.status != "approved" or not account.patient_id:
+        return None, None, expires_in
+    now = _utcnow()
+    active_tokens = db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.account_id == account.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.invalidated_at.is_(None),
+        )
+    ).all()
+    for row in active_tokens:
+        row.invalidated_at = now
+    raw_token = secrets.token_urlsafe(32)
+    db.add(PasswordResetToken(
+        token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
+        account_id=account.id,
+        expires_at=now + timedelta(seconds=expires_in),
+        created_at=now,
+    ))
+    db.commit()
+    return account, raw_token, expires_in
+
+
+def confirm_password_reset(
+    db: Session, *, raw_token: str, new_password: str
+) -> PatientAccount | None:
+    """Validate a single-use reset token, update password, and revoke all sessions."""
+    if not raw_token or len(raw_token) < 16 or len(raw_token) > 256:
+        return None
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    token_row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    if token_row is None or token_row.used_at is not None or token_row.invalidated_at is not None:
+        return None
+    expiry = token_row.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    now = _utcnow()
+    if expiry <= now:
+        token_row.invalidated_at = now
+        db.commit()
+        return None
+    account = db.get(PatientAccount, token_row.account_id)
+    if account is None or account.status != "approved" or not account.patient_id:
+        token_row.invalidated_at = now
+        db.commit()
+        return None
+
+    salt, digest = _hash_password(new_password)
+    account.password_salt = salt
+    account.password_hash = digest
+    token_row.used_at = now
+
+    other_tokens = db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.account_id == account.id,
+            PasswordResetToken.id != token_row.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.invalidated_at.is_(None),
+        )
+    ).all()
+    for row in other_tokens:
+        row.invalidated_at = now
+
+    active_sessions = db.scalars(
+        select(PatientSession).where(
+            PatientSession.account_id == account.id,
+            PatientSession.revoked_at.is_(None),
+        )
+    ).all()
+    for session_row in active_sessions:
+        session_row.revoked_at = now
+
     db.commit()
     return account

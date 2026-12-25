@@ -14,18 +14,18 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from langchain_core.messages import AIMessage, HumanMessage
-from langgraph.checkpoint.sqlite import SqliteSaver
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 
 from patient_accounts import (
     account_for_token, approve_account, authenticate_and_create_session,
+    confirm_password_reset, create_password_reset_token,
     create_pending_account, deactivate_account, initialize_database, make_engine, revoke_token, session_factory,
 )
 from security_controls import (
-    clear_login_failures, initialize_security_tables, login_is_locked,
+    check_and_record_rate_limit, clear_login_failures, initialize_security_tables, login_is_locked,
     record_login_failure, security_session_factory, write_audit_event,
 )
 
@@ -33,7 +33,11 @@ load_dotenv()
 
 from agent import DoctorAppointmentAgent, _is_arabic, _escalate
 from support import staff_auth
+from support.checkpointer import build_checkpointer
+from support.data_lifecycle import delete_patient_data, export_patient_data, retention_policy, run_retention_purge
 from support.handoff import detect_escalation_trigger, get_handoff_case, list_pending_handoffs, update_handoff_status
+from support.handoff_notifier import support_policy
+from support.recovery_delivery import build_recovery_notifier
 from data_models.models import DateTimeModel, IdentificationNumberModel
 from support.pending_actions import (
     cancel_pending_action,
@@ -87,6 +91,23 @@ class PatientLogin(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("Enter a valid email address")
+        return value
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class StaffLogin(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=128)
@@ -119,16 +140,14 @@ def _error_response(request: Request, status_code: int, code: str, message: str,
     return JSONResponse(status_code=status_code, content=body)
 
 
-def _build_graph() -> tuple[object, sqlite3.Connection]:
+def _build_graph() -> tuple[object, object]:
     if not os.getenv("GEMINI_API_KEY"):
         raise RuntimeError("GEMINI_API_KEY is not configured")
-    db_path = Path(os.getenv("CHECKPOINT_DB_PATH", "data/conversations.sqlite3"))
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(str(db_path), check_same_thread=False, timeout=10)
+    checkpointer, close_fn = build_checkpointer()
     try:
-        return DoctorAppointmentAgent().workflow(checkpointer=SqliteSaver(connection)), connection
+        return DoctorAppointmentAgent().workflow(checkpointer=checkpointer), close_fn
     except Exception:
-        connection.close()
+        close_fn()
         raise
 
 
@@ -205,6 +224,7 @@ def create_app() -> FastAPI:
         app.state.patient_engine = None
         app.state.patient_session_factory = None
         app.state.security_session_factory = None
+        app.state.password_reset_notifier = build_recovery_notifier()
         try:
             app.state.graph, app.state.checkpoint_connection = _build_graph()
             logger.info("Application dependencies initialized")
@@ -225,7 +245,11 @@ def create_app() -> FastAPI:
             logger.error("Patient account database initialization failed: %s", type(exc).__name__)
         yield
         if app.state.checkpoint_connection is not None:
-            app.state.checkpoint_connection.close()
+            closer = app.state.checkpoint_connection
+            if hasattr(closer, "close"):
+                closer.close()
+            else:
+                closer()
         if app.state.patient_engine is not None:
             app.state.patient_engine.dispose()
 
@@ -360,6 +384,44 @@ def create_app() -> FastAPI:
             return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
         return {"patient": _safe_account(account), "request_id": request.state.request_id}
 
+    @api.get("/patients/me/export")
+    def export_my_data(request: Request):
+        token = _bearer_token(request)
+        with _db_session(request) as db:
+            account = account_for_token(db, token)
+            if account is None:
+                return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
+            data = export_patient_data(db, account)
+        security_factory = request.app.state.security_session_factory
+        if security_factory is not None:
+            with security_factory() as security_db:
+                write_audit_event(
+                    security_db,
+                    event_type="patient_data_exported",
+                    request_id=request.state.request_id,
+                    target_account_id=account.id,
+                )
+        return {**data, "request_id": request.state.request_id}
+
+    @api.delete("/patients/me")
+    def delete_my_account(request: Request):
+        token = _bearer_token(request)
+        with _db_session(request) as db:
+            account = account_for_token(db, token)
+            if account is None:
+                return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
+            deleted = delete_patient_data(db, account.id)
+        security_factory = request.app.state.security_session_factory
+        if security_factory is not None and deleted is not None:
+            with security_factory() as security_db:
+                write_audit_event(
+                    security_db,
+                    event_type="patient_data_deleted",
+                    request_id=request.state.request_id,
+                    target_account_id=deleted.id,
+                )
+        return {"status": "deleted", "request_id": request.state.request_id}
+
     @api.post("/patients/logout")
     def logout_patient(request: Request):
         token = _bearer_token(request)
@@ -368,6 +430,90 @@ def create_app() -> FastAPI:
         if not revoked:
             return _error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
         return {"status": "logged_out", "request_id": request.state.request_id}
+
+    @api.post("/patients/password-reset/request", status_code=202)
+    def request_password_reset(payload: PasswordResetRequest, request: Request):
+        security_factory = request.app.state.security_session_factory
+        if security_factory is None:
+            return _error_response(request, 503, "security_store_unavailable", "Authentication security controls are unavailable.")
+        notifier = getattr(request.app.state, "password_reset_notifier", None)
+        if notifier is None:
+            return _error_response(
+                request, 503, "recovery_delivery_not_configured",
+                "Account recovery delivery is not configured.",
+            )
+        throttle_key = f"pwdreset:req:{payload.email}"
+        with security_factory() as security_db:
+            if not check_and_record_rate_limit(security_db, throttle_key, max_attempts=3, window_minutes=15, lock_minutes=15):
+                write_audit_event(security_db, event_type="password_reset_throttled", request_id=request.state.request_id)
+                return _error_response(
+                    request, 429, "password_reset_temporarily_locked",
+                    "Too many recovery requests. Try again in 15 minutes.",
+                )
+        with _db_session(request) as db:
+            account, raw_token, expires_in = create_password_reset_token(db, email=payload.email)
+        if account is not None and raw_token is not None:
+            try:
+                notifier(account.email, raw_token, expires_in)
+                with security_factory() as security_db:
+                    write_audit_event(
+                        security_db,
+                        event_type="password_reset_requested",
+                        request_id=request.state.request_id,
+                        target_account_id=account.id,
+                    )
+            except Exception:
+                # Never expose delivery failures for an existing account (prevents account enumeration).
+                logger.error("Password reset delivery failed", extra={"request_id": request.state.request_id})
+                with security_factory() as security_db:
+                    write_audit_event(
+                        security_db,
+                        event_type="password_reset_delivery_failed",
+                        request_id=request.state.request_id,
+                        target_account_id=account.id,
+                    )
+        else:
+            with security_factory() as security_db:
+                write_audit_event(
+                    security_db,
+                    event_type="password_reset_requested_unknown",
+                    request_id=request.state.request_id,
+                )
+        return {
+            "status": "accepted",
+            "message": "If an eligible account exists for this email, recovery instructions have been queued for delivery.",
+            "request_id": request.state.request_id,
+        }
+
+    @api.post("/patients/password-reset/confirm")
+    def confirm_password_reset_route(payload: PasswordResetConfirm, request: Request):
+        security_factory = request.app.state.security_session_factory
+        if security_factory is None:
+            return _error_response(request, 503, "security_store_unavailable", "Authentication security controls are unavailable.")
+        throttle_key = f"pwdreset:confirm:{payload.token[:24]}"
+        with security_factory() as security_db:
+            if login_is_locked(security_db, throttle_key):
+                write_audit_event(security_db, event_type="password_reset_confirm_throttled", request_id=request.state.request_id)
+                return _error_response(
+                    request, 429, "password_reset_temporarily_locked",
+                    "Too many failed recovery attempts. Try again in 15 minutes.",
+                )
+        with _db_session(request) as db:
+            account = confirm_password_reset(db, raw_token=payload.token, new_password=payload.new_password)
+        with security_factory() as security_db:
+            if account is None:
+                record_login_failure(security_db, throttle_key, max_attempts=5, window_minutes=15, lock_minutes=15)
+                write_audit_event(security_db, event_type="password_reset_confirm_failed", request_id=request.state.request_id)
+                return _error_response(request, 400, "invalid_reset_token", "The recovery token is invalid or has expired.")
+            clear_login_failures(security_db, throttle_key)
+            clear_login_failures(security_db, account.email)
+            write_audit_event(
+                security_db,
+                event_type="password_reset_completed",
+                request_id=request.state.request_id,
+                target_account_id=account.id,
+            )
+        return {"status": "password_reset", "request_id": request.state.request_id}
 
     def _staff_mode():
         return os.getenv("STAFF_AUTH_MODE", "legacy").strip().lower()
@@ -447,7 +593,52 @@ def create_app() -> FastAPI:
             counts = dict(metrics)
         return {"scope": "current_process", "uptime_seconds": int(time.monotonic() - started_at),
                 "responses": counts, "graph_ready": request.app.state.graph is not None,
-                "patient_database_ready": request.app.state.patient_session_factory is not None}
+                "patient_database_ready": request.app.state.patient_session_factory is not None,
+                "support_policy": support_policy()}
+
+    @api.get("/staff/ops/metrics/prometheus")
+    def staff_metrics_prometheus(request: Request):
+        if _staff_mode() != "named":
+            return _error_response(request, 503, "staff_review_not_configured", "Named staff access is required.")
+        denied = _authorize_staff(request, "ops:read")
+        if denied is not None:
+            return denied
+        with metrics_lock:
+            counts = dict(metrics)
+        uptime = int(time.monotonic() - started_at)
+        graph_ready = 1 if request.app.state.graph is not None else 0
+        db_ready = 1 if request.app.state.patient_session_factory is not None else 0
+        lines = [
+            "# HELP caredesk_uptime_seconds Process uptime in seconds.",
+            "# TYPE caredesk_uptime_seconds gauge",
+            f"caredesk_uptime_seconds {uptime}",
+            "# HELP caredesk_graph_ready Whether the agent graph is initialized (1=ready, 0=not ready).",
+            "# TYPE caredesk_graph_ready gauge",
+            f"caredesk_graph_ready {graph_ready}",
+            "# HELP caredesk_patient_db_ready Whether the patient database is initialized (1=ready, 0=not ready).",
+            "# TYPE caredesk_patient_db_ready gauge",
+            f"caredesk_patient_db_ready {db_ready}",
+            "# HELP caredesk_http_responses_total HTTP responses grouped by status class.",
+            "# TYPE caredesk_http_responses_total counter",
+        ]
+        for key in sorted(counts):
+            status_class = key.replace("http_", "")
+            lines.append(f'caredesk_http_responses_total{{status_class="{status_class}"}} {counts[key]}')
+        return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
+
+    @api.post("/staff/ops/retention-purge")
+    def staff_retention_purge(request: Request):
+        denied = _authorize_staff(request, "ops:read")
+        if denied is not None:
+            return denied
+        security_factory = request.app.state.security_session_factory
+        if security_factory is None:
+            return _error_response(request, 503, "security_store_unavailable", "Security database is unavailable.")
+        with security_factory() as security_db:
+            deleted = run_retention_purge(security_db=security_db)
+            write_audit_event(security_db, event_type="retention_purge_executed", request_id=request.state.request_id)
+            _staff_audit(security_db, request, "ops:retention_purge")
+        return {"status": "purged", "policy_days": retention_policy(), "deleted": deleted, "request_id": request.state.request_id}
 
     @api.get("/staff/pending-registrations")
     def pending_registrations(request: Request):

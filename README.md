@@ -93,7 +93,7 @@ Update `.env` with your keys and local paths:
 
 ```dotenv
 GEMINI_API_KEY=your_google_ai_studio_key
-GEMINI_CHAT_MODEL=gemini-3.8-flash
+GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
 GEMINI_REQUEST_TIMEOUT_SECONDS=30
 GEMINI_MAX_RETRIES=2
 API_ACCESS_TOKEN=your_random_secret_token

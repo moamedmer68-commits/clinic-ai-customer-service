@@ -87,7 +87,7 @@ def test_model_uses_supported_gemini_default(monkeypatch):
     )
 
     instance = llm_module.LLMModel()
-    assert instance.model_name == "gemini-3.8-flash"
+    assert instance.model_name == "gemini-3.5-flash-lite"
 
 
 def test_model_fails_explicitly_when_api_key_is_missing(monkeypatch):
