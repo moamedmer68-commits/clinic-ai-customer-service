@@ -22,7 +22,7 @@ def validate_email_address(value: str) -> str:
 class UserQuery(BaseModel):
     id_number: int = Field(..., ge=1000000, le=99999999)
     messages: str = Field(..., min_length=1, max_length=10_000)
-    session_id: str | None = Field(default=None, min_length=1, max_length=128)
+    session_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class PatientRegistration(BaseModel):

@@ -29,6 +29,24 @@ export function getChatSessionId(): string {
   return id;
 }
 
+export type ChatSummary = { session_id: string; title: string; created_at: string; updated_at: string };
+type SavedMessage = { id: number; role: ChatMessage["role"]; content: string; created_at: string };
+
+export function historyApi(token: string, signal: AbortSignal) {
+  async function call<T>(suffix: string, method = "GET"): Promise<T> {
+    const response = await requestApi("/api/patients/me/sessions" + suffix, {
+      method, signal, headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+  return {
+    list: () => call<{ sessions: ChatSummary[] }>(""),
+    read: (id: string) => call<{ session: ChatSummary; messages: SavedMessage[] }>("/" + encodeURIComponent(id)),
+    remove: (id: string) => call<{ status: "deleted" }>("/" + encodeURIComponent(id), "DELETE"),
+  };
+}
+
 export function latestAssistantText(messages: unknown): string {
   if (!Array.isArray(messages)) return "";
   const latest = [...messages].reverse().find((item) => item && item.type === "ai");

@@ -8,7 +8,7 @@ import sqlite3  # Retained for direct test/tool compatibility with main.sqlite3.
 import threading
 import time
 from collections import Counter
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -38,6 +38,8 @@ from support.api_common import (
     safe_account,
 )
 from support.chat_execution import GraphUnavailableError, execute_chat_turn, record_pending_turn
+from support.chat_history import save_turn
+from support.chat_routes import router as chat_router
 from support.checkpointer import build_checkpointer
 from support.patient_routes import router as patient_router
 from support.recovery_delivery import build_recovery_notifier
@@ -220,6 +222,7 @@ def create_app() -> FastAPI:
         }
 
     api.include_router(patient_router)
+    api.include_router(chat_router)
     api.include_router(staff_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
@@ -244,7 +247,12 @@ def create_app() -> FastAPI:
         config = {"recursion_limit": 20, "configurable": {"thread_id": thread_id}}
 
         try:
-            with request.app.state.invoke_lock:
+            with request.app.state.invoke_lock, (db_session(request) if requires_patient_auth else nullcontext()) as db:
+                # Recheck after waiting for an in-flight turn or account deletion.
+                if db is not None:
+                    account = account_for_token(db, bearer_token(request), lock=True)
+                    if account is None or account.id != authenticated_patient.id:
+                        return error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
                 response = execute_chat_turn(
                     graph=request.app.state.graph,
                     config=config,
@@ -254,10 +262,12 @@ def create_app() -> FastAPI:
                     request_id=request.state.request_id,
                     perform_action=_perform_pending_action,
                 )
-            messages = [
-                {"type": getattr(message, "type", "message"), "content": message.content}
-                for message in response.get("messages", [])
-            ]
+                messages = [
+                    {"type": getattr(message, "type", "message"), "content": message.content}
+                    for message in response.get("messages", [])
+                ]
+                if db is not None:
+                    save_turn(db, account.id, session_id, user_input.messages, messages)
         except GraphUnavailableError:
             return error_response(request, 503, "service_unavailable", "Service dependencies are unavailable.")
         except Exception:

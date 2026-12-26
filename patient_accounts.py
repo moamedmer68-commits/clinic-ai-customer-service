@@ -6,7 +6,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, select
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from utils.db import ensure_utc, make_sql_engine
@@ -29,6 +29,31 @@ class PatientAccount(Base):
     patient_id: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PatientChatSession(Base):
+    __tablename__ = "patient_chat_sessions"
+    __table_args__ = (
+        UniqueConstraint("account_id", "session_id"),
+        Index("ix_chat_recent", "account_id", "updated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("patient_accounts.id"))
+    session_id: Mapped[str] = mapped_column(String(128))
+    title: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PatientChatMessage(Base):
+    __tablename__ = "patient_chat_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_session_id: Mapped[int] = mapped_column(ForeignKey("patient_chat_sessions.id"), index=True)
+    role: Mapped[str] = mapped_column(String(12))
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PatientSession(Base):
@@ -134,7 +159,7 @@ def authenticate_and_create_session(db: Session, *, email: str, password: str) -
     return account, raw_token
 
 
-def account_for_token(db: Session, raw_token: str) -> PatientAccount | None:
+def account_for_token(db: Session, raw_token: str, *, lock: bool = False) -> PatientAccount | None:
     if not raw_token:
         return None
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
@@ -143,7 +168,7 @@ def account_for_token(db: Session, raw_token: str) -> PatientAccount | None:
         return None
     if ensure_utc(session_row.expires_at) <= _utcnow():
         return None
-    account = db.get(PatientAccount, session_row.account_id)
+    account = db.get(PatientAccount, session_row.account_id, with_for_update=lock)
     if account is None or account.status != "approved" or not account.patient_id:
         return None
     return account

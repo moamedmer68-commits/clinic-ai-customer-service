@@ -14,6 +14,7 @@ async function mockApi(page: import("@playwright/test").Page) {
     }
     expect(headers.authorization).toBe("Bearer " + token);
     if (url.pathname.endsWith("/me")) return route.fulfill({ json: { patient } });
+    if (url.pathname.endsWith("/sessions")) return route.fulfill({ json: { sessions: [] } });
     if (url.pathname.endsWith("/logout")) return route.fulfill({ json: { status: "ok" } });
     if (url.pathname.endsWith("/execute")) return route.fulfill({ json: {
       messages: [{ type: "ai", content: [{ type: "text", text: "Synthetic reply" }] }]
@@ -22,7 +23,98 @@ async function mockApi(page: import("@playwright/test").Page) {
   });
 }
 
+test("a delayed reply cannot enter a new chat", async ({ page }) => {
+  await mockApi(page);
+  await page.addInitScript(value => sessionStorage.setItem("caredesk.patient.token", value), token);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/patient/execute", async route => {
+    if (route.request().postDataJSON().messages === "Earlier") await pending;
+    await route.fulfill({ json: { messages: [{ type: "ai", content: route.request().postDataJSON().messages + " reply" }] } })
+      .catch(() => {});
+  });
+  await page.goto("/");
+  await page.locator("textarea").fill("Earlier");
+  const sent = page.waitForRequest("**/api/patient/execute");
+  await page.locator("textarea").press("Enter");
+  await sent;
+  await page.getByRole("button", { name: "New chat" }).click();
+  release();
+  await page.locator("textarea").fill("Later");
+  await page.locator("textarea").press("Enter");
+  await expect(page.getByText("Later reply")).toBeVisible();
+  await expect(page.getByText("Earlier reply")).toHaveCount(0);
+});
+
+test("development proxy denies private and unknown routes", async ({ request }) => {
+  for (const path of ["/staff/login", "/api/staff/login", "/api/execute", "/api/patients/me/sessions/a/b", "/api/patients/me/other"]) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
+});
+
 for (const width of [1280, 800, 360]) {
+  test("persistent conversation history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockApi(page);
+    const chats = new Map<string, string[]>();
+    const sent: string[] = [];
+    await page.route("**/api/patient/execute", route => {
+      const { session_id, messages } = route.request().postDataJSON();
+      sent.push(session_id);
+      chats.set(session_id, [...(chats.get(session_id) ?? []), messages, "Answer " + messages]);
+      return route.fulfill({ json: { session_id, messages: [{ type: "ai", content: "Answer " + messages }] } });
+    });
+    await page.route("**/api/patients/me/sessions**", route => {
+      expect(route.request().headers().authorization).toBe("Bearer " + token);
+      const id = new URL(route.request().url()).pathname.split("/").pop()!;
+      if (id === "sessions") return route.fulfill({ json: {
+        sessions: [...chats].map(([session_id, rows]) => ({
+          session_id, title: rows[0], updated_at: "2026-12-26T10:00:00Z",
+        })),
+      } });
+      if (route.request().method() === "DELETE") {
+        chats.delete(id);
+        return route.fulfill({ json: { status: "deleted" } });
+      }
+      return route.fulfill({ json: {
+        messages: chats.get(id)!.map((content, i) => ({ id: i, role: i % 2 ? "assistant" : "user", content })),
+      } });
+    });
+    await page.addInitScript(value => sessionStorage.setItem("caredesk.patient.token", value), token);
+    await page.goto("/");
+    const send = async (text: string) => {
+      await page.locator("textarea").fill(text);
+      await page.locator("textarea").press("Enter");
+      await expect(page.getByText("Answer " + text, { exact: true })).toBeVisible();
+    };
+    await send("First topic");
+    await page.getByRole("button", { name: "New chat" }).click();
+    await send("Second topic");
+    if (width === 360) await page.locator(".history-toggle").click();
+    const first = page.locator(".history-open").filter({ hasText: "First topic" });
+    await first.press("Enter");
+    await expect(page.getByText("Answer First topic")).toBeVisible();
+    await expect(first).toHaveAttribute("aria-current", "true");
+    await expect(page.getByText("Answer Second topic")).toHaveCount(0);
+    await send("Follow up");
+    expect(sent[0]).toBe(sent[2]);
+    expect(sent[0]).not.toBe(sent[1]);
+    await page.reload();
+    await expect(page.getByText("Answer Follow up")).toBeVisible();
+    if (width === 360) await page.locator(".history-toggle").click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.getByRole("button", { name: "Switch language" }).click();
+    await expect(page.getByRole("button", { name: "محادثة جديدة" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "حذف المحادثة — First topic" }).click();
+    await expect(first).toHaveCount(0);
+    await expect(page.getByText("Answer Follow up")).toHaveCount(0);
+    expect(chats.size).toBe(1);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("First topic");
+  });
+
   test("auth is responsive and bilingual at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");

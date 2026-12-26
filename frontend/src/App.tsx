@@ -6,6 +6,8 @@ import {
   SESSION_KEY,
   TOKEN_KEY,
   getChatSessionId,
+  historyApi,
+  type ChatSummary,
   latestAssistantText,
   requestApi,
   type AuthMode,
@@ -51,6 +53,11 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [sessions, setSessions] = useState<ChatSummary[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const historyRequest = useRef<AbortController | null>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
   const chatRequest = useRef<AbortController | null>(null);
   const [checkingSession, setCheckingSession] = useState(() => !!sessionStorage.getItem(TOKEN_KEY));
@@ -100,6 +107,74 @@ export default function App() {
       block: "end",
     });
   }, [messages, sending]);
+
+  useEffect(() => {
+    if (!patient || !token) return;
+    void updateHistory("restore");
+    return () => historyRequest.current?.abort();
+  }, [patient, token]);
+
+  function stopChatRequest() {
+    chatRequest.current?.abort();
+    chatRequest.current = null;
+    setSending(false);
+  }
+
+  function changeConversation(id: string, rows: ChatMessage[]) {
+    stopChatRequest();
+    if (id) sessionStorage.setItem(SESSION_KEY, id);
+    else sessionStorage.removeItem(SESSION_KEY);
+    setActiveId(id);
+    setMessages(rows);
+    setDraft("");
+  }
+
+  async function updateHistory(action: "restore" | "list" | "read" | "delete", id = "") {
+    if (action === "read") stopChatRequest();
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    const api = historyApi(token, controller.signal);
+    setHistoryBusy(true);
+    setHistoryFailed(false);
+    try {
+      if (action === "delete") {
+        await api.remove(id);
+        if (controller.signal.aborted) return;
+        setSessions(current => current.filter(chat => chat.session_id !== id));
+        if (activeId === id) changeConversation("", []);
+        return;
+      }
+      if (action === "restore" || action === "list") {
+        const { sessions } = await api.list();
+        if (controller.signal.aborted) return;
+        setSessions(sessions);
+        if (action === "list") return;
+        id = sessionStorage.getItem(SESSION_KEY) ?? "";
+        if (!id || !sessions.some(chat => chat.session_id === id)) {
+          sessionStorage.removeItem(SESSION_KEY);
+          return;
+        }
+      }
+      const { messages } = await api.read(id);
+      if (!controller.signal.aborted) {
+        changeConversation(id, messages.map(row => ({ ...row, id: "saved-" + row.id })));
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof Error && ["401", "403"].includes(error.message)) {
+        await handleLogout("unauthorized_patient");
+      } else {
+        if (action === "restore") sessionStorage.removeItem(SESSION_KEY);
+        setHistoryFailed(true);
+      }
+    } finally {
+      if (historyRequest.current === controller) {
+        historyRequest.current = null;
+        setHistoryBusy(false);
+      }
+    }
+  }
 
   function switchMode(next: AuthMode) {
     setMode(next);
@@ -217,9 +292,13 @@ export default function App() {
 
   async function handleLogout(reason: ErrorCode | "" = "", postNotice = "", skipServerRevoke = false) {
     const currentToken = token;
-    chatRequest.current?.abort();
-    chatRequest.current = null;
-    setSending(false);
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+    setHistoryBusy(false);
+    setHistoryFailed(false);
+    setActiveId("");
+    setSessions([]);
+    stopChatRequest();
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(PATIENT_KEY);
     sessionStorage.removeItem(SESSION_KEY);
@@ -299,9 +378,11 @@ export default function App() {
 
   async function sendMessage(message = draft) {
     const clean = message.trim();
-    if (!clean || !patient || !token || chatRequest.current || clean.length > 10000) return;
+    if (!clean || !patient || !token || historyRequest.current || chatRequest.current || clean.length > 10000) return;
     const controller = new AbortController();
     chatRequest.current = controller;
+    const sessionId = getChatSessionId();
+    setActiveId(sessionId);
 
     setDraft("");
     setMessages((current) => [
@@ -322,7 +403,7 @@ export default function App() {
         body: JSON.stringify({
           id_number: Number(patient.patient_id),
           messages: clean,
-          session_id: getChatSessionId(),
+          session_id: sessionId,
         }),
       }, 120000);
       const payload = await response.json();
@@ -335,6 +416,7 @@ export default function App() {
         throw new Error(apiError(payload, response.status));
       }
 
+      void updateHistory("list");
       const answer = latestAssistantText(payload.messages);
       setMessages((current) => [
         ...current,
@@ -391,6 +473,13 @@ export default function App() {
         t={t}
         patient={patient}
         showPatientId={showPatientId}
+        history={{
+          sessions, activeId, busy: historyBusy, failed: historyFailed,
+          onNew: () => changeConversation("", []),
+          onRead: id => void updateHistory("read", id),
+          onDelete: id => void updateHistory("delete", id),
+          onRetry: () => void updateHistory("list"),
+        }}
         messages={messages}
         draft={draft}
         sending={sending}

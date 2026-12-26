@@ -28,8 +28,12 @@ server {
     client_max_body_size 1m;
 
     # Edge rate limiting for patient authentication and account recovery
-    location ~ ^/api/patients/(login|register|password-reset/) {
+    location ~ ^/api/patients/(login|register|password-reset/request|password-reset/confirm)$ {
         limit_req zone=auth_limit burst=5 nodelay;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-API-Key "";
+        proxy_set_header X-Staff-Review-Key "";
         proxy_pass http://api:8003;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
@@ -38,8 +42,13 @@ server {
     }
 
     # Public patient API only (never proxies /staff/* or legacy /execute)
-    location ~ ^/api/(patients/(me|me/export|logout)|patient/execute)$ {
+    location ~ ^/api/(patients/(me|me/export|me/sessions(/[A-Za-z0-9_-]+)?|logout)|patient/execute)$ {
         limit_req zone=chat_limit burst=10 nodelay;
+        proxy_read_timeout 130s;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-API-Key "";
+        proxy_set_header X-Staff-Review-Key "";
         proxy_pass http://api:8003;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
@@ -47,6 +56,7 @@ server {
     }
 
     # Explicitly deny internal staff routes on the public listener
+    location /api/ { return 404; }
     location /staff/ {
         return 404;
     }

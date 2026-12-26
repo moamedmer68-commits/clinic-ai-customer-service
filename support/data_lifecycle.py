@@ -9,8 +9,9 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from patient_accounts import PasswordResetToken, PatientAccount, PatientSession, _hash_password
+from patient_accounts import PasswordResetToken, PatientAccount, PatientChatSession, PatientSession, _hash_password
 from security_controls import SecurityAuditEvent
+from support.chat_history import purge_chats
 from support.handoff import purge_closed_handoffs
 from support.pending_actions import purge_terminal_pending_actions
 from utils.db import ensure_utc
@@ -63,6 +64,8 @@ def export_patient_data(db: Session, account: PatientAccount) -> dict[str, Any]:
             "approved_at": _iso(account.approved_at),
         },
         "active_session_count": int(active_sessions),
+        "chat_session_count": db.scalar(select(func.count(PatientChatSession.id)).where(
+            PatientChatSession.account_id == account.id)) or 0,
     }
 
 
@@ -72,6 +75,7 @@ def delete_patient_data(db: Session, account_id: int) -> PatientAccount | None:
     if account is None:
         return None
     now = datetime.now(timezone.utc)
+    purge_chats(db, account)
     salt, unusable_hash = _hash_password(secrets.token_urlsafe(32))
     account.full_name = "Deleted Patient"
     account.email = f"deleted-{account.id}@deleted.invalid"

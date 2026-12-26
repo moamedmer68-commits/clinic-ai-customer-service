@@ -128,8 +128,8 @@ def export_my_data(request: Request):
 @router.delete("/patients/me")
 def delete_my_account(request: Request):
     token = bearer_token(request)
-    with db_session(request) as db:
-        account = account_for_token(db, token)
+    with request.app.state.invoke_lock, db_session(request) as db:
+        account = account_for_token(db, token, lock=True)
         if account is None:
             return error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
         deleted = delete_patient_data(db, account.id)
