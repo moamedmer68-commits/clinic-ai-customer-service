@@ -78,3 +78,43 @@ test("named viewer signs in with bearer token and cannot edit cases", async ({ p
   await page.getByRole("button",{name:"Lock console"}).click();
   await expect.poll(()=>loggedOut).toBe(true);
 });
+
+
+test("named admin views process metrics and runs retention purge while viewer cannot", async ({ page }) => {
+  let purgeCalled = false;
+  const assets: Record<string, [string, string]> = {
+    "/staff/console": ["staff_console.html", "text/html"],
+    "/staff/console/console.js": ["staff_console.js", "text/javascript"],
+    "/staff/console/console.css": ["staff_console.css", "text/css"],
+  };
+  await page.route("**/staff/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const asset = assets[path];
+    if (asset) return route.fulfill({contentType:asset[1], body:readFileSync(new URL("../../support/" + asset[0], import.meta.url))});
+    if (path.endsWith("/login")) {
+      return route.fulfill({json:{access_token:"admin-bearer", role:"admin"}});
+    }
+    expect(route.request().headers().authorization).toBe("Bearer admin-bearer");
+    if (path.endsWith("/ops/metrics")) {
+      return route.fulfill({json:{uptime_seconds:42, graph_ready:true, patient_database_ready:true, responses:{http_2xx:7}}});
+    }
+    if (path.endsWith("/ops/retention-purge")) {
+      purgeCalled = true;
+      return route.fulfill({json:{status:"purged", deleted:{pending_actions_deleted:2, handoffs_deleted:1, audit_events_deleted:3}}});
+    }
+    if (path.endsWith("/logout")) return route.fulfill({json:{status:"logged_out"}});
+    return route.fulfill({json:{items:[]}});
+  });
+  await page.goto("/staff/console");
+  await page.getByLabel("Staff username").fill("admin");
+  await page.getByLabel("Staff access key").fill("synthetic-admin-pass");
+  await page.getByRole("button",{name:"Open queue"}).click();
+  await expect(page.getByRole("heading",{name:"Process metrics & retention"})).toBeVisible();
+  await expect(page.locator("#ops-metrics")).toContainText("Uptime: 42s");
+  await expect(page.locator("#ops-metrics")).toContainText("http_2xx: 7");
+  page.on("dialog", dialog => dialog.accept());
+  await page.getByRole("button",{name:"Run retention purge"}).click();
+  await expect.poll(() => purgeCalled).toBe(true);
+  await expect(page.locator("#ops-status")).toContainText("pending actions: 2, handoffs: 1, audit events: 3");
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});

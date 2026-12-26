@@ -127,11 +127,11 @@ docker compose up --build
 ```
 
 
-## Latest development plan (2026-11-29)
+## Latest development status (2026-12-26)
 
-The active next cycle is documented in:
+Tracked plans, open release gates, and history:
+- [Open Development Gaps](docs/GAPS.md)
 - [Approved Development Plan](docs/DEVELOPMENT_PLAN_2026-11-29.md)
-- [Phase 2.5 UI + Gemini checklist](docs/PHASE_2_5_UI_GEMINI_PLAN.md)
 - [Implementation Roadmap](ROADMAP.md)
 
-Active branch: `feat/phase-2-5-gemini-ui-redesign`. The React frontend proxies same-origin `/api` requests to FastAPI on port 8003. Patient chat uses `/patient/execute` with the patient's bearer session; it never receives `API_ACCESS_TOKEN` or `GEMINI_API_KEY`. The older Streamlit UI remains a fallback.
+The React frontend (`frontend/src/`) proxies same-origin patient `/api` requests to FastAPI on port 8003, supporting bilingual (Arabic RTL / English LTR) registration, login, password reset, patient chat (`/patient/execute`), account data export, and account deletion without ever receiving `API_ACCESS_TOKEN` or `GEMINI_API_KEY`. Internal staff routes (`/staff/*`, including `/staff/console` and `/staff/ops/metrics`) are never exposed on the public patient proxy. The older Streamlit UI remains a legacy fallback.
