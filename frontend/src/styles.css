@@ -430,3 +430,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .portal-header .brand-copy strong { font-size: 16px; }
   .portal-header .patient-chip { display: none; }
 }
+
+/* Account recovery and patient privacy lifecycle controls */
+.auth-inline-link { margin-top: 8px; text-align: end; }
+.auth-inline-link button { color: #087c77; font-size: 13px; font-weight: 600; cursor: pointer; }
+.auth-inline-link button:hover { text-decoration: underline; }
+.sidebar-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.sidebar-action {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px;
+  padding: 8px 10px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  color: #273c58; background: #f4f8fb; cursor: pointer; text-align: start;
+}
+.sidebar-action:hover:not(:disabled) { background: #e8f1f6; }
+.sidebar-action.danger { color: #b42318; background: #fef3f2; }
+.sidebar-action.danger:hover:not(:disabled) { background: #fee4e2; }
+.delete-confirm-box {
+  margin-top: 8px; padding: 10px; border: 1px solid #fecdca; border-radius: 10px;
+  background: #fef3f2; color: #7a271a; font-size: 12px; display: grid; gap: 8px;
+}
+.delete-confirm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.delete-confirm-actions button {
+  padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.delete-confirm-actions .danger-btn { background: #b42318; color: #fff; }
+.delete-confirm-actions .cancel-btn { background: #fff; color: #344054; border: 1px solid #d0d5dd; }
+.portal-notice {
+  margin-bottom: 12px; padding: 10px 14px; border-radius: 12px;
+  background: #ecfdf3; border: 1px solid #abefc6; color: #067647; font-size: 13px;
+  display: flex; align-items: center; gap: 8px;
+}

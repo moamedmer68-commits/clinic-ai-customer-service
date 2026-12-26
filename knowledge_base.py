@@ -433,22 +433,17 @@ def retrieve_semantic_faq(
     return matches[0] if matches else None
 
 
-def evaluate_retrieval(
-    evaluation_cases: Sequence[dict[str, Any]],
+def _score_supported_cases(
+    cases: Sequence[dict[str, Any]],
     index: SemanticFAQIndex,
     *,
-    embedding_model: EmbeddingModel | None = None,
-    k: int = DEFAULT_TOP_K,
-    min_score: float = DEFAULT_MIN_SCORE,
-) -> dict[str, float | int]:
-    """Evaluate top-k retrieval with hit-rate, MRR, and safe no-answer rate."""
-    supported = [case for case in evaluation_cases if case.get("expected_source_id") is not None]
-    unsupported = [case for case in evaluation_cases if case.get("expected_source_id") is None]
+    embedding_model: EmbeddingModel | None,
+    k: int,
+    min_score: float,
+) -> tuple[int, float]:
     hits = 0
     reciprocal_rank_total = 0.0
-    no_answer = 0
-
-    for case in supported:
+    for case in cases:
         expected = str(case["expected_source_id"])
         results = index.search(
             str(case["query"]),
@@ -460,8 +455,19 @@ def evaluate_retrieval(
         if expected in ids:
             hits += 1
             reciprocal_rank_total += 1.0 / (ids.index(expected) + 1)
+    return hits, reciprocal_rank_total
 
-    for case in unsupported:
+
+def _count_safe_no_answers(
+    cases: Sequence[dict[str, Any]],
+    index: SemanticFAQIndex,
+    *,
+    embedding_model: EmbeddingModel | None,
+    k: int,
+    min_score: float,
+) -> int:
+    no_answer = 0
+    for case in cases:
         results = index.search(
             str(case["query"]),
             top_k=k,
@@ -470,7 +476,26 @@ def evaluate_retrieval(
         )
         if not results:
             no_answer += 1
+    return no_answer
 
+
+def evaluate_retrieval(
+    evaluation_cases: Sequence[dict[str, Any]],
+    index: SemanticFAQIndex,
+    *,
+    embedding_model: EmbeddingModel | None = None,
+    k: int = DEFAULT_TOP_K,
+    min_score: float = DEFAULT_MIN_SCORE,
+) -> dict[str, float | int]:
+    """Evaluate top-k retrieval with hit-rate, MRR, and safe no-answer rate."""
+    supported = [case for case in evaluation_cases if case.get("expected_source_id") is not None]
+    unsupported = [case for case in evaluation_cases if case.get("expected_source_id") is None]
+    hits, reciprocal_rank_total = _score_supported_cases(
+        supported, index, embedding_model=embedding_model, k=k, min_score=min_score
+    )
+    no_answer = _count_safe_no_answers(
+        unsupported, index, embedding_model=embedding_model, k=k, min_score=min_score
+    )
     return {
         "total_cases": len(evaluation_cases),
         "supported_cases": len(supported),

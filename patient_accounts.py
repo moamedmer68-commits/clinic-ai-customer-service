@@ -6,9 +6,10 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, create_engine, select
+from sqlalchemy import DateTime, ForeignKey, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
-from sqlalchemy.pool import NullPool, StaticPool
+
+from utils.db import ensure_utc, make_sql_engine
 
 
 class Base(DeclarativeBase):
@@ -54,14 +55,7 @@ class PasswordResetToken(Base):
 
 
 def make_engine(database_url: str):
-    kwargs = {"pool_pre_ping": True}
-    if database_url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
-        if database_url in ("sqlite://", "sqlite:///:memory:"):
-            kwargs["poolclass"] = StaticPool
-        else:
-            kwargs["poolclass"] = NullPool
-    return create_engine(database_url, **kwargs)
+    return make_sql_engine(database_url)
 
 
 def initialize_database(engine) -> None:
@@ -147,10 +141,7 @@ def account_for_token(db: Session, raw_token: str) -> PatientAccount | None:
     session_row = db.scalar(select(PatientSession).where(PatientSession.token_hash == token_hash))
     if session_row is None or session_row.revoked_at is not None:
         return None
-    expiry = session_row.expires_at
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=timezone.utc)
-    if expiry <= _utcnow():
+    if ensure_utc(session_row.expires_at) <= _utcnow():
         return None
     account = db.get(PatientAccount, session_row.account_id)
     if account is None or account.status != "approved" or not account.patient_id:
@@ -244,11 +235,8 @@ def confirm_password_reset(
     token_row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
     if token_row is None or token_row.used_at is not None or token_row.invalidated_at is not None:
         return None
-    expiry = token_row.expires_at
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=timezone.utc)
     now = _utcnow()
-    if expiry <= now:
+    if ensure_utc(token_row.expires_at) <= now:
         token_row.invalidated_at = now
         db.commit()
         return None

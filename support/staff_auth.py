@@ -4,9 +4,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, select, update
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 from security_controls import SecurityBase
 from patient_accounts import _hash_password, verify_password
+from utils.db import ensure_utc
 
 ROLES = {
     "viewer": frozenset({"handoff:read"}),
@@ -42,15 +43,15 @@ class StaffAudit(SecurityBase):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-def now():
+def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def digest(token):
+def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def provision(db, username, password, role):
+def provision(db: Session, username: str, password: str, role: str) -> StaffAccount:
     username = username.strip().lower()
     if not username or len(username) > 128 or not 12 <= len(password) <= 128 or role not in ROLES:
         raise ValueError("Invalid staff account parameters")
@@ -63,7 +64,7 @@ def provision(db, username, password, role):
     return account
 
 
-def authenticate(db, username, password):
+def authenticate(db: Session, username: str, password: str) -> tuple[StaffAccount | None, str | None]:
     account = db.scalar(select(StaffAccount).where(StaffAccount.username == username.strip().lower()))
     if account is None or not account.active or not verify_password(password, account.password_salt, account.password_hash):
         return None, None
@@ -75,22 +76,19 @@ def authenticate(db, username, password):
     return account, token
 
 
-def identify(db, token):
+def identify(db: Session, token: str) -> StaffAccount | None:
     if not token:
         return None
     session = db.get(StaffSession, digest(token))
     if not session or session.revoked:
         return None
-    expiry = session.expires_at
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=timezone.utc)
-    if expiry <= now():
+    if ensure_utc(session.expires_at) <= now():
         return None
     account = db.get(StaffAccount, session.account_id)
     return account if account and account.active and account.role in ROLES else None
 
 
-def revoke(db, token):
+def revoke(db: Session, token: str) -> bool:
     session = db.get(StaffSession, digest(token))
     if not session or session.revoked:
         return False
@@ -99,7 +97,7 @@ def revoke(db, token):
     return True
 
 
-def disable(db, username):
+def disable(db: Session, username: str) -> bool:
     account = db.scalar(select(StaffAccount).where(StaffAccount.username == username.strip().lower()))
     if account is None:
         return False
@@ -109,6 +107,6 @@ def disable(db, username):
     return True
 
 
-def audit(db, staff_id, action, request_id):
+def audit(db: Session, staff_id: int, action: str, request_id: str) -> None:
     db.add(StaffAudit(staff_id=staff_id, action=action[:64], request_id=request_id[:64], created_at=now()))
     db.commit()

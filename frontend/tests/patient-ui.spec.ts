@@ -144,3 +144,62 @@ test("patient ID is masked by default and language switch keeps chat", async ({p
   await page.getByRole("button",{name:"تسجيل الخروج"}).click();
   await expect(page.getByText("Synthetic reply")).toHaveCount(0);
 });
+
+test("password reset request and confirm flow works end to end", async ({ page }) => {
+  await page.route("**/api/patients/password-reset/request", route =>
+    route.fulfill({ status: 202, json: { status: "accepted" } })
+  );
+  await page.route("**/api/patients/password-reset/confirm", route =>
+    route.fulfill({ status: 200, json: { status: "password_reset" } })
+  );
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  await page.getByLabel("Email address").fill("test@example.test");
+  await page.getByRole("button", { name: "Send recovery instructions" }).click();
+  await expect(page.getByRole("status")).toContainText("recovery instructions have been queued");
+
+  await page.getByRole("button", { name: "I already have a recovery token" }).click();
+  await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+  await page.getByLabel("Recovery token").fill("synthetic-reset-token-12345678");
+  await page.getByLabel("New password", { exact: true }).fill("New-strong-password-123");
+  await page.getByLabel("Confirm password").fill("New-strong-password-123");
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("password has been updated");
+});
+
+test("patient can export data and delete account with two-step confirmation", async ({ page }) => {
+  let deleteCalled = false;
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname.endsWith("/login")) return route.fulfill({ json: auth, status: 200 });
+    if (url.pathname.endsWith("/me/export")) {
+      return route.fulfill({ json: { account: patient, active_session_count: 1 }, status: 200 });
+    }
+    if (url.pathname.endsWith("/me") && method === "DELETE") {
+      deleteCalled = true;
+      return route.fulfill({ json: { status: "deleted" }, status: 200 });
+    }
+    if (url.pathname.endsWith("/me")) return route.fulfill({ json: { patient }, status: 200 });
+    return route.fulfill({ status: 404, json: {} });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Email address").fill("test@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("Synthetic-password-123");
+  await page.getByRole("button", { name: "Sign in to CareDesk" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Synthetic" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Export my data" }).click();
+  await expect(page.getByRole("status")).toContainText("export has been downloaded");
+
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  expect(deleteCalled).toBeTruthy();
+  expect(await page.evaluate(() => sessionStorage.getItem("caredesk.patient.token"))).toBeNull();
+});

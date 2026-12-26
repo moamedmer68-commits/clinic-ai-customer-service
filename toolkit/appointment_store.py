@@ -1,9 +1,25 @@
 """Opt-in transactional appointment store. CSV remains an explicit legacy/demo path."""
+from __future__ import annotations
+
 from datetime import datetime, timedelta
 from functools import lru_cache
+from typing import Any, Literal, Sequence
 
-from sqlalchemy import (CheckConstraint, Column, DateTime, Integer, MetaData, String,
-                        Table, create_engine, insert, select, update, func)
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    create_engine,
+    func,
+    insert,
+    select,
+    update,
+)
+from sqlalchemy.engine import Engine, Row
 
 metadata = MetaData()
 slots = Table(
@@ -18,15 +34,15 @@ slots = Table(
 
 
 @lru_cache(maxsize=4)
-def engine_for(url: str):
+def engine_for(url: str) -> Engine:
     return create_engine(url, pool_pre_ping=True)
 
 
-def initialize(engine):
+def initialize(engine: Engine) -> None:
     metadata.create_all(engine)
 
 
-def import_initial_slots(engine, rows):
+def import_initial_slots(engine: Engine, rows: Sequence[dict[str, Any]]) -> None:
     """One-time import; refuse to replace any existing schedule."""
     with engine.begin() as conn:
         if conn.scalar(select(func.count()).select_from(slots)):
@@ -36,7 +52,7 @@ def import_initial_slots(engine, rows):
         conn.execute(insert(slots), rows)
 
 
-def available(engine, day, column, value):
+def available(engine: Engine, day: str, column: Any, value: str) -> Sequence[Row[Any]]:
     start = datetime.strptime(day, "%d-%m-%Y")
     with engine.connect() as conn:
         return conn.execute(select(slots.c.starts_at, slots.c.doctor_name, slots.c.specialization)
@@ -45,18 +61,18 @@ def available(engine, day, column, value):
                             .order_by(slots.c.doctor_name, slots.c.starts_at)).all()
 
 
-def _slot(doctor, when):
+def _slot(doctor: str, when: str) -> tuple[Any, Any]:
     return (slots.c.doctor_name == doctor, slots.c.starts_at == datetime.strptime(when, "%d-%m-%Y %H:%M"))
 
 
-def book(engine, doctor, when, patient):
+def book(engine: Engine, doctor: str, when: str, patient: int) -> bool:
     with engine.begin() as conn:
         result = conn.execute(update(slots).where(*_slot(doctor, when), slots.c.patient_id.is_(None))
                               .values(patient_id=patient))
         return result.rowcount == 1
 
 
-def cancel(engine, doctor, when, patient):
+def cancel(engine: Engine, doctor: str, when: str, patient: int) -> bool:
     with engine.begin() as conn:
         result = conn.execute(update(slots).where(*_slot(doctor, when), slots.c.patient_id == patient)
                               .values(patient_id=None))
@@ -67,7 +83,7 @@ class _MoveRejected(Exception):
     pass
 
 
-def reschedule(engine, doctor, old, new, patient):
+def reschedule(engine: Engine, doctor: str, old: str, new: str, patient: int) -> Literal["success", "missing", "unavailable"]:
     if old == new:
         return "unavailable"
     try:
