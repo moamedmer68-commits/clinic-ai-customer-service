@@ -8,12 +8,14 @@ function lock(message = "") {
   if (token) fetch("/staff/logout", {method:"POST", credentials:"omit", headers:{Authorization:"Bearer "+token}, keepalive:true}).catch(()=>{});
   $("key").value = ""; $("case-id").value = ""; $("filter").value = "";
   $("cases").replaceChildren(); $("detail").replaceChildren();
+  $("ops-metrics").replaceChildren(); $("ops-status").textContent = "";
+  $("admin-ops").hidden = true;
   $("workspace").hidden = true; $("lock").hidden = true; $("signin").hidden = false;
   notice(message); $("key").focus();
 }
-async function request(path, options = {}) {
+async function staffFetch(url, options = {}) {
   const current = generation;
-  const response = await fetch("/staff/handoffs" + path, {
+  const response = await fetch(url, {
     ...options, cache: "no-store", credentials: "omit",
     headers: {...(bearer ? {Authorization:"Bearer "+bearer} : {"X-Staff-Review-Key":key}), "Content-Type":"application/json"}
   });
@@ -21,6 +23,7 @@ async function request(path, options = {}) {
   if (response.status === 401 || response.status === 503) {
     lock("Staff access denied or unavailable."); throw new Error("Session closed.");
   }
+  if (response.status === 403) throw new Error("Insufficient staff permissions.");
   if (response.status === 409) throw new Error("Case changed or transition is invalid. Refresh and review.");
   if (response.status === 404) throw new Error("Case not found.");
   if (!response.ok) throw new Error("Request failed. Try again.");
@@ -28,6 +31,7 @@ async function request(path, options = {}) {
   if (current !== generation) throw new Error("Session closed.");
   return payload;
 }
+function request(path, options = {}) { return staffFetch("/staff/handoffs" + path, options); }
 function node(tag, text, cls) {
   const el = document.createElement(tag); el.textContent = text;
   if (cls) el.className = cls; return el;
@@ -58,6 +62,23 @@ function render() {
   $("cases").replaceChildren(...(filtered.length ? filtered.map(x => card(x)) : [node("p", "No matching active cases.", "muted")]));
 }
 async function refresh() { cases = (await request("")).items; render(); }
+async function refreshMetrics() {
+  if (role !== "admin" || !bearer) return;
+  const data = await staffFetch("/staff/ops/metrics");
+  const counts = Object.entries(data.responses || {}).map(([k, v]) => k + ": " + v).join(", ") || "none";
+  $("ops-metrics").replaceChildren(
+    node("p", "Uptime: " + data.uptime_seconds + "s • Graph ready: " + (data.graph_ready ? "yes" : "no") + " • Patient DB ready: " + (data.patient_database_ready ? "yes" : "no")),
+    node("p", "Responses: " + counts)
+  );
+}
+async function runRetentionPurge() {
+  if (role !== "admin" || !bearer) return;
+  if (!window.confirm("Purge expired terminal pending actions, closed handoffs, and old audit events?")) return;
+  const result = await staffFetch("/staff/ops/retention-purge", {method:"POST"});
+  const d = result.deleted || {};
+  $("ops-status").textContent = "Purge completed — pending actions: " + (d.pending_actions_deleted || 0)
+    + ", handoffs: " + (d.handoffs_deleted || 0) + ", audit events: " + (d.audit_events_deleted || 0) + ".";
+}
 async function lookup(id) {
   const item = (await request("/" + encodeURIComponent(id))).case;
   $("detail").replaceChildren(card(item, true));
@@ -83,10 +104,15 @@ $("auth").addEventListener("submit", event => {
       if (current !== generation) return;
       bearer = result.access_token; role = result.role;
     } else { key = password.trim(); }
-    await refresh(); $("signin").hidden = true; $("workspace").hidden = false; $("lock").hidden = false;
+    await refresh();
+    $("admin-ops").hidden = !(role === "admin" && bearer);
+    if (role === "admin" && bearer) await refreshMetrics();
+    $("signin").hidden = true; $("workspace").hidden = false; $("lock").hidden = false;
   });
 });
 $("refresh").addEventListener("click", () => run(refresh));
+$("ops-refresh").addEventListener("click", () => run(refreshMetrics));
+$("run-purge").addEventListener("click", () => run(runRetentionPurge));
 $("filter").addEventListener("change", render);
 $("lookup").addEventListener("submit", e => {e.preventDefault(); $("detail").replaceChildren(); run(() => lookup($("case-id").value.trim()));});
 $("lock").addEventListener("click", () => lock());

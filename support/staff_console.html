@@ -25,6 +25,12 @@
 <div id="cases"></div>
 </section>
 <section class="panel"><h2>Case lookup</h2><form id="lookup"><label for="case-id">Case ID</label><input id="case-id" required maxlength="64" placeholder="HND-..."><button type="submit">Find case</button></form><div id="detail"></div></section>
+<section id="admin-ops" class="panel" hidden>
+<div class="heading"><div><p class="eyebrow">ADMIN OPERATIONS</p><h2>Process metrics &amp; retention</h2></div><button id="ops-refresh" type="button">Refresh metrics</button></div>
+<div id="ops-metrics" class="muted"></div>
+<div class="actions"><button id="run-purge" type="button" class="secondary">Run retention purge</button></div>
+<p id="ops-status" class="muted" role="status"></p>
+</section>
 </section>
 </main>
 </body>
