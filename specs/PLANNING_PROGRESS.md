@@ -14,7 +14,7 @@ migration, push or merge during this review.
 | 014–016 | Design and static checks complete · specify grounded reception, queue delivery and payment reconciliation |
 | 017–019 | Design and static checks complete · plan local discovery, delegation and subscriptions |
 | 020–022 | Design and static checks complete · define platform oversight, reporting and connector gates |
-| 023–024 | Pending · document recovery rehearsal and controlled pilot gates |
+| 023–024 | Design and static checks complete · document recovery rehearsal and controlled pilot gates |
 | Portfolio | Pending final cross-feature review. |
 
 To audit or resume, verify branch, status and the latest checkpoint commit with
