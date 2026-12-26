@@ -9,7 +9,7 @@ migration, push or merge during this review.
 | Constitution | Draft 0.1.0 reviewed against the scaffold. Ratification pending. |
 | 001 | Seven original artifacts preserved. See baseline revision. |
 | 002–005 | Design and static checks complete · define migration, account security and bilingual foundations |
-| 006–009 | Pending · specify clinic publication, discovery and booking authority |
+| 006–009 | Design and static checks complete · specify clinic publication, discovery and booking authority |
 | 010–013 | Pending · plan patient rights, clinic shifts and support |
 | 014–016 | Pending · specify grounded reception, queue delivery and payment reconciliation |
 | 017–019 | Pending · plan local discovery, delegation and subscriptions |
