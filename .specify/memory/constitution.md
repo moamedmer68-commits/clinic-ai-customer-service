@@ -1,17 +1,25 @@
 # CareDesk Constitution
 
-Proposed engineering principles for the Egypt pilot. The product name and new design
-remain provisional. Existing Git instructions remain effective independently of ratification.
+Final candidate for owner review, based on the Egypt pilot proposal. The name, release scope
+and operating limits remain provisional. Existing Git instructions remain effective.
 
 ## Core Principles
 
 ### I. Establish the actor and protect every workplace
 
 Derive identity, audience, clinic, branch, permission and resource ownership on the server.
-Deny missing context. Recheck at each read, page, commit, download, stream and job.
-Apply scoped references and forced row policies with a non-owner runtime role. Prove
+Deny missing required context. A named principal may discover only their own active
+assignments before selecting a workplace. A public listing grants no private access.
+Require the selected clinic and permitted branch for a private roster. Personal and
+platform operations require their own explicit audience and purpose. Null scope never
+confers global access. Recheck at each read, page, commit, download, stream and job.
+Apply scoped references and forced row policies to tenant records with a non-owner
+runtime role without bypass privileges. Prove
 pool reset, next-request withdrawal and identical absent and inaccessible results.
 Never merge records by display name or phone. Keep public fields separate from private data.
+Record sensitive allows and denials with minimal actor, scope when known, reason, time
+and correlation. A failed required audit blocks disclosure. Preserve denials outside a
+rolled-back business transaction without copying a guessed foreign identifier.
 
 ### II. Preserve authoritative outcomes and continuity
 
@@ -23,11 +31,16 @@ Keep direct booking, receipt lookup and human support available during optional 
 
 ### III. Minimise data and constrain automation
 
-Collect only purpose-bound data. Keep secrets and patient content out of logs, fixtures,
-commits and model context. Use synthetic evidence until authorised. Require named privileged
+Collect only purpose-bound data. Keep secrets and real patient content out of logs,
+fixtures, commits and model context. Use synthetic fixtures. Any proposed external
+inference requires separate approval of the processor, purpose, location and sanitisation
+boundary. Send only allowlisted non-identifying inputs or take a deterministic fallback.
+Require named privileged
 accounts, fresh step-up and independent decisions where the permission matrix requires them.
-Test consent withdrawal, restricted holds, erasure and restore. Models may propose actions
-only. Use approved scoped evidence, deterministic confirmation and a staffed fallback.
+Test consent withdrawal, restricted holds, erasure and restore. Models may suggest intent
+and candidate fields only. A trusted service constructs any proposal from current facts.
+Only an authorised explicit decision can reach the owning command. Use approved scoped
+evidence, deterministic confirmation and a staffed fallback.
 Exclude diagnosis, prescribing and clinical triage.
 
 ### IV. Design for both languages and equal access
@@ -35,15 +48,19 @@ Exclude diagnosis, prescribing and clinical triage.
 Cover Arabic RTL, English LTR, mixed names, local dates, prices and explicit time zones.
 Review Egyptian Arabic with native speakers. Preserve safe choices through interruption,
 announce status and errors and restore focus. Target WCAG 2.2 AA with keyboard, zoom,
-assistive technology and responsive trials. Block critical barriers or ambiguous receipts.
+assistive technology and responsive trials. Block unresolved AA failures, critical or
+serious accessibility findings and ambiguous receipts. A UI capability controls display
+only. Clear obsolete private views on authority changes and never replay a write on
+language switch. A synthetic shell may demonstrate these behaviours without server writes.
 
 ### V. Keep contracts maintainable and prove change
 
 Give each rule one owning module. Version interfaces, preserve legacy rights and compare
 old and new behaviour before retirement. Require a reason and a simpler alternative for
 new infrastructure. Use reviewed additive migrations, reconciled backfills and recovery
-proof before contraction. Exercise affected regressions, negative permissions, real
-database races, bilingual journeys and failure recovery with synthetic data. Record
+proof before contraction. Exercise affected regressions, negative permissions, bilingual
+journeys and failure recovery with synthetic data. For persistence and concurrency,
+require tests against the target engine under the restricted runtime role. Record
 revision, scope, failures and skips. A skipped check cannot establish readiness.
 
 ## Architecture and release constraints
@@ -77,4 +94,4 @@ resolved. Revisit dependent plans on every amendment.
 brand, identity, visit rules, legal and hosting, staffing, AI, money, operations and expansion
 decisions from this draft. Proposed thresholds and periods require owner review.
 
-**Version** 0.1.0 | **Ratified** Pending owner decision | **Last Amended** 2026-12-26
+**Version** 0.2.0-rc.1 | **Ratified** Pending owner decision | **Last Amended** 2026-12-26
