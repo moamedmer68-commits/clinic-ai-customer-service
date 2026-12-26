@@ -13,7 +13,7 @@ migration, push or merge during this review.
 | 010–013 | Design and static checks complete · plan patient rights, clinic shifts and support |
 | 014–016 | Design and static checks complete · specify grounded reception, queue delivery and payment reconciliation |
 | 017–019 | Design and static checks complete · plan local discovery, delegation and subscriptions |
-| 020–022 | Pending · define platform oversight, reporting and connector gates |
+| 020–022 | Design and static checks complete · define platform oversight, reporting and connector gates |
 | 023–024 | Pending · document recovery rehearsal and controlled pilot gates |
 | Portfolio | Pending final cross-feature review. |
 
