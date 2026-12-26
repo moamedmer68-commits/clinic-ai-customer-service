@@ -16,9 +16,22 @@ import { AuthView } from "./components/AuthView";
 import { PortalView } from "./components/PortalView";
 import { apiError, errorCode, text, type ErrorCode, type Language } from "./i18n";
 
+function initialResetTokenFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token")?.trim() ?? "";
+  if (token) {
+    params.delete("token");
+    const nextSearch = params.toString();
+    const cleanUrl = window.location.pathname + (nextSearch ? "?" + nextSearch : "") + window.location.hash;
+    window.history.replaceState({}, "", cleanUrl);
+  }
+  return token;
+}
+
 export default function App() {
+  const [initialResetToken] = useState(initialResetTokenFromUrl);
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem(LANGUAGE_KEY) === "ar" ? "ar" : "en");
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(() => initialResetToken ? "reset-confirm" : "login");
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? "");
   const [patient, setPatient] = useState<Patient | null>(null);
   const [fullName, setFullName] = useState("");
@@ -26,11 +39,15 @@ export default function App() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetToken, setResetToken] = useState(initialResetToken);
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
   const [error, setError] = useState<ErrorCode | "">("");
   const [showPatientId, setShowPatientId] = useState(false);
   const [notice, setNotice] = useState("");
+  const [portalNotice, setPortalNotice] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -99,6 +116,57 @@ export default function App() {
     setError("");
     setNotice("");
 
+    if (mode === "reset-request") {
+      setBusy(true);
+      try {
+        const response = await requestApi("/api/patients/password-reset/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(apiError(payload, response.status));
+        setNotice(t.resetRequestedNotice);
+      } catch (caught) {
+        setError(errorCode(caught, "network_error"));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (mode === "reset-confirm") {
+      if (password.length < 12) {
+        setError("passwordShort");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("passwordMismatch");
+        return;
+      }
+      setBusy(true);
+      try {
+        const response = await requestApi("/api/patients/password-reset/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ token: resetToken.trim(), new_password: password }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(apiError(payload, response.status));
+        setResetToken("");
+        setPassword("");
+        setConfirmPassword("");
+        setShowPassword(false);
+        setMode("login");
+        setNotice(t.resetCompletedNotice);
+      } catch (caught) {
+        setError(errorCode(caught, "network_error"));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     if (mode === "register" && password.length < 12) {
       setError("passwordShort");
       return;
@@ -137,6 +205,8 @@ export default function App() {
       setPassword("");
       setConfirmPassword("");
       setShowPassword(false);
+      setPortalNotice("");
+      setConfirmingDelete(false);
       setNotice(mode === "register" ? t.accountReady : "");
     } catch (caught) {
       setError(errorCode(caught, "network_error"));
@@ -145,7 +215,7 @@ export default function App() {
     }
   }
 
-  async function handleLogout(reason: ErrorCode | "" = "") {
+  async function handleLogout(reason: ErrorCode | "" = "", postNotice = "", skipServerRevoke = false) {
     const currentToken = token;
     chatRequest.current?.abort();
     chatRequest.current = null;
@@ -163,8 +233,10 @@ export default function App() {
     setShowPassword(false);
     setError(reason);
     setShowPatientId(false);
-    setNotice("");
-    if (currentToken) {
+    setPortalNotice("");
+    setConfirmingDelete(false);
+    setNotice(postNotice);
+    if (currentToken && !skipServerRevoke) {
       try {
         await requestApi("/api/patients/logout", {
           method: "POST",
@@ -173,6 +245,55 @@ export default function App() {
       } catch {
         // The local session is cleared even if server revocation cannot be confirmed.
       }
+    }
+  }
+
+  async function handleExportData() {
+    if (!token || accountBusy) return;
+    setAccountBusy(true);
+    setPortalNotice("");
+    try {
+      const response = await requestApi("/api/patients/me/export", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      });
+      if (response.status === 401 || response.status === 403) {
+        await handleLogout("unauthorized_patient");
+        return;
+      }
+      if (!response.ok) return;
+      const payload = await response.json();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = "caredesk-account-export.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+      setPortalNotice(t.exportReady);
+    } catch {
+      // Keep session intact if export download fails.
+    } finally {
+      setAccountBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (!token || accountBusy) return;
+    setAccountBusy(true);
+    try {
+      const response = await requestApi("/api/patients/me", {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      });
+      if (response.ok) {
+        await handleLogout("", t.accountDeletedNotice, true);
+      } else if (response.status === 401 || response.status === 403) {
+        await handleLogout("unauthorized_patient");
+      }
+    } finally {
+      setAccountBusy(false);
     }
   }
 
@@ -273,10 +394,16 @@ export default function App() {
         messages={messages}
         draft={draft}
         sending={sending}
+        accountBusy={accountBusy}
+        portalNotice={portalNotice}
+        confirmingDelete={confirmingDelete}
         chatEnd={chatEnd}
         onToggleLanguage={toggleLanguage}
         onLogout={() => void handleLogout()}
         onTogglePatientId={() => setShowPatientId((v) => !v)}
+        onExportData={() => void handleExportData()}
+        onToggleConfirmDelete={setConfirmingDelete}
+        onDeleteAccount={() => void handleDeleteAccount()}
         onDraftChange={setDraft}
         onComposerKey={handleComposerKey}
         onSendMessage={(msg) => void sendMessage(msg)}
@@ -294,6 +421,7 @@ export default function App() {
       phone={phone}
       password={password}
       confirmPassword={confirmPassword}
+      resetToken={resetToken}
       showPassword={showPassword}
       busy={busy}
       notice={notice}
@@ -305,6 +433,7 @@ export default function App() {
       onPhoneChange={setPhone}
       onPasswordChange={setPassword}
       onConfirmPasswordChange={setConfirmPassword}
+      onResetTokenChange={setResetToken}
       onToggleShowPassword={() => setShowPassword((current) => !current)}
       onSubmit={handleAuth}
     />

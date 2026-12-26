@@ -1,6 +1,8 @@
 import {
   CalendarDays,
+  CheckCircle2,
   CircleHelp,
+  Download,
   Eye,
   EyeOff,
   HeartPulse,
@@ -10,6 +12,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserRound,
 } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
@@ -24,10 +27,16 @@ type PortalViewProps = {
   messages: ChatMessage[];
   draft: string;
   sending: boolean;
+  accountBusy: boolean;
+  portalNotice: string;
+  confirmingDelete: boolean;
   chatEnd: RefObject<HTMLDivElement>;
   onToggleLanguage: () => void;
   onLogout: () => void;
   onTogglePatientId: () => void;
+  onExportData: () => void;
+  onToggleConfirmDelete: (value: boolean) => void;
+  onDeleteAccount: () => void;
   onDraftChange: (value: string) => void;
   onComposerKey: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSendMessage: (message?: string) => void;
@@ -41,10 +50,16 @@ export function PortalView({
   messages,
   draft,
   sending,
+  accountBusy,
+  portalNotice,
+  confirmingDelete,
   chatEnd,
   onToggleLanguage,
   onLogout,
   onTogglePatientId,
+  onExportData,
+  onToggleConfirmDelete,
+  onDeleteAccount,
   onDraftChange,
   onComposerKey,
   onSendMessage,
@@ -76,6 +91,32 @@ export function PortalView({
         <aside className="portal-sidebar">
           <div className="sidebar-caption">{isArabic ? "مساحتك الصحية" : "YOUR SPACE"}</div>
           <div className="sidebar-link active"><MessageCircle size={18} /> {t.assistant}</div>
+          <div className="sidebar-actions">
+            <button type="button" className="sidebar-action" disabled={accountBusy} onClick={onExportData}>
+              <Download size={15} /> {t.exportData}
+            </button>
+            <button
+              type="button"
+              className="sidebar-action danger"
+              disabled={accountBusy}
+              onClick={() => onToggleConfirmDelete(!confirmingDelete)}
+            >
+              <Trash2 size={15} /> {t.deleteAccount}
+            </button>
+          </div>
+          {confirmingDelete && (
+            <div className="delete-confirm-box" role="alertdialog" aria-label={t.deleteAccount}>
+              <span>{t.deletePrompt}</span>
+              <div className="delete-confirm-actions">
+                <button type="button" className="danger-btn" disabled={accountBusy} onClick={onDeleteAccount}>
+                  {t.confirmDelete}
+                </button>
+                <button type="button" className="cancel-btn" disabled={accountBusy} onClick={() => onToggleConfirmDelete(false)}>
+                  {t.cancelAction}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="sidebar-security"><ShieldCheck size={17} /><span>{t.sessionNote}</span></div>
         </aside>
 
@@ -96,6 +137,12 @@ export function PortalView({
               {showPatientId ? <EyeOff size={15} /> : <Eye size={15} />} {t.patientId}: <bdi>{showPatientId ? patient.patient_id : "••••" + patient.patient_id.slice(-4)}</bdi>
             </button>
           </div>
+
+          {portalNotice && (
+            <div className="portal-notice" role="status">
+              <CheckCircle2 size={16} /> {portalNotice}
+            </div>
+          )}
 
           <section className="assistant-card">
             <div className="assistant-card-header">

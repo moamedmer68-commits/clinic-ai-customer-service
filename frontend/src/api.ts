@@ -1,6 +1,6 @@
 import type { ErrorCode } from "./i18n";
 
-export type AuthMode = "login" | "register";
+export type AuthMode = "login" | "register" | "reset-request" | "reset-confirm";
 export type Patient = { status: string; patient_id: string; full_name: string };
 export type ChatMessage = { id: string; role: "user" | "assistant"; content: string; error?: ErrorCode };
 

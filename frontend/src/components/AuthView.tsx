@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   HeartPulse,
+  KeyRound,
   Languages,
   LockKeyhole,
   Mail,
@@ -30,6 +31,7 @@ type AuthViewProps = {
   phone: string;
   password: string;
   confirmPassword: string;
+  resetToken: string;
   showPassword: boolean;
   busy: boolean;
   notice: string;
@@ -41,6 +43,7 @@ type AuthViewProps = {
   onPhoneChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onConfirmPasswordChange: (value: string) => void;
+  onResetTokenChange: (value: string) => void;
   onToggleShowPassword: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
@@ -54,6 +57,7 @@ export function AuthView({
   phone,
   password,
   confirmPassword,
+  resetToken,
   showPassword,
   busy,
   notice,
@@ -65,10 +69,39 @@ export function AuthView({
   onPhoneChange,
   onPasswordChange,
   onConfirmPasswordChange,
+  onResetTokenChange,
   onToggleShowPassword,
   onSubmit,
 }: AuthViewProps) {
   const isArabic = language === "ar";
+  const isReset = mode === "reset-request" || mode === "reset-confirm";
+
+  const headingTitle =
+    mode === "login"
+      ? t.welcome
+      : mode === "register"
+        ? t.createTitle
+        : mode === "reset-request"
+          ? t.resetTitle
+          : t.resetConfirmTitle;
+
+  const headingSub =
+    mode === "login"
+      ? t.welcomeSub
+      : mode === "register"
+        ? t.createSub
+        : mode === "reset-request"
+          ? t.resetSub
+          : t.resetConfirmSub;
+
+  const actionLabel =
+    mode === "login"
+      ? t.signInAction
+      : mode === "register"
+        ? t.createAction
+        : mode === "reset-request"
+          ? t.requestResetAction
+          : t.confirmResetAction;
 
   return (
     <main className="auth-page" dir={isArabic ? "rtl" : "ltr"}>
@@ -136,20 +169,22 @@ export function AuthView({
             <div className="auth-heading">
               <span className="auth-icon"><Stethoscope size={22} /></span>
               <span className="auth-kicker">{isArabic ? "حساب المريض" : "PATIENT ACCOUNT"}</span>
-              <h2>{mode === "login" ? t.welcome : t.createTitle}</h2>
-              <p>{mode === "login" ? t.welcomeSub : t.createSub}</p>
+              <h2>{headingTitle}</h2>
+              <p>{headingSub}</p>
             </div>
 
-            <div className="auth-tabs" role="group" aria-label={isArabic ? "\u0627\u0644\u062d\u0633\u0627\u0628" : "Authentication"}>
-              <button type="button" aria-pressed={mode === "login"} className={mode === "login" ? "selected" : ""} disabled={busy} onClick={() => onSwitchMode("login")}>
-                {t.signIn}
-              </button>
-              <button type="button" aria-pressed={mode === "register"} className={mode === "register" ? "selected" : ""} disabled={busy} onClick={() => onSwitchMode("register")}>
-                {t.create}
-              </button>
-            </div>
+            {!isReset && (
+              <div className="auth-tabs" role="group" aria-label={isArabic ? "\u0627\u0644\u062d\u0633\u0627\u0628" : "Authentication"}>
+                <button type="button" aria-pressed={mode === "login"} className={mode === "login" ? "selected" : ""} disabled={busy} onClick={() => onSwitchMode("login")}>
+                  {t.signIn}
+                </button>
+                <button type="button" aria-pressed={mode === "register"} className={mode === "register" ? "selected" : ""} disabled={busy} onClick={() => onSwitchMode("register")}>
+                  {t.create}
+                </button>
+              </div>
+            )}
 
-            {notice && <div className="notice"><CheckCircle2 size={17} /> {notice}</div>}
+            {notice && <div className="notice" role="status"><CheckCircle2 size={17} /> {notice}</div>}
             {error && <div className="form-error" role="alert"><X size={16} /> {errors[language][error]}</div>}
 
             <form className="auth-form" onSubmit={onSubmit}>
@@ -171,22 +206,24 @@ export function AuthView({
                 </label>
               )}
 
-              <label className="field">
-                <span>{t.email}</span>
-                <div className="input-wrap">
-                  <Mail size={17} />
-                  <input
-                    type="email"
-                    dir="ltr"
-                    value={email}
-                    onChange={(event) => onEmailChange(event.target.value)}
-                    autoComplete="email"
-                    maxLength={254}
-                    required
-                    placeholder="name@example.com"
-                  />
-                </div>
-              </label>
+              {mode !== "reset-confirm" && (
+                <label className="field">
+                  <span>{t.email}</span>
+                  <div className="input-wrap">
+                    <Mail size={17} />
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={email}
+                      onChange={(event) => onEmailChange(event.target.value)}
+                      autoComplete="email"
+                      maxLength={254}
+                      required
+                      placeholder="name@example.com"
+                    />
+                  </div>
+                </label>
+              )}
 
               {mode === "register" && (
                 <label className="field">
@@ -206,35 +243,58 @@ export function AuthView({
                 </label>
               )}
 
-              <label className="field">
-                <span>{t.password}</span>
-                <div className="input-wrap">
-                  <LockKeyhole size={17} />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    aria-label={t.password}
-                    aria-describedby={mode === "register" ? "password-hint" : undefined}
-                    value={password}
-                    onChange={(event) => onPasswordChange(event.target.value)}
-                    autoComplete={mode === "login" ? "current-password" : "new-password"}
-                    minLength={mode === "register" ? 12 : 1}
-                    maxLength={128}
-                    required
-                    placeholder={mode === "register" ? t.passwordHint : "••••••••••••"}
-                  />
-                  <button
-                    className="password-toggle"
-                    type="button"
-                    onClick={onToggleShowPassword}
-                    aria-label={showPassword ? t.hidePassword : t.showPassword}
-                  >
-                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-                {mode === "register" && <small id="password-hint" className="field-hint">{t.passwordHint}</small>}
-              </label>
+              {mode === "reset-confirm" && (
+                <label className="field">
+                  <span>{t.resetToken}</span>
+                  <div className="input-wrap">
+                    <KeyRound size={17} />
+                    <input
+                      dir="ltr"
+                      value={resetToken}
+                      onChange={(event) => onResetTokenChange(event.target.value)}
+                      autoComplete="one-time-code"
+                      minLength={16}
+                      maxLength={256}
+                      required
+                      placeholder={t.resetToken}
+                    />
+                  </div>
+                </label>
+              )}
 
-              {mode === "register" && (
+              {mode !== "reset-request" && (
+                <label className="field">
+                  <span>{mode === "reset-confirm" ? t.newPassword : t.password}</span>
+                  <div className="input-wrap">
+                    <LockKeyhole size={17} />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      aria-label={mode === "reset-confirm" ? t.newPassword : t.password}
+                      aria-describedby={mode === "register" || mode === "reset-confirm" ? "password-hint" : undefined}
+                      value={password}
+                      onChange={(event) => onPasswordChange(event.target.value)}
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
+                      minLength={mode === "login" ? 1 : 12}
+                      maxLength={128}
+                      required
+                      placeholder={mode === "login" ? "••••••••••••" : t.passwordHint}
+                    />
+                    <button
+                      className="password-toggle"
+                      type="button"
+                      onClick={onToggleShowPassword}
+                      aria-label={showPassword ? t.hidePassword : t.showPassword}
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                  {(mode === "register" || mode === "reset-confirm") && (
+                    <small id="password-hint" className="field-hint">{t.passwordHint}</small>
+                  )}
+                </label>
+              )}
+
+              {(mode === "register" || mode === "reset-confirm") && (
                 <label className="field">
                   <span>{t.confirm}</span>
                   <div className="input-wrap">
@@ -253,19 +313,40 @@ export function AuthView({
                 </label>
               )}
 
+              {mode === "login" && (
+                <div className="auth-inline-link">
+                  <button type="button" disabled={busy} onClick={() => onSwitchMode("reset-request")}>
+                    {t.forgotPassword}
+                  </button>
+                </div>
+              )}
+
               <button className="primary-button" type="submit" disabled={busy}>
                 {busy ? <span className="spinner" /> : null}
-                {busy ? t.continue : mode === "login" ? t.signInAction : t.createAction}
+                {busy ? t.continue : actionLabel}
                 {!busy && (isArabic ? <ArrowLeft size={17} /> : <ArrowRight size={17} />)}
               </button>
             </form>
 
-            <div className="auth-switch">
-              <span>{mode === "login" ? t.noAccount : t.hasAccount}</span>
-              <button type="button" disabled={busy} onClick={() => onSwitchMode(mode === "login" ? "register" : "login")}>
-                {mode === "login" ? t.switchToCreate : t.switchToSignIn}
-              </button>
-            </div>
+            {isReset ? (
+              <div className="auth-switch">
+                {mode === "reset-request" && (
+                  <button type="button" disabled={busy} onClick={() => onSwitchMode("reset-confirm")}>
+                    {t.haveResetToken}
+                  </button>
+                )}
+                <button type="button" disabled={busy} onClick={() => onSwitchMode("login")}>
+                  {t.backToSignIn}
+                </button>
+              </div>
+            ) : (
+              <div className="auth-switch">
+                <span>{mode === "login" ? t.noAccount : t.hasAccount}</span>
+                <button type="button" disabled={busy} onClick={() => onSwitchMode(mode === "login" ? "register" : "login")}>
+                  {mode === "login" ? t.switchToCreate : t.switchToSignIn}
+                </button>
+              </div>
+            )}
 
             <div className="auth-security"><ShieldCheck size={15} /> {t.security}</div>
           </div>
