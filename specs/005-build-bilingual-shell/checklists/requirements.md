@@ -24,6 +24,7 @@ Created 2026-12-26 for the [specification](../spec.md). Check the requirements b
 
 - [x] Check the remaining rules in each applicable scenario and repeat with lost authority for the last requirement.
 - [x] Primary flow — they switch to English halfway through a sample review.
+- [x] FR-004 through FR-007 cover navigation, states, accessibility and the server audit boundary. SC-004 carries the mobile budgets.
 - [x] Reviewer comparison and outcome measures define the acceptance bar.
 - [x] Transport and storage choices are reserved for design.
 
