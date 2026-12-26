@@ -1,0 +1,16 @@
+{
+  "integration": "codex",
+  "version": "1.5.1",
+  "installed_at": "2026-12-26T17:28:22.123367+00:00",
+  "files": {
+    ".agents/skills/speckit-analyze/SKILL.md": "d584283f84d2aa40e292b00e712c69aa65022d40eb45217f4791f56cd35d2d29",
+    ".agents/skills/speckit-clarify/SKILL.md": "88f9ca4007e4d287174c30b137c78e31ee49df09be53e83643bfb37371cb2c97",
+    ".agents/skills/speckit-constitution/SKILL.md": "d7c4d455cd4ca128c2cb69bd78caa31cd81f2c26194b47db2352fa28b9e615b4",
+    ".agents/skills/speckit-implement/SKILL.md": "fde0af7ee6c48a654452667125158c8a713a1b3706343f85dd10ccadd3e4fd3b",
+    ".agents/skills/speckit-converge/SKILL.md": "200372aa32ce86fde36e3b30baf5a768712e4a51cf226cf9fffe9e065671641c",
+    ".agents/skills/speckit-plan/SKILL.md": "2a456408ab3de0162f45424194b911b43adae92b5bd2c1b1124e55ed10195da7",
+    ".agents/skills/speckit-checklist/SKILL.md": "819fa2be5ddc336c0e8faf093ab7ab459be7c4b77f1e6ce56068fb0f540d4699",
+    ".agents/skills/speckit-specify/SKILL.md": "1da5dd9eb0723e615347e25d1d8a3c939eb2b8dbd56ee118573eb385b7be9997",
+    ".agents/skills/speckit-tasks/SKILL.md": "707f9ff356ad4b33570aebce73ab08bc110e29ea79dea71c3a5b2b392b81a66e"
+  }
+}
