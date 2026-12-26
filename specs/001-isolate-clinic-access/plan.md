@@ -1,6 +1,6 @@
 # Implementation Plan: Isolate clinic access
 
-**Branch** `main` · **Date** 2026-12-26 · [Spec](spec.md) · [Master plan](../../MASTER_PLAN.md) · Proposed, no build authorisation
+**Branch** `feature/001-isolate-clinic-access` · **Date** 2026-12-26 · [Spec](spec.md) · [Master plan](../../MASTER_PLAN.md) · Proposed, no build authorisation
 
 ## Summary
 
@@ -18,16 +18,16 @@ Deliver a read-only private workplace directory to provisioned principals. Prove
 
 ## Constitution Check
 
-The [installed constitution](../../.specify/memory/constitution.md) contains placeholders only. No ratified project gates are inferable. Proposed interim checks come from the brief and [approved direction](../../docs/DEVELOPMENT_PLAN_2026-11-29.md).
+Apply the [constitution candidate 0.2.0-rc.1](../../.specify/memory/constitution.md) as the review baseline. Ratification is pending. This recheck covers the existing research and revised design against all five principles.
 
 |Gate|Before research|After design|
 |---|---|---|
-|Bounded change and preservation|Only private directory required|Pass by design, additive routes, existing patient registration untouched|
-|Isolation and least privilege|Named identity necessary|Pass by design, scoped roles, forced policies, denial contract and revocation rehearsal|
-|Safe evidence|No live data, no rollout|Pass by design, synthetic quickstart and no production migration|
-|Bilingual and AI independence|Labels required, AI optional|Pass by design, labels returned in both languages and tests run without provider|
+|II, V · Bounded change and preservation|Only private directory required|Pass by design, additive routes, existing patient registration untouched|
+|I · Isolation and least privilege|Named identity necessary|Pass by design, scoped roles, forced policies, denial contract and revocation rehearsal|
+|III, V · Safe evidence|No live data, no rollout|Pass by design, synthetic quickstart and no production migration|
+|IV · Bilingual and AI independence|Labels required, AI optional|Pass by design, labels returned in both languages and tests run without provider|
 
-No exceptions. Approve these constraints before building. Recheck against any later ratified constitution. Evidence of runtime success remains due.
+II has no visit writer here. III excludes real data and external processing. IV requires two independent bilingual reviews of duplicate-name references. V requires old-route regressions, restricted PostgreSQL, migration rehearsal and recorded failures and skips. No exceptions. Approve these constraints before building. Recheck against any later ratified constitution. Evidence of runtime success remains due.
 
 ## Project Structure
 
@@ -37,6 +37,10 @@ No exceptions. Approve these constraints before building. Recheck against any la
 
 ### Source Code (repository root)
 
-Proposed additions under `clinic_platform/identity/principal.py`, `clinic_platform/tenancy/{policy,repository,service,routes,models}.py`, `clinic_platform/audit/writer.py`, `migrations/versions/` and `tests/tenancy/`. Register the router in `main.py` behind a default-off flag. Adapt `support/staff_auth.py` named sessions through a reviewed mapping and reject shared tokens for these routes. Retain current root package layout. No changes to `frontend/` or graph expected here.
+Proposed additions under `clinic_platform/identity/{models,principal}.py`, `clinic_platform/tenancy/{policy,repository,service,routes,models,cursors}.py`, `clinic_platform/audit/writer.py`, `migrations/versions/` and `tests/tenancy/`. Register the router in `main.py` behind a default-off flag. Adapt `support/staff_auth.py` named sessions through a reviewed mapping and reject shared tokens for these routes. Retain current root package layout. No changes to `frontend/` or graph expected here.
 
-Sequence the fixture and denied-read contract before the repository, then the policy and router. Verify missing context on pooled connections before testing switches and withdrawal. Stop on any cross-scope row, audit gap, ambiguous mapping or regression. Disable the router and withdraw its DB privileges to roll back. Keep additive records for reconciliation.
+## Dependencies and validation
+
+Baseline review and explicit D01/D02 entry decisions in [tasks](tasks.md) precede build. 002 owns migration, 003 owns account and session lifecycle, 004 owns grant changes. None is an upstream delivery dependency. Simulate their inputs in disposable fixtures. 005 may consume synthetic examples independently. Reconcile the adapter and revisions before any future integration.
+
+Verify the identity link and denial contracts first. Build the isolated schema and transaction-local self and roster policies before the HTTP reads. Exercise separate connections for withdrawal races and a pool of one for reuse. Check the [permission matrix](../../docs/master/AUTHORIZATION_MATRIX.md) at the repository and HTTP boundaries. Stop on any cross-scope row, audit gap, ambiguous mapping or regression. Disable the router and withdraw its DB privileges to roll back. Keep additive records for reconciliation.

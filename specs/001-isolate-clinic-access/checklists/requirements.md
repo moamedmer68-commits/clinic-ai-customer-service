@@ -10,7 +10,7 @@ Created 2026-12-26 for the [feature](../spec.md). This review concerns requireme
 
 ## Requirement completeness
 - [x] No unresolved specification markers
-- [x] FR-001–006 have observable allow, deny or audit outcomes
+- [x] FR-001–008 have observable allow, deny or audit outcomes
 - [x] Quantities and timing in SC-001–004
 - [x] Outcomes independent of technology
 - [x] Positive and negative acceptance scenarios
@@ -20,7 +20,7 @@ Created 2026-12-26 for the [feature](../spec.md). This review concerns requireme
 
 ## Feature readiness
 - [x] Each requirement linked to stories and measurable checks
-- [x] Primary reads, switches and withdrawals covered
+- [x] Primary reads, reviewed identity links, switches, page revisions and withdrawals covered
 - [x] Success criteria suffice to assess the outcome after delivery
 - [x] Technical decisions confined to subsequent planning
 
