@@ -4,9 +4,10 @@ import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import DateTime, Integer, String, create_engine, select, delete
+from sqlalchemy import DateTime, Integer, String, delete
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
-from sqlalchemy.pool import NullPool, StaticPool
+
+from utils.db import ensure_utc, make_sql_engine
 
 
 class SecurityBase(DeclarativeBase):
@@ -33,14 +34,7 @@ class SecurityAuditEvent(SecurityBase):
 
 
 def make_security_engine(database_url: str):
-    kwargs = {"pool_pre_ping": True}
-    if database_url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
-        if database_url in ("sqlite://", "sqlite:///:memory:"):
-            kwargs["poolclass"] = StaticPool
-        else:
-            kwargs["poolclass"] = NullPool
-    return create_engine(database_url, **kwargs)
+    return make_sql_engine(database_url)
 
 
 def initialize_security_tables(engine) -> None:
@@ -65,10 +59,7 @@ def login_is_locked(db: Session, email: str) -> bool:
     row = db.get(LoginThrottle, _identifier(email))
     if row is None or row.locked_until is None:
         return False
-    locked_until = row.locked_until
-    if locked_until.tzinfo is None:
-        locked_until = locked_until.replace(tzinfo=timezone.utc)
-    if locked_until <= _now():
+    if ensure_utc(row.locked_until) <= _now():
         row.locked_until = None
         row.failures = 0
         row.window_started_at = _now()
@@ -92,10 +83,7 @@ def record_login_failure(
         row = LoginThrottle(identifier_hash=key, failures=0, window_started_at=now)
         db.add(row)
         db.flush()
-    window_start = row.window_started_at
-    if window_start.tzinfo is None:
-        window_start = window_start.replace(tzinfo=timezone.utc)
-    if now - window_start > timedelta(minutes=window_minutes):
+    if now - ensure_utc(row.window_started_at) > timedelta(minutes=window_minutes):
         row.failures = 0
         row.window_started_at = now
         row.locked_until = None

@@ -3,14 +3,16 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any
 from uuid import uuid4
 
 import pandas as pd
 from langchain_core.tools import tool
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from toolkit import appointment_store as store
 
+from data_models.constants import DoctorName, SpecializationName
 from data_models.models import DateModel, DateTimeModel, IdentificationNumberModel
 
 
@@ -18,12 +20,12 @@ REQUIRED_COLUMNS = {"date_slot", "specialization", "doctor_name", "is_available"
 DATA_ERROR = "Appointment data is unavailable. Please try again later."
 
 
-def _database_engine():
+def _database_engine() -> Engine | None:
     url = os.getenv("APPOINTMENT_DATABASE_URL", "").strip()
     return store.engine_for(url) if url else None
 
 
-def _db_availability(engine, day, column, value, grouped=False):
+def _db_availability(engine: Engine, day: str, column: Any, value: str, grouped: bool = False) -> str:
     rows = store.available(engine, day, column, value)
     df = pd.DataFrame([{"date_slot": row.starts_at.strftime("%d-%m-%Y %H:%M"),
                         "doctor_name": row.doctor_name, "specialization": row.specialization,
@@ -136,7 +138,7 @@ def _availability_message(df: pd.DataFrame, desired_date: str, filter_mask: pd.S
 
 
 @tool
-def check_availability_by_doctor(desired_date: DateModel, doctor_name: Literal['kevin anderson', 'robert martinez', 'susan davis', 'daniel miller', 'sarah wilson', 'michael green', 'lisa brown', 'jane smith', 'emily johnson', 'john doe']):
+def check_availability_by_doctor(desired_date: DateModel, doctor_name: DoctorName) -> str:
     """Check available slots for a doctor on the requested date."""
     try:
         engine = _database_engine()
@@ -149,7 +151,7 @@ def check_availability_by_doctor(desired_date: DateModel, doctor_name: Literal['
 
 
 @tool
-def check_availability_by_specialization(desired_date: DateModel, specialization: Literal["general_dentist", "cosmetic_dentist", "prosthodontist", "pediatric_dentist", "emergency_dentist", "oral_surgeon", "orthodontist"]):
+def check_availability_by_specialization(desired_date: DateModel, specialization: SpecializationName) -> str:
     """Check available slots for a specialization on the requested date."""
     try:
         engine = _database_engine()
@@ -162,7 +164,7 @@ def check_availability_by_specialization(desired_date: DateModel, specialization
 
 
 @tool
-def set_appointment(desired_date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: Literal['kevin anderson', 'robert martinez', 'susan davis', 'daniel miller', 'sarah wilson', 'michael green', 'lisa brown', 'jane smith', 'emily johnson', 'john doe']):
+def set_appointment(desired_date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: DoctorName) -> str:
     """Book one available appointment, without allowing double booking."""
     try:
         formatted_date = parse_and_format_datetime(desired_date.date)
@@ -185,7 +187,7 @@ def set_appointment(desired_date: DateTimeModel, id_number: IdentificationNumber
 
 
 @tool
-def cancel_appointment(date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: Literal['kevin anderson', 'robert martinez', 'susan davis', 'daniel miller', 'sarah wilson', 'michael green', 'lisa brown', 'jane smith', 'emily johnson', 'john doe']):
+def cancel_appointment(date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: DoctorName) -> str:
     """Cancel only the matching patient's existing appointment."""
     try:
         formatted_date = parse_and_format_datetime(date.date)
@@ -209,7 +211,7 @@ def cancel_appointment(date: DateTimeModel, id_number: IdentificationNumberModel
 
 
 @tool
-def reschedule_appointment(old_date: DateTimeModel, new_date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: Literal['kevin anderson', 'robert martinez', 'susan davis', 'daniel miller', 'sarah wilson', 'michael green', 'lisa brown', 'jane smith', 'emily johnson', 'john doe']):
+def reschedule_appointment(old_date: DateTimeModel, new_date: DateTimeModel, id_number: IdentificationNumberModel, doctor_name: DoctorName) -> str:
     """Atomically move a patient's appointment, retaining the old booking on failure."""
     try:
         old_slot = parse_and_format_datetime(old_date.date)

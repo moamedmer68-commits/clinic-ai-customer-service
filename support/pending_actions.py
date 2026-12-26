@@ -26,30 +26,14 @@ from sqlalchemy import (
     String,
     Table,
     Text,
-    create_engine,
     delete,
     select,
     update,
 )
-from sqlalchemy.pool import NullPool, StaticPool
 
-ALLOWED_DOCTORS = {
-    "kevin anderson", "robert martinez", "susan davis", "daniel miller",
-    "sarah wilson", "michael green", "lisa brown", "jane smith",
-    "emily johnson", "john doe",
-}
-DOCTOR_ALIASES: dict[str, tuple[str, ...]] = {
-    "kevin anderson": ("كيفن أندرسون", "كيفن اندرسون", "كيفين اندرسون", "كيفين أندرسون"),
-    "robert martinez": ("روبرت مارتينيز", "روبرت مارتنيز"),
-    "susan davis": ("سوزان ديفيس", "سوزان ديفس"),
-    "daniel miller": ("دانيال ميلر", "دانييل ميلر"),
-    "sarah wilson": ("سارة ويلسون", "ساره ويلسون"),
-    "michael green": ("مايكل جرين", "مايكل غرين"),
-    "lisa brown": ("ليزا براون", "ليسا براون"),
-    "jane smith": ("جين سميث",),
-    "emily johnson": ("إيميلي جونسون", "ايميلي جونسون", "إميلي جونسون", "اميلي جونسون"),
-    "john doe": ("جون دو",),
-}
+from data_models.constants import ALLOWED_DOCTORS, DOCTOR_ALIASES, DoctorName
+from utils.db import make_sql_engine
+
 DEFAULT_TTL_SECONDS = 900
 DEFAULT_REPLAY_WINDOW_SECONDS = 300
 VALID_OPERATIONS = {"book", "cancel", "reschedule"}
@@ -77,6 +61,7 @@ pending_actions_table = Table(
 Index("idx_pending_actions_thread_status", pending_actions_table.c.thread_ref, pending_actions_table.c.status, pending_actions_table.c.expires_at)
 
 _ENGINES: dict[str, Any] = {}
+_INITIALIZED_URLS: set[str] = set()
 
 
 def _database_path() -> Path:
@@ -90,7 +75,7 @@ def _connect() -> sqlite3.Connection:
     connection = sqlite3.connect(str(_database_path()), timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA busy_timeout = 10000")
-    metadata.create_all(_engine())
+    _engine()
     return connection
 
 
@@ -101,20 +86,25 @@ def _database_url() -> str:
     return f"sqlite:///{_database_path().resolve().as_posix()}"
 
 
+def _ensure_schema(engine, url: str) -> None:
+    if url.startswith("sqlite:///"):
+        sqlite_file = Path(url.replace("sqlite:///", "", 1))
+        if url in _INITIALIZED_URLS and sqlite_file.exists() and sqlite_file.stat().st_size > 0:
+            return
+    elif url in _INITIALIZED_URLS:
+        return
+    metadata.create_all(engine)
+    _INITIALIZED_URLS.add(url)
+
+
 def _engine():
     url = _database_url()
     cached = _ENGINES.get(url)
     if cached is not None:
+        _ensure_schema(cached, url)
         return cached
-    kwargs: dict[str, Any] = {"pool_pre_ping": True}
-    if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 10}
-        if url in ("sqlite://", "sqlite:///:memory:"):
-            kwargs["poolclass"] = StaticPool
-        else:
-            kwargs["poolclass"] = NullPool
-    engine = create_engine(url, **kwargs)
-    metadata.create_all(engine)
+    engine = make_sql_engine(url, sqlite_timeout=10)
+    _ensure_schema(engine, url)
     if not url.startswith("sqlite:///"):
         _ENGINES[url] = engine
     return engine
@@ -372,11 +362,7 @@ def build_prepare_tool(thread_ref: str, expected_operation: str | None = None, e
     @tool
     def prepare_appointment_change(
         operation: Literal["book", "cancel", "reschedule"],
-        doctor_name: Literal[
-            "kevin anderson", "robert martinez", "susan davis", "daniel miller",
-            "sarah wilson", "michael green", "lisa brown", "jane smith",
-            "emily johnson", "john doe",
-        ],
+        doctor_name: DoctorName,
         appointment_date: str | None = None,
         old_appointment_date: str | None = None,
         new_appointment_date: str | None = None,

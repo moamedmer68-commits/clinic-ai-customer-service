@@ -8,9 +8,10 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-from sqlalchemy import Column, MetaData, String, Table, Text, create_engine, delete, select, update
+from sqlalchemy import Column, MetaData, String, Table, Text, delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.pool import NullPool, StaticPool
+
+from utils.db import make_sql_engine
 
 
 HandoffStatus = Literal["pending", "acknowledged", "resolved", "cancelled"]
@@ -41,6 +42,7 @@ handoff_cases = Table(
 )
 
 _ENGINES: dict[str, Any] = {}
+_INITIALIZED_URLS: set[str] = set()
 
 
 class HandoffError(RuntimeError):
@@ -74,21 +76,22 @@ def _engine(db_path: str | Path | None = None):
     cached = _ENGINES.get(url)
     if cached is not None:
         return cached
-    kwargs: dict[str, Any] = {"pool_pre_ping": True}
-    if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 10}
-        if url in ("sqlite://", "sqlite:///:memory:"):
-            kwargs["poolclass"] = StaticPool
-        else:
-            kwargs["poolclass"] = NullPool
-    engine = create_engine(url, **kwargs)
+    engine = make_sql_engine(url, sqlite_timeout=10)
     if not url.startswith("sqlite:///") or url in ("sqlite://", "sqlite:///:memory:"):
         _ENGINES[url] = engine
     return engine
 
 
 def _ensure_schema(engine) -> None:
+    url = str(engine.url)
+    if url.startswith("sqlite:///"):
+        sqlite_file = Path(url.replace("sqlite:///", "", 1))
+        if url in _INITIALIZED_URLS and sqlite_file.exists() and sqlite_file.stat().st_size > 0:
+            return
+    elif url in _INITIALIZED_URLS:
+        return
     metadata.create_all(engine)
+    _INITIALIZED_URLS.add(url)
 
 
 def _sqlite_file_exists(db_path: str | Path | None = None) -> bool:

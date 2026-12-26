@@ -13,6 +13,7 @@ from patient_accounts import PasswordResetToken, PatientAccount, PatientSession,
 from security_controls import SecurityAuditEvent
 from support.handoff import purge_closed_handoffs
 from support.pending_actions import purge_terminal_pending_actions
+from utils.db import ensure_utc
 
 
 def _bounded_days(env_name: str, default: int, minimum: int, maximum: int) -> int:
@@ -34,9 +35,7 @@ def retention_policy() -> dict[str, int]:
 def _iso(dt: datetime | None) -> str | None:
     if dt is None:
         return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.isoformat(timespec="seconds")
+    return ensure_utc(dt).isoformat(timespec="seconds")
 
 
 def export_patient_data(db: Session, account: PatientAccount) -> dict[str, Any]:

@@ -1,0 +1,43 @@
+import type { ErrorCode } from "./i18n";
+
+export type AuthMode = "login" | "register";
+export type Patient = { status: string; patient_id: string; full_name: string };
+export type ChatMessage = { id: string; role: "user" | "assistant"; content: string; error?: ErrorCode };
+
+export const TOKEN_KEY = "caredesk.patient.token";
+export const PATIENT_KEY = "caredesk.patient.profile"; // legacy cache; remove on startup
+export const SESSION_KEY = "caredesk.patient.chat-session";
+export const LANGUAGE_KEY = "caredesk.language";
+
+export async function requestApi(path: string, init: RequestInit = {}, timeout = 15000): Promise<Response> {
+  return fetch(path, {
+    ...init,
+    signal: init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)])
+      : AbortSignal.timeout(timeout),
+  });
+}
+
+export function getChatSessionId(): string {
+  let id = sessionStorage.getItem(SESSION_KEY);
+  if (!id) {
+    id = typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : "session-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    sessionStorage.setItem(SESSION_KEY, id);
+  }
+  return id;
+}
+
+export function latestAssistantText(messages: unknown): string {
+  if (!Array.isArray(messages)) return "";
+  const latest = [...messages].reverse().find((item) => item && item.type === "ai");
+  if (!latest) return "";
+  if (typeof latest.content === "string") return latest.content;
+  if (Array.isArray(latest.content)) {
+    return (latest.content as Array<{ type?: string; text?: unknown } | null>)
+      .flatMap((block) => block?.type === "text" && typeof block.text === "string" ? [block.text] : [])
+      .join("\n");
+  }
+  return "";
+}
