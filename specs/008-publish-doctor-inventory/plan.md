@@ -40,3 +40,9 @@ Expand Africa/Cairo civil dates using the timezone database. Round-trip offsets 
 **Proposed evidence** · Race intersecting schedules, then adjacent visits with and without buffers. Preview a fold and a gap. Close with held, checked-in and started visits. Reconcile affected counts, explicit resolutions and reopened future inventory.
 
 **Stop or rollback** · Mapping or overlap → halt new writes, reconcile journal, never resume stale CSV. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Boundary example
+
+Split overnight hours on local dates. For a 10:00–10:30 visit with ten minutes of cleanup, another location cannot publish 10:35. A 10:40 start fits only if its own preparation and travel buffers allow it. A same-branch alternative is still removed from availability after either visit commits. A conflicting clinic receives only an unavailable interval. The owner of an affected visit handles contact through an authorised case.
+
+Review against [database design](../../docs/master/DATABASE_DESIGN.md) · [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md).

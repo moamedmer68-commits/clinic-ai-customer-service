@@ -40,3 +40,9 @@ Build fixture-driven React and TypeScript shells against frozen response example
 **Proposed evidence** · Exercise forms, dialogs, calendar/list, notices and tables at 200% zoom and 50% copy expansion. Run keyboard, forced colours, NVDA, VoiceOver and TalkBack. Test mixed names and digits, stale requests and an interrupted Arabic review with no replay.
 
 **Stop or rollback** · CSS collision → isolate styles and switch shell back. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Interaction handoff
+
+Rehearse public search → time selection → review → receipt and staff workspace → agenda → drawer. Use the Find, Detail, Form, Decide, Time, Work, Trend and Talk profiles. Mirror step order and navigation while keeping time, price and identifiers readable. Switch lang, dir, title and content together. Map semantic colours to text and icon states. Require a visible error summary, named row actions and focus return on dialog close. Revisit W01–W14 with disabled users and native Arabic reviewers. Record key parity, speech, focus and screenshots per locale. Target mobile p75 LCP ≤2.5 s, INP ≤200 ms and CLS ≤0.1.
+
+Review against [ui ux audit](../../docs/master/UI_UX_AUDIT.md) · [ui ux master plan](../../docs/master/UI_UX_MASTER_PLAN.md) · [design system](../../docs/master/DESIGN_SYSTEM.md) · [component library](../../docs/master/COMPONENT_LIBRARY.md) · [localization plan](../../docs/master/LOCALIZATION_PLAN.md) · [accessibility plan](../../docs/master/ACCESSIBILITY_PLAN.md) · [wireframe specifications](../../docs/master/WIREFRAME_SPECIFICATIONS.md).

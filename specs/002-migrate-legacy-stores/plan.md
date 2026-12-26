@@ -40,3 +40,9 @@ Use the source inventory and conversion matrix in DATABASE_MIGRATION_PLAN for CS
 **Proposed evidence** · Restart after the slot stage with a changed row and a repeated name. Compare both fresh restores to the signed source ledger, confirm tombstones and require an empty delivery queue. Attempt a fenced legacy write and require refusal.
 
 **Stop or rollback** · Mismatch → keep the target fenced and reopen the exception ledger. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Source accounting
+
+For a rehearsal of 12 keys, 6 imported + 2 archived + 2 rejected + 1 approved alias + 1 excluded must equal 12. Count generated targets separately. Even balanced totals fail if one future occupied row is rejected. Compare restored checksums and crosswalk IDs, account review state, time zone offsets and slot occupancy. Reconcile displaced handoffs with staff before enabling any writer. A successful rehearsal cannot authorise a live import.
+
+Review against [database migration plan](../../docs/master/DATABASE_MIGRATION_PLAN.md) · [gap analysis](../../docs/master/GAP_ANALYSIS.md).

@@ -40,3 +40,9 @@ Authorise and claim the scoped replay key. Lock doctors, slots then appointments
 **Proposed evidence** · Race desk and patient, then inject failure between retiring original and creating successor. Revoke a grant under lock, change price and expire at the boundary. Lose a committed response and replay the same and changed selections.
 
 **Stop or rollback** · Mapping or overlap → halt new writes, reconcile journal, never resume stale CSV. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Command evidence
+
+The stable receipt binds appointment ID, version, status, public reference, clinic, branch, doctor, time, fee snapshot and permitted actions. Require slot and price revisions, currency, amount and policy version even when the expected fee is zero. A replay after cancellation shows current status alongside the original reference. Lookup is not possible using a public reference alone. Protect the first committed effect even if the client disconnects. Test the p99 write target of 1.5 seconds separately.
+
+Review against [api design](../../docs/master/API_DESIGN.md) · [database design](../../docs/master/DATABASE_DESIGN.md).

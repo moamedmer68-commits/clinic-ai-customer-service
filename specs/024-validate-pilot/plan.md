@@ -40,3 +40,9 @@ After 023, verify legal, clinic, staffing, incident and recovery evidence. Recon
 **Proposed evidence** · Simulate six days with 60 confirmations, then seven days with 49, then a clean seven with 50. Require hold, hold and eligibility for review only. Compare available review conversion against the 70% target, publish raw conversion including lost slots separately and inject a false receipt to force stop.
 
 **Stop or rollback** · Incident → freeze cohort, preserve receipts, reconcile and restore last compatible build. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Decision example
+
+Of 100 authenticated review starts with 10 lost slots and 63 distinct confirmations, raw completion is 63%, lost-slot rate is 10% and eligible completion is 70%. Report all three. Meeting the conversion target does not waive unresolved incidents, volume, stability or owner approval. Track core availability against 99.9% over 30 days separately. Proposed severity-one response targets are acknowledgment within 10 minutes and containment within 30. Require named on-call and privacy owners before admitting a cohort.
+
+Review against [mvp scope](../../docs/master/MVP_SCOPE.md) · [devops plan](../../docs/master/DEVOPS_PLAN.md) · [risk register](../../docs/master/RISK_REGISTER.md).

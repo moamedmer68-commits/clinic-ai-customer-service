@@ -40,3 +40,9 @@ Reuse 001 workplace discovery and roster. Lock membership and inviter, verify re
 **Proposed evidence** · Race two acceptances and revoke the inviter between issue and first use. Try peer-manager escalation, competing owner removals and a stale member page. Verify actor, reason and revision in audit after denial.
 
 **Stop or rollback** · Incorrect link → disable new login cohort, quarantine ambiguous links, require fresh auth. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Permission intersection
+
+Test an owner in A who works as a doctor in B. Switching to B must withhold manager controls even on a direct member edit. A manager may invite a receptionist only to an assigned branch. A manager grant requires an owner and separate reviewer. A suspended clinic invalidates outstanding access, and restoration needs a fresh session. Keep 001’s self projection as the sole workplace reader.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [multi tenancy](../../docs/master/MULTI_TENANCY.md).

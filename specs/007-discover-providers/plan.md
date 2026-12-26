@@ -40,3 +40,9 @@ Index approved aliases and normalized search forms while preserving display spel
 **Proposed evidence** · Test Arabic aliases and mixed digits with the same names in two branches. Compare fees with one missing, return via Back, switch locale mid-page, suspend the first result and rescan its printed code with AI unavailable.
 
 **Stop or rollback** · Stale projection → purge and serve verified source or hide listings. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Cross-feature query
+
+A governorate query without a date can use directory facts alone. When a date is supplied intersect eligible offerings with live SCH results before producing a page. If SCH fails, explain that time filtering is unavailable and offer a deliberate return to directory-only search. Never silently discard the filter. Test W01–W04 with one withdrawn result between pages and a stale shared link.
+
+Review against [product requirements](../../docs/master/PRODUCT_REQUIREMENTS.md) · [wireframe specifications](../../docs/master/WIREFRAME_SPECIFICATIONS.md).

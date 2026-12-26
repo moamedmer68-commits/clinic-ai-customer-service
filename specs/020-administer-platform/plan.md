@@ -40,3 +40,9 @@ Use a separate operator origin and step-up sessions. Route verification to 006, 
 **Proposed evidence** · Try replaying a signed decision against a changed target, remove a reviewer mid-export and revoke a case. Compare platform and tenant switches, restore a previous safe revision and test keyboard navigation of a redacted overview.
 
 **Stop or rollback** · Sensitive aggregate → disable drill-down, invalidate exports, retain minimal approval console. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Operator decision record
+
+For each protected decision bind requester, independent approver, fresh MFA evidence, revision, scope, reason, expiry and rollback reference. A super admin can see redacted settlement exceptions, never a patient ledger by default. Platform support can acknowledge alerts but cannot edit limits. Use the ORG clinic profile contract for approved owner branding. Configuration must not lift an entitlement or emergency stop. Document how a failed export is revoked.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [user flows](../../docs/master/USER_FLOWS.md).

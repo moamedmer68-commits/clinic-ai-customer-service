@@ -40,3 +40,9 @@ Commit case, assignment, due time, audit and notification intent together. Propo
 **Proposed evidence** · Disable delivery, repeat intake and compare ticket count. Trigger deadline escalation across a closed shift. Verify patient-visible sequence, revoke support access during a file read and test case persistence failure with direct contact fallback.
 
 **Stop or rollback** · Confused branches → restrict to read-only agenda, staffed downtime log and reconciled re-entry. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Handoff continuity
+
+A platform complaint starts masked. Only a named clinic case can acquire temporary field-level access. A failed notification leaves the original queue entry visible. Store a minimal handoff summary, current assignment and due time without copying chat. Restart overdue scans from durable due times after downtime. At closure revoke grants before sending further updates. Require approved fallback contacts even when the intake service itself is unavailable.
+
+Review against [multi tenancy](../../docs/master/MULTI_TENANCY.md) · [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md).

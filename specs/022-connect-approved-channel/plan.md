@@ -40,3 +40,9 @@ Use a synthetic approved-channel fixture until selection. Resolve scope from a v
 **Proposed evidence** · Use one sandbox fixture, resend an identical and altered event, disconnect during a paused worker and attempt a cross-clinic replay. Verify revocation in the vault, deletion receipts, field allowlist and unaffected manual workflows. Apply the selected portfolio row as an additional gate.
 
 **Stop or rollback** · Vendor drift → per-connector stop switch and revoke keys. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Selection evidence
+
+Record sponsor, field allowlist, geography, demand, deletion path, consent version, monthly ceiling and manual fallback per option. Require a different review for voice recording, transcription and automated phone calls. Gate Egyptian voice on 200 additional voice cases. Require reviewed transcripts and keypad fallback. Keep remote visits disabled pending approval. Validate domain isolation for branded hosts and reject offline writes or cached private visits on installable clients. A channel trial conveys no approval for another option.
+
+Review against [feature portfolio](../../docs/master/FEATURE_PORTFOLIO.md) · [ai evaluation plan](../../docs/master/AI_EVALUATION_PLAN.md).

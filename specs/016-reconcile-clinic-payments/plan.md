@@ -40,3 +40,9 @@ Verify callback source, signature through provider SDK, environment, timestamp, 
 **Proposed evidence** · Replay failed, valid and late callbacks, change a duplicate amount, race partial refunds and close a drawer with cash and electronic entries. Compare provider statements, invoices, refunds, charges and receipts separately. Pause checkout on any unexplained difference.
 
 **Stop or rollback** · Provider mismatch → pause checkout and changes, keep reconciliation and refunds staffed. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Compensation example
+
+For a capture of 10,000 minor units, 3,000 settled and 2,000 reserved leave 5,000 available. Refuse a competing 5,001 request under the payment lock. Preserve failed attempts. On a confirmed provider failure release the reservation under the same reference. On timeout keep it reserved and reconcile. Only an independent eligible owner, scoped manager or accountant with fresh MFA can approve a refund.
+
+Review against [api design](../../docs/master/API_DESIGN.md) · [business model](../../docs/master/BUSINESS_MODEL.md).

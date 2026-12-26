@@ -40,3 +40,9 @@ Treat ME submission as a request for verification only. Require approved evidenc
 **Proposed evidence** · Use two unrelated people sharing a phone, independently remove a favorite and revoke a verified grant while confirmation waits. Repeat from another device, try an export, then show the beneficiary their unchanged visit.
 
 **Stop or rollback** · Accidental repeated submit → freeze review entry, preserve lookup and support. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Delegation lifecycle
+
+An upload alone grants nothing. Use a restricted review case until the entitled reviewer, evidence class and expiry are determined. Only then materialise an approved delegation. Deny actions outside the reviewed verbs, including cancellation for a booking-only grant. A withdrawn delegate loses subsequent reads even if they originally made the reservation. The beneficiary keeps their receipt. Acting on behalf never implies shared history or chat.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [security and privacy](../../docs/master/SECURITY_AND_PRIVACY.md).

@@ -40,3 +40,9 @@ Require dependency and secret checks, schema and API diffs, SBOM, signed non-roo
 **Proposed evidence** · Warm 10 min, sustain 45 min, spike 2× for 10 min and soak 8 h at 70% with ≥1,000 samples per class. Require p95 reads/search/slots/writes ≤300/500/350/750 ms, unexpected 5xx below 0.1% at forecast. Repeat denial and positive paths after failover. Exercise keyboard, screen readers and Arabic on constrained mobile.
 
 **Stop or rollback** · Gate failure → retain current release, remediate and repeat rehearsal. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Evidence matrix
+
+Separate ephemeral CI, isolated full-scale staging and approved production boundaries. Record artifact provenance, release lock, tested restore point, health split and undo authority. For 10, 100, 1,000 and 10,000 clinics use proposed peak rates of 6, 56, 556 and 5,556 requests/s respectively. Select the signed tier before testing. Include skewed demand, a 100-way slot race, worker restart, cross-tenant saturation, stream revocation and unavailability of model and payment providers. Time recovery from the declared outage, compare the last durable event to the restore point, verify deletion and grants, reconcile all external effects and repeat T01–T24 for enabled paths.
+
+Review against [devops plan](../../docs/master/DEVOPS_PLAN.md) · [testing strategy](../../docs/master/TESTING_STRATEGY.md) · [performance plan](../../docs/master/PERFORMANCE_PLAN.md) · [database migration plan](../../docs/master/DATABASE_MIGRATION_PLAN.md) · [gap analysis](../../docs/master/GAP_ANALYSIS.md).

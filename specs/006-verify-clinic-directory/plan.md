@@ -40,3 +40,9 @@ Use ORG to collect private scanned evidence and TEAM for invitations. Require a 
 **Proposed evidence** · Attempt self-review, replace a branch after review, preview identical names and expire one licence while cached. Verify affected bookings enter staffed follow-up. Test X31 quarantine and X32 against a second active clinic.
 
 **Stop or rollback** · Bad approval → unpublish and pause new bookings, retain existing obligations. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Publication predicate
+
+Applicant access is limited to the draft. Verify founder evidence separately from the professional and facility. Reject a reviewer who is a member of the practice. On approval create only the reviewed founder link through 004. A new branch must not inherit a sibling’s evidence. An owner can publish an approved service only for an active assignment. A doctor can edit their own rate only under explicit delegation. Keep historical pricing unchanged.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [database design](../../docs/master/DATABASE_DESIGN.md).

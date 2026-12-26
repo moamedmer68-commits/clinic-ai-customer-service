@@ -40,3 +40,9 @@ Extend 007 with a bounded nearby query. Check consent before forwarding any coor
 **Proposed evidence** · Deny location, revoke while loading, inspect synthetic telemetry for coordinates and compare keyboard list with map. Expire one agreement across two branches and withdraw the only eligible review. Verify the remaining filter choices.
 
 **Stop or rollback** · Stale projection → purge and serve verified source or hide listings. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Eligibility at the boundary
+
+Match branch and payer for the effective date. If a visit date is selected, verify that date before displaying acceptance. If there is no date, label the current effective period. Route directory corrections through reviewed platform taxonomy. A missing agreement must not be presented as insured. Location permission is separate from notification consent. Keep map orientation unchanged in RTL.
+
+Review against [feature portfolio](../../docs/master/FEATURE_PORTFOLIO.md) · [localization plan](../../docs/master/LOCALIZATION_PLAN.md).

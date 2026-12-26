@@ -40,3 +40,9 @@ Compose 003 login with 007 listings and fresh 008 availability. Carry only opaqu
 **Proposed evidence** · Book from a narrow Arabic page, sign in, change locale and replace the fee before acceptance. Require new review. Disconnect after commit, reload history and compare reference. Move and cancel with keyboard only and AI unavailable.
 
 **Stop or rollback** · Accidental repeated submit → freeze review entry, preserve lookup and support. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Review interruption
+
+For W05–W07 return from registration to a validated selection, never an arbitrary redirect. On a changed fee announce old and new values, clear prior acceptance and return focus to review. An expired slot returns to alternatives with filters intact. If lookup is unresolved show a pending state and support, with no new submit. Require the original local day, zone and fee on a printable receipt.
+
+Review against [user flows](../../docs/master/USER_FLOWS.md) · [wireframe specifications](../../docs/master/WIREFRAME_SPECIFICATIONS.md) · [localization plan](../../docs/master/LOCALIZATION_PLAN.md).

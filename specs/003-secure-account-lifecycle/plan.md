@@ -40,3 +40,9 @@ Resolve legacy identity by approved mapping. Keep bearer compatibility isolated,
 **Proposed evidence** · Use the same phone with two accounts, replay a reset concurrently and open the old cookie on a second replica. Compare neutral replies, verify revocation, then exercise password change, factor loss and a missing delivery provider without issuing a bypass.
 
 **Stop or rollback** · Incorrect link → disable new login cohort, quarantine ambiguous links, require fresh auth. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Compatibility cutover
+
+Separate browser, legacy bearer and privileged origins. Use Secure, HttpOnly, audience-scoped cookies with reviewed SameSite policy. Store credential digests, bound challenge attempts and apply shared account and origin throttles. Never log reset input. On first verified login rehash legacy credentials if required. Keep old error envelopes during parallel contract checks. Sunset needs a full release comparison and 30 days of legacy usage evidence.
+
+Review against [security and privacy](../../docs/master/SECURITY_AND_PRIVACY.md) · [gap analysis](../../docs/master/GAP_ANALYSIS.md).

@@ -40,3 +40,9 @@ Serialize eligible matching on the released slot and guard one live offer per sl
 **Proposed evidence** · Race workers, accept at expiry, revoke after send and cancel before retry. Disconnect the live feed. Require p95 freshness within 5 seconds streaming or 15 polling, visibly stale by 20. Check credential expiry still unpublishes when notification fails.
 
 **Stop or rollback** · Wrong recipient → pause sends and leases, keep desk list operational. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Ordering and suppression
+
+Propose a live slot-offer uniqueness guard in addition to the dictionary’s per-person constraint. A competing offer waits for explicit decline or expiry and live rematching. A recipient who loses capacity on acceptance gets fresh alternatives. Reconcile ambiguous delivery before retry, never send after opt-out. Bind each delay notice to its revision and invalidate previously shared device endpoints. Target p95 first attempt within 30 seconds of due time.
+
+Review against [api design](../../docs/master/API_DESIGN.md) · [feature portfolio](../../docs/master/FEATURE_PORTFOLIO.md).

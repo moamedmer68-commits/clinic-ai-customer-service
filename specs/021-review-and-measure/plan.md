@@ -40,3 +40,9 @@ Check self and completed state at submission. Moderate before publication, remov
 **Proposed evidence** · Submit twice, report a sensitive passage, appeal through support and compare before and after publication. Reconcile a mixed refund period. Subtract adjacent totals to test inference, try alternate date slices and compare visible cells with exports.
 
 **Stop or rollback** · Sensitive aggregate → disable drill-down, invalidate exports, retain minimal approval console. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Report denominators
+
+Attendance uses completed visits over completed plus no-show, with cancelled and rescheduled counted separately. Report an empty denominator as unavailable. Reconcile captured revenue less settled refunds by currency and booking authority, excluding pending payments. Staff activity counts scoped audited actions without message bodies. Growth counts first activations per period. Do not display AI cost when metering is incomplete. Test suppressed totals even after a second filter change. These metric definitions require owner review.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [security and privacy](../../docs/master/SECURITY_AND_PRIVACY.md).

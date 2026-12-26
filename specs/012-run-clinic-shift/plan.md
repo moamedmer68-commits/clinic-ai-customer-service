@@ -40,3 +40,9 @@ Filter agenda and patient searches by current branch. Allow authorised reception
 **Proposed evidence** · Use two desks for one check-in, race a no-show, attempt completion as receptionist and retry a lost cash receipt. Compare interim and final close, then revoke one desk and repeat a patient search.
 
 **Stop or rollback** · Confused branches → restrict to read-only agenda, staffed downtime log and reconciled re-entry. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Separation of duties
+
+Reception can check in and collect with a branch grant but cannot start or complete service or approve a variance. A doctor may see the minimum record only for their assigned visit. The accountant sees the invoice projection only. Reprinting never posts another payment. Two captures totalling 35,000 EGP minor units and a physical count of 34,500 yield a −500 variance requiring reason and a separate approver. Never adjust captured receipts to hide it.
+
+Review against [authorization matrix](../../docs/master/AUTHORIZATION_MATRIX.md) · [user flows](../../docs/master/USER_FLOWS.md).

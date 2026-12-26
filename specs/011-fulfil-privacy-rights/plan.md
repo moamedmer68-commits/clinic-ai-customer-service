@@ -40,3 +40,9 @@ Use 003 intake and step-up with scoped ME access. Build a machine-readable archi
 **Proposed evidence** · Race two downloads and try a third after withdrawal. Put only an invoice under hold, restore a pre-deletion copy and verify the old archive, attachment and retrieval entry are denied. Release the hold and repeat the policy check.
 
 **Stop or rollback** · Accidental repeated submit → freeze review entry, preserve lookup and support. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Hold precedence
+
+The hold restricts only matching evidence. It does not reactivate credentials, permit staff browsing or restore reminders. Enumerate live paths, replicas, indexes, delivery queues, files, exports and backup restore paths in the erasure ledger. Report per-copy completion or restriction, owner and next review. A failed single-use stream requires verified reissue. Block production expiry schedules until D04 covers each class.
+
+Review against [security and privacy](../../docs/master/SECURITY_AND_PRIVACY.md) · [database migration plan](../../docs/master/DATABASE_MIGRATION_PLAN.md).

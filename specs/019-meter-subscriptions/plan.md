@@ -40,3 +40,9 @@ Shadow-meter first. Model Free, Basic, Professional and Premium using BUSINESS_M
 **Proposed evidence** · Race final seats, replay a collection across the period boundary, downgrade below branch count and fail the next renewal. Verify no silent overage, no double charge and access to all booked visits before and after recovery.
 
 **Stop or rollback** · Provider mismatch → pause checkout and changes, keep reconciliation and refunds staffed. Preserve committed facts and audit. Reconcile before reopening. The [roadmap](../../docs/master/IMPLEMENTATION_ROADMAP.md) phase exit applies across its features.
+
+## Period boundary
+
+Treat all package prices as hypothetical. A quote includes plan revision, effective date, currency, tax assumption and renewal consent. On upgrade revalidate after payment before expanding limits. At renewal create one new current period and retain the old one. On cancellation retain existing visits and export rights. A quota reservation on an invitation must be released on rejection or expiry. Distinguish usage alerts from automatic paid overage.
+
+Review against [business model](../../docs/master/BUSINESS_MODEL.md) · [cost estimation](../../docs/master/COST_ESTIMATION.md).
