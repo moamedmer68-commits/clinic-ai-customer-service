@@ -15,7 +15,7 @@
 
 ## Task and test status
 
-- Completed tasks: T002–T004 (3/36). Remaining: T001 and T005–T036.
+- Completed tasks: T002–T015 and T036 (15/36). Remaining: T001 and T016–T035.
   The local owner sign-off is recorded. Independent human review remains pending.
 - Spec Kit prerequisites passed after setting `SPECIFY_FEATURE_DIRECTORY` to the absolute
   Feature 001 directory for the process. Automatic discovery selected Feature 005.
@@ -31,6 +31,11 @@
   through the published port. Running the tests on that same internal network succeeded.
   `test_harness.py`: 1 passed in 0.11s, with a restricted role, separate writer and
   transaction-local state cleared on reuse. See [test setup](../../tests/tenancy/README.md).
+- PostgreSQL foundation suite: **18 passed, 0 failed, 0 skipped** in 10.33 seconds.
+  The first wired run found two failures in audit insert permissions and a duplicate-link
+  test expression. Both were corrected before the passing run. The suite covers empty
+  migration and seeded recovery, linked sessions, cross-branch isolation, live window
+  revision, pool rollback and append-only evidence.
 
 To reproduce the existing regression check from the repository root in PowerShell:
 
@@ -44,9 +49,12 @@ $testScratch = Join-Path (Get-Location) ('.pytest-tmp-001-baseline-' + [guid]::N
 The [plan](plan.md), [projection](data-model.md) and [contract](contracts/workplaces.md)
 specify additive PostgreSQL 16 schema, forced row policies under a restricted runtime
 role, a reviewed named credential bridge, per-page live authorisation and durable
-audit before disclosure. The worktree has no Feature 001 application or schema changes.
-There is no migration to apply. Once implemented, follow the [disposable rehearsal](quickstart.md)
-for migration, router disablement and runtime privilege withdrawal.
+audit before disclosure. The initial isolated revision is `001_workplace_directory`
+under `migrations/versions/`. The programmatic Alembic helper in
+`tests/tenancy/conftest.py` applies it only to the dedicated PostgreSQL database and
+fixture schema. A verified test downgrades to base, re-applies the revision, and checks
+that the synthetic legacy staff tables are preserved. HTTP registration and the
+router disable and privilege-withdrawal rehearsal remain pending.
 
 ## Resume
 

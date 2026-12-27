@@ -53,7 +53,7 @@ def directory_postgres(monkeypatch):
 
     def make_engine(role, secret, **pool_options):
         url = URL.create("postgresql+psycopg", role, secret, HOST, PORT, DATABASE)
-        engine = create_engine(url, connect_args={
+        engine = create_engine(url, hide_parameters=True, connect_args={
             "connect_timeout": 3, "sslmode": "disable",
             "options": f"-c search_path={schema},pg_catalog",
         }, **pool_options)
@@ -69,6 +69,8 @@ def directory_postgres(monkeypatch):
         ).fetchone()
         if not 160000 <= server_version < 170000 or (database, role) != (DATABASE, ADMIN):
             pytest.fail("Feature 001 requires the disposable PostgreSQL 16 target")
+        admin.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
+        admin.commit()
         with admin.transaction():
             for username, secret in [
                 (migration_role, migration_password), (runtime_role, runtime_password),
@@ -98,3 +100,24 @@ def directory_postgres(monkeypatch):
                 admin.execute(sql.SQL("DROP ROLE {}, {}").format(
                     sql.Identifier(runtime_role), sql.Identifier(migration_role),
                 ))
+
+
+def migrate(postgres, command_name, revision):
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[2] / "migrations"))
+    with postgres.migration.begin() as connection:
+        config.attributes.update(
+            connection=connection, schema=postgres.schema, runtime_role=postgres.runtime_role,
+        )
+        getattr(command, command_name)(config, revision)
+
+
+@pytest.fixture
+def directory(directory_postgres, monkeypatch):
+    from tests.tenancy.fixtures.directory import seed_directory
+
+    migrate(directory_postgres, "upgrade", "head")
+    return seed_directory(directory_postgres, monkeypatch)
