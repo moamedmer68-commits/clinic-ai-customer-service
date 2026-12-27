@@ -47,3 +47,28 @@ docker --context desktop-linux run --rm --network caredesk-001-tests --mount "ty
 The harness connects to the dedicated hostname, port, database and bootstrap user
 only. Each test creates its own schema and disposable roles. It drops only those
 fixture objects at teardown.
+
+Run the complete Feature 001 suite on the same network. Mount selected source
+and the generated password only. The runner does not receive the workspace
+`.env` or existing application databases.
+
+```powershell
+$sourcePaths = @(
+    'tests/tenancy', 'clinic_platform', 'migrations', 'support', 'utils',
+    'patient_accounts.py', 'security_controls.py', 'main.py', 'agent.py',
+    'data_models', 'toolkit', 'knowledge_base.py', 'prompt_library', '.pytest-tmp-001-db'
+)
+$mountArgs = foreach ($item in $sourcePaths) {
+    $path = (Resolve-Path -LiteralPath $item).Path
+    '--mount'
+    "type=bind,source=$path,target=/src/$item,readonly"
+}
+docker --context desktop-linux run --rm --network caredesk-001-tests @mountArgs caredesk-001-test-runner python -m pytest -q -s -p no:cacheprovider tests/tenancy
+```
+
+The application registers the two reads only with `WORKPLACE_DIRECTORY_ENABLED=true`.
+The HTTP fixture supplies `WORKPLACE_DATABASE_URL` for the restricted role,
+`WORKPLACE_DATABASE_SCHEMA` for the disposable schema and a temporary
+`WORKPLACE_CURSOR_KEY` of at least 32 bytes. It points legacy staff authentication
+at the synthetic legacy tables. The fixture runs Alembic upgrade and downgrade with
+a dedicated migration role. Application startup runs no workplace migration.

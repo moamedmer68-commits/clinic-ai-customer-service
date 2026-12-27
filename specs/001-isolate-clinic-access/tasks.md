@@ -1,11 +1,11 @@
 # Tasks: Isolate clinic access
 
-**Branch** `feature/001-isolate-clinic-access` · TEN-01 · Draft only.
+**Branch** `feature/001-isolate-clinic-access` · TEN-01 · Synthetic local implementation.
 [Spec](spec.md) · [Plan](plan.md) · [Research](research.md) · [Model](data-model.md) · [Contract](contracts/workplaces.md) · [Proof](quickstart.md)
 
-Planning only. Apply the [candidate](../../.specify/memory/constitution.md) and
-[decision review](../../docs/master/READINESS_REVIEW.md). No patient data, public writes,
-new login, grant administration, frontend work or model calls.
+Apply the [ratified constitution](../../.specify/memory/constitution.md) and
+[local entry record](entry.md). The approved scope is a synthetic read-only directory.
+Independent reviewer assignment and acceptance remain pending.
 
 ## Format and path conventions
 
@@ -43,23 +43,23 @@ Implement only the [projected columns](data-model.md) in the disposable schema. 
 **Goal and independent test** · With the East receptionist alone, list East and inspect its roster.
 A West or foreign link must be indistinguishable from a missing one. Stop on any audit gap.
 
-- [ ] T016 [P] [US1] Write failing self-list, empty list, ordering, bilingual labels and 1–50 limit tests in `tests/tenancy/test_workplaces.py` for FR-001.
-- [ ] T017 [P] [US1] Write failing 401, identical 404, malformed 422, unavailable 503, no-store and request correlation checks on both reads including audit after validation failures and log redaction in `tests/tenancy/test_roster.py` for FR-002/005/006.
-- [ ] T018 [US1] Implement self-only listing and explicit composite roster lookup in `clinic_platform/tenancy/repository.py` under the restricted role. Order both collections by contract keys, project only contract fields, deduplicate multi-role staff and omit unfiltered counts for FR-001/002.
-- [ ] T019 [US1] Bind opaque pagination to actor, query, scope and permission revision, including locale, session and last key per the v1 contract for FR-008 in `clinic_platform/tenancy/cursors.py`. Default to 20 rows and reject changed scope with 409 after live authorisation for FR-002/003.
-- [ ] T020 [US1] Compose live policy, scoped reads and required audit-before-release in `clinic_platform/tenancy/service.py`. Abort both reads safely on policy or evidence failure for FR-005/006.
-- [ ] T021 [US1] Expose only GET /api/v1/me/workplaces and GET /api/v1/clinics/{clinic_id}/branches/{branch_id}/roster in `clinic_platform/tenancy/routes.py`. Handle validation and denial inside this boundary before generic raw-path logging. Reject caller identity or role overrides and map safe envelopes for FR-001/002/006. Publish the typed OpenAPI diff for both operations against T003 before client integration.
-- [ ] T022 [US1] Register default-off routes in `main.py` using existing no-store and correlation middleware. Prove T016–017 with no graph credentials and no change to /execute authentication for FR-001/005.
+- [X] T016 [P] [US1] Write failing self-list, empty list, ordering, bilingual labels and 1–50 limit tests in `tests/tenancy/test_workplaces.py` for FR-001.
+- [X] T017 [P] [US1] Write failing 401, identical 404, malformed 422, unavailable 503, no-store and request correlation checks on both reads including audit after validation failures and log redaction in `tests/tenancy/test_roster.py` for FR-002/005/006.
+- [X] T018 [US1] Implement self-only listing and explicit composite roster lookup in `clinic_platform/tenancy/repository.py` under the restricted role. Order both collections by contract keys, project only contract fields, deduplicate multi-role staff and omit unfiltered counts for FR-001/002.
+- [X] T019 [US1] Bind opaque pagination to actor, query, scope and permission revision, including locale, session and last key per the v1 contract for FR-008 in `clinic_platform/tenancy/cursors.py`. Default to 20 rows and reject changed scope with 409 after live authorisation for FR-002/003.
+- [X] T020 [US1] Compose live policy, scoped reads and required audit-before-release in `clinic_platform/tenancy/service.py`. Abort both reads safely on policy or evidence failure for FR-005/006.
+- [X] T021 [US1] Expose only GET /api/v1/me/workplaces and GET /api/v1/clinics/{clinic_id}/branches/{branch_id}/roster in `clinic_platform/tenancy/routes.py`. Handle validation and denial inside this boundary before generic raw-path logging. Reject caller identity or role overrides and map safe envelopes for FR-001/002/006. Publish the typed OpenAPI diff for both operations against T003 before client integration.
+- [X] T022 [US1] Register default-off routes in `main.py` using existing no-store and correlation middleware. Prove T016–017 with no graph credentials and no change to /execute authentication for FR-001/005.
 
 ## Phase 4: User Story 2 — Deliberate clinic switch (P1)
 
 **Goal and independent test** · Use the dual-role doctor fixture alone. Enter B after A,
 then alternate independent sessions. B must never inherit an A row, count or manager action.
 
-- [ ] T023 [P] [US2] Add failing dual-role, duplicate-label and stale cursor tests including tamper, cross-session, changed locale, expiry without mutation and revoke then regrant (FR-008) in `tests/tenancy/test_switch.py` for FR-001/003.
-- [ ] T024 [P] [US2] Add failing pool-of-one concurrency and aborted transaction probes in `tests/tenancy/test_pool.py` for SC-001.
-- [ ] T025 [US2] Rebuild scope from explicit selection on each page in `clinic_platform/tenancy/service.py`. Forget prior role projections and reject stale scope revisions per FR-008 even on return to A for FR-003.
-- [ ] T026 [US2] Verify stable ordering across pages and enforce per-branch role isolation across switches in `clinic_platform/tenancy/repository.py`. Run T023–024 over 100 alternating requests with zero leaked rows or counts for SC-001.
+- [X] T023 [P] [US2] Add failing dual-role, duplicate-label and stale cursor tests including tamper, cross-session, changed locale, expiry without mutation and revoke then regrant (FR-008) in `tests/tenancy/test_switch.py` for FR-001/003.
+- [X] T024 [P] [US2] Add failing pool-of-one concurrency and aborted transaction probes in `tests/tenancy/test_pool.py` for SC-001.
+- [X] T025 [US2] Rebuild scope from explicit selection on each page in `clinic_platform/tenancy/service.py`. Forget prior role projections and reject stale scope revisions per FR-008 even on return to A for FR-003.
+- [X] T026 [US2] Verify stable ordering across pages and enforce per-branch role isolation across switches in `clinic_platform/tenancy/repository.py`. Run T023–024 over 100 alternating requests with zero leaked rows or counts for SC-001.
 - [ ] T027 [US2] Record two independent bilingual representatives’ recognition of every permitted workplace and explanation of denials using duplicate names in `specs/001-isolate-clinic-access/label-review.md` for SC-004.
 
 ## Phase 5: User Story 3 — Immediate withdrawal (P1)
@@ -67,17 +67,20 @@ then alternate independent sessions. B must never inherit an A row, count or man
 **Goal and independent test** · Seed a live grant and two sessions. Withdraw it in a fixture
 and verify the first subsequent read fails in both while unrelated assignments still work.
 
-- [ ] T028 [P] [US3] Write failing next-request, in-flight boundary and clinic suspension, role disablement, permission window and independent membership tests with a second writer connection in `tests/tenancy/test_withdrawal.py` for FR-004.
-- [ ] T029 [P] [US3] Exercise missing audit, rolled-back denial and restored evidence correlation in `tests/tenancy/test_withdrawal_audit.py` for FR-005/006.
-- [ ] T030 [US3] Add a test-only versioned withdrawal and suspension helper with atomic change evidence in `tests/tenancy/fixtures/withdrawal.py`. Implement the locked increments, identity invalidation and change rollback in data-model.md including link withdrawal and restoration of suspended membership. Do not add a grant endpoint for FR-004/005.
-- [ ] T031 [US3] Recheck principal, membership and active role windows against the current primary snapshot in `clinic_platform/tenancy/policy.py`. Recompute T014's revision for FR-008 after lock waits and before evidence commit. Invalidate stale selections without waiting for logout for FR-004.
-- [ ] T032 [US3] Execute 20 independent withdrawals in `tests/tenancy/test_withdrawal.py`. Assert all 40 first requests fail, other scopes still work and no stale cursor exposes a row for SC-002.
+- [X] T028 [P] [US3] Write failing next-request, in-flight boundary and clinic suspension, role disablement, permission window and independent membership tests with a second writer connection in `tests/tenancy/test_withdrawal.py` for FR-004.
+- [X] T029 [P] [US3] Exercise missing audit, rolled-back denial and restored evidence correlation in `tests/tenancy/test_withdrawal_audit.py` for FR-005/006.
+- [X] T030 [US3] Add a test-only versioned withdrawal and suspension helper with atomic change evidence in `tests/tenancy/fixtures/withdrawal.py`. Implement the locked increments, identity invalidation and change rollback in data-model.md including link withdrawal and restoration of suspended membership. Do not add a grant endpoint for FR-004/005.
+- [X] T031 [US3] Recheck principal, membership and active role windows against the current primary snapshot in `clinic_platform/tenancy/policy.py`. Recompute T014's revision for FR-008 after lock waits and before evidence commit. Invalidate stale selections without waiting for logout for FR-004.
+- [X] T032 [US3] Execute 20 independent withdrawals in `tests/tenancy/test_withdrawal.py`. Assert all 40 first requests fail, other scopes still work and no stale cursor exposes a row for SC-002.
 
 ## Phase 6: Polish and cross-cutting concerns
 
-- [ ] T033 [P] Measure a separate 100 authorised reads in `tests/tenancy/test_latency.py` under T004 conditions. Require at least 95 within 300 ms and reconcile all available allow/deny evidence for SC-003.
-- [ ] T034 [P] Prove flag-off route absence, existing patient signup and named staff compatibility in `tests/tenancy/test_compatibility.py` alongside `tests/test_staff_auth.py` and `tests/test_patient_accounts.py` for FR-002/006.
+- [X] T033 [P] Measure a separate 100 authorised reads in `tests/tenancy/test_latency.py` under T004 conditions. Require at least 95 within 300 ms and reconcile all available allow/deny evidence for SC-003.
+- [X] T034 [P] Prove flag-off route absence, existing patient signup and named staff compatibility in `tests/tenancy/test_compatibility.py` alongside `tests/test_staff_auth.py` and `tests/test_patient_accounts.py` for FR-002/006.
 - [ ] T035 Run the [quickstart](quickstart.md) on disposable targets only. Record revision, role checks, pass/fail/skip counts, latency, reviewer evidence and router disable plus role withdrawal proof in `specs/001-isolate-clinic-access/evidence.md`. Block on any unmet SC-001–004.
+
+  The automated rehearsal is recorded in [evidence.md](evidence.md).
+  SC-004 still requires the two human reviews in [label-review.md](label-review.md).
 
 ## Dependencies and execution order
 

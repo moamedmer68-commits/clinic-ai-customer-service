@@ -1,5 +1,7 @@
 # Workplace directory contract · v1 proposal
 
+See the [OpenAPI additions](workplaces.openapi.yml) for the two registered GET operations.
+
 Require a named legacy staff bearer verified by the [credential bridge](../data-model.md). No shared keys, caller identity, roles or scope overrides. Both GETs return UTF-8 JSON, Cache-Control no-store and X-Request-ID. Accept-Language selects ar-EG or en-EG for safe messages. Labels always contain both `{ar,en}` strings.
 
 |Operation|200 fields in addition to next_cursor and permission_revision|Decision|
