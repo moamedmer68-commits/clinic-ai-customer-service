@@ -6,7 +6,7 @@
 Planning only. Scope is a React 18, TypeScript and Vite
 fixture shell with Playwright proofs. No real authentication, production data, domain API,
 database, analytics or final product pages. The 77 routes are potential consumers.
-The [constitution candidate 0.2.0-rc.1](../../.specify/memory/constitution.md) governs this review.
+The [ratified constitution 0.2.0](../../.specify/memory/constitution.md) governs this review.
 
 ## Format and path conventions
 

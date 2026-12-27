@@ -1,6 +1,6 @@
 # Required design and review skills for 005
 
-Inventory on 2026-12-26. Recheck availability at implementation. Read each applicable SKILL.md before the associated work and record its use in the feature's design review. The [design system](../../docs/master/DESIGN_SYSTEM.md), [component library](../../docs/master/COMPONENT_LIBRARY.md), [localisation plan](../../docs/master/LOCALIZATION_PLAN.md), [accessibility plan](../../docs/master/ACCESSIBILITY_PLAN.md) and the [constitution candidate](../../.specify/memory/constitution.md) govern decisions. Keep the existing React 18 and Vite stack. A generic generated layout cannot satisfy this review.
+Inventory on 2026-12-26. Recheck availability at implementation. Read each applicable SKILL.md before the associated work and record its use in the feature's design review. The [design system](../../docs/master/DESIGN_SYSTEM.md), [component library](../../docs/master/COMPONENT_LIBRARY.md), [localisation plan](../../docs/master/LOCALIZATION_PLAN.md), [accessibility plan](../../docs/master/ACCESSIBILITY_PLAN.md) and the [ratified constitution](../../.specify/memory/constitution.md) govern decisions. Keep the existing React 18 and Vite stack. A generic generated layout cannot satisfy this review.
 
 |Available skill|Required use|Evidence|
 |---|---|---|

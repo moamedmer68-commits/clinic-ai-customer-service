@@ -19,11 +19,11 @@ React 18, TypeScript and Vite fixture application. No backend or persistence cha
 
 ## Constitution Check
 
-Apply [candidate 0.2.0-rc.1](../../.specify/memory/constitution.md) pending ratification. I and III require scoped synthetic inputs and server-owned durable audit. II requires explicit intent and a verified sample outcome. IV and V require bilingual AA review, reproducible evidence and legacy regressions.
+Apply the [ratified constitution 0.2.0](../../.specify/memory/constitution.md). I and III require scoped synthetic inputs and server-owned durable audit. II requires explicit intent and a verified sample outcome. IV and V require bilingual AA review, reproducible evidence and legacy regressions.
 
 Before research · [requirements traceability](../../docs/master/REQUIREMENTS_TRACEABILITY.md) assigns this boundary. Use synthetic inputs, preserve existing rights and deny missing authority. Approval gates D01, D02 remain open.
 
-After design · The [contract](contracts/interface.md) and [validation guide](quickstart.md) cover the authority, failure path and evidence for the [draft principles](../../.specify/memory/constitution.md). No exception requested. Reject delivery if scenario 3 or an applicable negative permission test fails.
+After design · The [contract](contracts/interface.md) and [validation guide](quickstart.md) cover the authority, failure path and evidence for the ratified principles. No exception requested. Reject delivery if scenario 3 or an applicable negative permission test fails.
 
 ## Project Structure
 
