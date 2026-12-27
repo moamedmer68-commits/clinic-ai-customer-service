@@ -15,7 +15,7 @@
 
 ## Task and test status
 
-- Completed tasks: T002–T003 (2/36). Remaining: T001 and T004–T036.
+- Completed tasks: T002–T004 (3/36). Remaining: T001 and T005–T036.
   The local owner sign-off is recorded. Independent human review remains pending.
 - Spec Kit prerequisites passed after setting `SPECIFY_FEATURE_DIRECTORY` to the absolute
   Feature 001 directory for the process. Automatic discovery selected Feature 005.
@@ -28,7 +28,9 @@
   errors because Windows denied access to the default pytest temp directory.
 - Docker context `desktop-linux` works with Docker access. The dedicated PostgreSQL 16
   container reports ready on the internal network. The Windows host timed out connecting
-  through the published port, so use a test runner on that same internal network.
+  through the published port. Running the tests on that same internal network succeeded.
+  `test_harness.py`: 1 passed in 0.11s, with a restricted role, separate writer and
+  transaction-local state cleared on reuse. See [test setup](../../tests/tenancy/README.md).
 
 To reproduce the existing regression check from the repository root in PowerShell:
 
@@ -49,8 +51,7 @@ for migration, router disablement and runtime privilege withdrawal.
 ## Resume
 
 The project owner accepted synthetic fixture and rollback accountability in [the entry record](entry.md).
-Keep the independent reviewer assignment pending. Verify the PostgreSQL harness in T004,
-then follow the task order through
+Keep the independent reviewer assignment pending. Follow the task order through
 T035, including two independent bilingual representatives for T027 and measured evidence
 for SC-001–004.
 
