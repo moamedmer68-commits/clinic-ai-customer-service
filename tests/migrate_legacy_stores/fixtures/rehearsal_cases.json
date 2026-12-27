@@ -46,13 +46,13 @@
       ],
       "service_rules": {"duration_minutes": 30, "buffer_before_minutes": 5, "buffer_after_minutes": 5},
       "preexisting_scoped_owners": [
-        {"installation": "fixture-a", "assigned_patient_number": 1000001},
-        {"installation": "fixture-b", "assigned_patient_number": 1000002}
+        {"installation": "fixture-a", "assigned_patient_number": 10000001},
+        {"installation": "fixture-b", "assigned_patient_number": 10000002}
       ],
       "rows": [
         {
           "source": "csv-a", "relation": "schedule", "source_key": "2",
-          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "1000001"},
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
           "mapping_evidence": "fixture-verification-shared",
           "expected": {"disposition": "imported", "slot": true, "visit": true, "price_state": "unknown"}
         },
@@ -64,7 +64,7 @@
         },
         {
           "source": "csv-a", "relation": "schedule", "source_key": "4",
-          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "19-04-2026 09:00", "is_available": "False", "patient_to_attend": "1000001"},
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "19-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
           "expected": {"disposition": "archived", "reason": "attendance_unproven"}
         },
         {
@@ -74,13 +74,13 @@
         },
         {
           "source": "csv-a", "relation": "schedule", "source_key": "6",
-          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "1000001"},
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
           "fixture_alias_proof": {"source": "csv-a", "relation": "schedule", "source_key": "2"},
           "expected": {"disposition": "approved_alias", "slot": false, "visit": false}
         },
         {
           "source": "sqlite-b", "relation": "appointment_slots", "source_key": "Fixture Shared Clinician|2026-04-28 11:00:00",
-          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-28 11:00:00", "patient_id": 1000002},
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-28 11:00:00", "patient_id": 10000002},
           "mapping_evidence": "fixture-verification-shared", "fixture_price": {"amount_minor": 0, "currency": "EGP"},
           "expected": {"disposition": "imported", "slot": true, "visit": true, "price_state": "known_zero"}
         },
@@ -92,7 +92,7 @@
         },
         {
           "source": "sqlite-b", "relation": "appointment_slots", "source_key": "Fixture Shared Clinician|2026-04-19 11:00:00",
-          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-19 11:00:00", "patient_id": 1000002},
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-19 11:00:00", "patient_id": 10000002},
           "expected": {"disposition": "archived", "reason": "attendance_unproven"}
         },
         {
@@ -102,8 +102,8 @@
         },
         {
           "source": "sqlite-b", "relation": "patient_accounts", "source_key": "32",
-          "values": {"id": 32, "full_name": "Fixture Patient Approved", "email": "approved@example.invalid", "phone": null, "status": "approved", "patient_id": "1000002"},
-          "expected": {"disposition": "imported", "assigned_patient_number": 1000002, "credentials_transferred": false}
+          "values": {"id": 32, "full_name": "Fixture Patient Approved", "email": "approved@example.invalid", "phone": null, "status": "approved", "patient_id": "10000002"},
+          "expected": {"disposition": "imported", "assigned_patient_number": 10000002, "credentials_transferred": false}
         },
         {
           "source": "sqlite-b", "relation": "patient_accounts", "source_key": "33",
@@ -129,7 +129,7 @@
         {"value": "2026-04-24T00:30:00", "reason": "nonexistent_local_time"},
         {"value": "2026-10-29T23:30:00", "reason": "ambiguous_local_time", "acceptable_explicit_offsets": ["+02:00", "+03:00"]}
       ],
-      "orphan_occupied_slot": {"installation": "fixture-b", "assigned_patient_number": 1000999, "local_start": "2026-04-28T11:00:00"},
+      "orphan_occupied_slot": {"installation": "fixture-b", "assigned_patient_number": 10000999, "local_start": "2026-04-28T11:00:00"},
       "overlapping_shared_doctor_offers": [
         {"installation": "fixture-a", "proof": "fixture-verification-shared", "starts_at": "2026-04-28T09:00:00+03:00", "ends_at": "2026-04-28T09:30:00+03:00"},
         {"installation": "fixture-b", "proof": "fixture-verification-shared", "starts_at": "2026-04-28T09:30:00+03:00", "ends_at": "2026-04-28T10:00:00+03:00"}
