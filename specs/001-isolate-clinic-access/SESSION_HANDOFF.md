@@ -1,6 +1,6 @@
 # Feature 001 session handoff
 
-**2026-12-27** · Branch `feature/001-isolate-clinic-access` · Implementation awaiting T001.
+**2026-12-27** · Branch `feature/001-isolate-clinic-access` · Owner-authorised synthetic local build.
 
 ## Completed work
 
@@ -15,18 +15,20 @@
 
 ## Task and test status
 
-- Completed tasks: none (0/36). Remaining: T001–T036. See [the dependency order](tasks.md).
+- Completed tasks: T002–T003 (2/36). Remaining: T001 and T004–T036.
+  The local owner sign-off is recorded. Independent human review remains pending.
 - Spec Kit prerequisites passed after setting `SPECIFY_FEATURE_DIRECTORY` to the absolute
   Feature 001 directory for the process. Automatic discovery selected Feature 005.
   Requirements checklist: 16 checked, 0 unchecked. No extension hooks are configured.
 - Python 3.12.13 is installed. `requirements-runtime.txt` pins SQLAlchemy 2.0.38 and
-  psycopg 3.2.5. The reviewed Alembic test pin is pending T002.
+  psycopg 3.2.5. The test manifest pins Alembic 1.14.1. All three versions imported
+  in the local environment. The frozen HTTP fixtures parsed as JSON.
 - Existing staff and patient tests: **14 passed, 0 failed, 0 skipped** on the rerun with a
   fresh workspace-local pytest temp directory. The first attempt had 1 pass and 13 setup
   errors because Windows denied access to the default pytest temp directory.
-- Feature tenancy, PostgreSQL isolation, permission revocation, migration and rollback
-  tests were not run. The entry gate is pending sign-off, no feature test suite exists
-  yet, and the local Docker engine did not respond to `docker info`.
+- Docker context `desktop-linux` works with Docker access. The dedicated PostgreSQL 16
+  container reports ready on the internal network. The Windows host timed out connecting
+  through the published port, so use a test runner on that same internal network.
 
 To reproduce the existing regression check from the repository root in PowerShell:
 
@@ -46,9 +48,9 @@ for migration, router disablement and runtime privilege withdrawal.
 
 ## Resume
 
-Confirm the independent reviewer, synthetic withdrawal fixture owner and rollback owner,
-then record their assignments and T001 sign-off in [the entry record](entry.md). Verify a
-disposable PostgreSQL 16 service is available for T004. Follow the task order through
+The project owner accepted synthetic fixture and rollback accountability in [the entry record](entry.md).
+Keep the independent reviewer assignment pending. Verify the PostgreSQL harness in T004,
+then follow the task order through
 T035, including two independent bilingual representatives for T027 and measured evidence
 for SC-001–004.
 

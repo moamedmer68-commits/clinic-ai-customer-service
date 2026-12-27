@@ -16,8 +16,11 @@ Implement only the [projected columns](data-model.md) in the disposable schema. 
 ## Phase 1: Setup
 
 - [ ] T001 Record D01 slice approval, D02 bridge, permission matrix, cursor revision and audit contract, self lookup exception to prior selection, reviewer, withdrawal fixture owner and rollback owner in `specs/001-isolate-clinic-access/entry.md`. Stop before build if unsigned. Covers FR-001–008.
-- [ ] T002 [P] Verify Python 3.12 and pinned SQLAlchemy 2 and psycopg in `requirements-runtime.txt`. Isolate a reviewed Alembic pin in `requirements-test.txt` and document disposable-only tooling in `tests/tenancy/README.md` for SC-001.
-- [ ] T003 [P] Freeze synthetic request and response examples for both GET operations, bilingual labels, stable references, permission revisions and all error statuses in `tests/tenancy/fixtures/workplaces.json` against `specs/001-isolate-clinic-access/contracts/workplaces.md` for FR-001/002.
+
+  The owner signed off on the disposable local build and accepted local accountability.
+  The independent reviewer assignment remains pending. See [entry.md](entry.md).
+- [X] T002 [P] Verify Python 3.12 and pinned SQLAlchemy 2 and psycopg in `requirements-runtime.txt`. Isolate a reviewed Alembic pin in `requirements-test.txt` and document disposable-only tooling in `tests/tenancy/README.md` for SC-001.
+- [X] T003 [P] Freeze synthetic request and response examples for both GET operations, bilingual labels, stable references, permission revisions and all error statuses in `tests/tenancy/fixtures/workplaces.json` against `specs/001-isolate-clinic-access/contracts/workplaces.md` for FR-001/002.
 - [ ] T004 Create an isolated PostgreSQL 16 harness in `tests/tenancy/conftest.py` with explicit disposable target allowlist, separate migration and restricted runtime roles, outbound and inherited settings blocked, two sessions with a pool of one for reuse and a separate writer connection for races. Fail instead of skipping missing controls for SC-001/002.
 
 ## Phase 2: Foundational prerequisites
