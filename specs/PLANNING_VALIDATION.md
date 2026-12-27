@@ -84,11 +84,11 @@ replays, lost acknowledgments and unavailable dependencies. Preserve existing ob
 
 ## Review gates and reproducibility
 
-All [D01–D09](../docs/master/RISK_REGISTER.md) remain open. Scope and brand, ratification,
-identity policy, booking terms, legal basis and region, staffing, model approval, money,
-capacity and expansion each need the named evidence in that register. The thresholds in
-these packages are proposed acceptance criteria. Record approved changes against the
-owning requirement, revise dependent contracts, and repeat this comparison.
+The [owner's ratification record](../docs/master/OWNER_RATIFICATION_0.2.0.md) approves
+the constitution and D01 and D02 for Feature 001 development. Broader scope and identity
+decisions and D03–D09 still require the evidence in the [decision register](../docs/master/RISK_REGISTER.md).
+Record approved changes against the owning requirement, revise dependent contracts, and
+repeat this comparison.
 
 For discovery on the planning branch, use a fresh PowerShell process at repository root.
 This read-only check verifies artifact discovery. It does not execute the future test
