@@ -22,7 +22,7 @@ def test_named_credential_required_and_global_roles_do_not_grant_access(director
 
 @pytest.mark.parametrize("mutation", [
     "UPDATE staff_links SET revoked_at = now() WHERE user_id = :actor",
-    "UPDATE sessions SET token_digest = repeat('a', 64) WHERE user_id = :actor",
+    "UPDATE sessions SET token_digest = repeat('a', 64) WHERE id = :session",
     "UPDATE sessions SET user_id = reviewed_by FROM staff_links WHERE sessions.user_id = :actor AND staff_links.user_id = :actor",
     "UPDATE sessions SET last_seen_at = now() - interval '16 minutes' WHERE user_id = :actor",
     "UPDATE users SET auth_version = auth_version + 1 WHERE id = :actor",
@@ -30,7 +30,9 @@ def test_named_credential_required_and_global_roles_do_not_grant_access(director
 def test_projection_denies_stale_revoked_or_mismatched_pairs(directory, mutation):
     assert resolve(directory, directory.receptionist_token) is not None
     with directory.postgres.writer.begin() as db:
-        db.execute(text(mutation), {"actor": directory.receptionist.actor_id})
+        db.execute(text(mutation), {
+            "actor": directory.receptionist.actor_id, "session": directory.receptionist.session_id,
+        })
     assert resolve(directory, directory.receptionist_token) is None
 
 

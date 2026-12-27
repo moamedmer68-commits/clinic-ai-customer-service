@@ -71,8 +71,9 @@ def upgrade() -> None:
         CREATE POLICY directory_audit ON audit_logs FOR INSERT TO {runtime} WITH CHECK (
             (action IN ('discovery', 'roster') AND result = 'deny'
               AND clinic_id IS NULL AND branch_id IS NULL AND resource_id IS NULL)
-            OR (result = 'allow' AND actor_id = (SELECT actor_id FROM directory_identity()) AND (
-                (action = 'discovery' AND current_setting('caredesk.purpose', true) = 'discovery')
+            OR (actor_id = (SELECT actor_id FROM directory_identity()) AND (
+                (action = 'discovery' AND result = 'allow'
+                    AND current_setting('caredesk.purpose', true) = 'discovery')
                 OR (action = 'roster' AND roster_scope_active()
                     AND clinic_id::text = current_setting('caredesk.clinic_id', true)
                     AND branch_id::text = current_setting('caredesk.branch_id', true)

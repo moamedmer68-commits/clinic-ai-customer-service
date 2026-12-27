@@ -118,6 +118,12 @@ _record_pending_turn = record_pending_turn
 
 
 def create_app() -> FastAPI:
+    workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
+    if workplace_enabled:
+        from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
+
+        redact_directory_access_logs()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.graph = None
@@ -146,6 +152,9 @@ def create_app() -> FastAPI:
         except Exception as exc:
             app.state.patient_db_error = type(exc).__name__
             logger.error("Patient account database initialization failed: %s", type(exc).__name__)
+        app.state.workplace_directory = (
+            start_directory(app.state.security_session_factory) if workplace_enabled else None
+        )
         yield
         if app.state.checkpoint_connection is not None:
             closer = app.state.checkpoint_connection
@@ -155,6 +164,8 @@ def create_app() -> FastAPI:
                 closer()
         if app.state.patient_engine is not None:
             app.state.patient_engine.dispose()
+        if app.state.workplace_directory is not None:
+            app.state.workplace_directory.engine.dispose()
 
     api = FastAPI(title="Clinic AI Customer Service", lifespan=lifespan)
     api.state.invoke_lock = threading.Lock()
@@ -224,6 +235,8 @@ def create_app() -> FastAPI:
     api.include_router(patient_router)
     api.include_router(chat_router)
     api.include_router(staff_router)
+    if workplace_enabled:
+        api.include_router(workplace_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

@@ -16,6 +16,7 @@ COPY prompt_library ./prompt_library
 COPY toolkit ./toolkit
 COPY utils ./utils
 COPY support ./support
+COPY clinic_platform ./clinic_platform
 COPY deployment/import_appointment_schedule.py deployment/init_postgres_stores.py deployment/manage_staff.py ./deployment/
 COPY data/clinic_faq.json ./data/clinic_faq.json
 

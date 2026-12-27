@@ -1,5 +1,6 @@
 """Durable minimal evidence for private workplace directory access."""
 
+from collections.abc import Callable
 from typing import Protocol
 from uuid import UUID
 
@@ -61,11 +62,16 @@ def record_decision(db: Connection, request_id: str, action: str, scope: AuditSc
 
 def record_denial(
     engine: Engine, request_id: str, action: str, reason: str, actor_id: UUID | None = None,
+    verify_scope: Callable[[Connection], AuditScope | None] | None = None,
 ) -> None:
     """Call after releasing the lookup transaction and its connection."""
     with engine.begin() as db:
+        scope = verify_scope(db) if verify_scope is not None else None
         db.execute(audit_logs.insert().values(
             actor_id=actor_id, request_id=request_id, action=action,
             resource_type="roster" if action == "roster" else "directory",
+            clinic_id=scope.clinic_id if scope else None,
+            branch_id=scope.branch_id if scope else None,
+            resource_id=scope.branch_id if scope else None,
             result="deny", reason_code=reason,
         ))

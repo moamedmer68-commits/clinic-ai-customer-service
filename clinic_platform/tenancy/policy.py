@@ -27,15 +27,10 @@ def authorize(
     valid_discovery = purpose == "discovery" and clinic_id is None and branch_id is None
     valid_roster = purpose == "roster" and clinic_id is not None and branch_id is not None
     bind_credential(db, principal.legacy_staff_id, principal.token_digest)
-    db.execute(text(
-        "SELECT set_config('caredesk.purpose', :purpose, true), "
-        "set_config('caredesk.clinic_id', :clinic, true), "
-        "set_config('caredesk.branch_id', :branch, true)"
-    ), {
-        "purpose": purpose if valid_discovery or valid_roster else "",
-        "clinic": str(clinic_id) if valid_roster else "",
-        "branch": str(branch_id) if valid_roster else "",
-    })
+    _set_scope(
+        db, purpose if valid_discovery or valid_roster else "",
+        str(clinic_id) if valid_roster else "", str(branch_id) if valid_roster else "",
+    )
     if not valid_discovery and not valid_roster:
         return None
     decision = db.execute(text(
@@ -43,9 +38,20 @@ def authorize(
         "ORDER BY a.clinic_id, a.branch_id, a.membership_id, a.grant_id, a.window_id) AS grants "
         "FROM directory_identity() i"
     )).mappings().one_or_none()
-    if decision is None or decision["actor_id"] != principal.actor_id or decision["session_id"] != principal.session_id:
-        return None
-    if valid_roster and not decision["grants"]:
+    if (
+        decision is None or decision["actor_id"] != principal.actor_id
+        or decision["session_id"] != principal.session_id
+        or (valid_roster and not decision["grants"])
+    ):
+        _set_scope(db, "", "", "")
         return None
     payload = json.dumps(dict(decision), sort_keys=True, default=str, separators=(",", ":"))
     return Scope(principal.actor_id, clinic_id, branch_id, hashlib.sha256(payload.encode()).hexdigest())
+
+
+def _set_scope(db: Connection, purpose: str, clinic: str, branch: str) -> None:
+    db.execute(text(
+        "SELECT set_config('caredesk.purpose', :purpose, true), "
+        "set_config('caredesk.clinic_id', :clinic, true), "
+        "set_config('caredesk.branch_id', :branch, true)"
+    ), {"purpose": purpose, "clinic": clinic, "branch": branch})

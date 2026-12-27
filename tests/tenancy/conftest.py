@@ -121,3 +121,23 @@ def directory(directory_postgres, monkeypatch):
 
     migrate(directory_postgres, "upgrade", "head")
     return seed_directory(directory_postgres, monkeypatch)
+
+
+@pytest.fixture
+def directory_client(directory, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from main import create_app
+
+    target = directory.postgres
+    legacy_url = target.migration.url.update_query_dict({"options": f"-c search_path={target.schema},pg_catalog"})
+    monkeypatch.setenv("PATIENT_DATABASE_URL", legacy_url.render_as_string(hide_password=False))
+    monkeypatch.setenv("WORKPLACE_DATABASE_URL", target.runtime.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("WORKPLACE_DATABASE_SCHEMA", target.schema)
+    monkeypatch.setenv("WORKPLACE_CURSOR_KEY", uuid4().hex)
+    monkeypatch.setenv("WORKPLACE_DIRECTORY_ENABLED", "true")
+    monkeypatch.setenv("STAFF_AUTH_MODE", "named")
+    monkeypatch.setenv("API_ACCESS_TOKEN", "synthetic_execute_key")
+    with TestClient(create_app()) as client:
+        assert client.app.state.workplace_directory is not None
+        yield client

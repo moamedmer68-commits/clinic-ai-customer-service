@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -10,6 +12,9 @@ def test_missing_context_and_forged_foreign_selection_hide_rows(directory):
         assert db.scalars(text("SELECT id FROM branches")).all() == []
         scope = authorize(db, directory.receptionist, "roster", directory.clinic_b, directory.b_east)
         assert scope is None
+        assert db.scalars(text("SELECT id FROM branches")).all() == []
+        forged = replace(directory.receptionist, actor_id=directory.clinician_id)
+        assert authorize(db, forged, "discovery") is None
         assert db.scalars(text("SELECT id FROM branches")).all() == []
 
 

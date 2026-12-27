@@ -47,6 +47,15 @@ def seed_directory(postgres, monkeypatch):
             add(db, staff_links, legacy_staff_id=number, user_id=actor, reviewed_by=reviewer)
             add(db, sessions, user_id=actor, token_digest=digest(token), auth_version=1,
                 last_seen_at=now, expires_at=now + timedelta(hours=1))
+            if name in ("receptionist", "doctor"):
+                second = f"synthetic_second_{name}_{uuid4().hex}"
+                tokens[f"{name}_second"] = second
+                db.execute(StaffSession.__table__.insert().values(
+                    token_hash=digest(second), account_id=number,
+                    expires_at=now + timedelta(hours=1), revoked=False,
+                ))
+                add(db, sessions, user_id=actor, token_digest=digest(second), auth_version=1,
+                    last_seen_at=now, expires_at=now + timedelta(hours=1))
         clinic_ids, east_ids, west_ids = [], [], []
         for index in range(10):
             name = "Example Clinic" if index < 2 else f"Example Clinic {index + 1}"
@@ -118,6 +127,9 @@ def seed_directory(postgres, monkeypatch):
         a_east=east_ids[0], a_west=west_ids[0], b_east=east_ids[1],
         receptionist=receptionist, receptionist_token=tokens["receptionist"],
         receptionist_grant=grants["receptionist", 0][1], doctor_token=tokens["doctor"],
+        receptionist_second=tokens["receptionist_second"], doctor_second=tokens["doctor_second"],
+        clinician_id=principals["doctor"], clinic_ids=clinic_ids, east_ids=east_ids, west_ids=west_ids,
+        reviewer_id=reviewer, role_ids=role_ids, permission_id=permission, grants=grants,
         admin_token=tokens["admin"], unmapped_token=tokens["unmapped"], shared_key=shared_key,
         legacy_sessions=legacy_sessions, expiring_extra_permission=expiring_extra_permission,
     )
