@@ -1,7 +1,8 @@
 # CareDesk Constitution
 
-Final candidate for owner review, based on the Egypt pilot proposal. The name, release scope
-and operating limits remain provisional. Existing Git instructions remain effective.
+Owner-ratified constitution based on the Egypt pilot proposal. CareDesk is the working
+name. Release scope and operating limits require their own approvals. Existing Git
+instructions remain effective.
 
 ## Core Principles
 
@@ -90,8 +91,8 @@ decision. Increment major for incompatible changes, minor for new or expanded pr
 patch for clarifications. Reviewers must record violations and block affected delivery until
 resolved. Revisit dependent plans on every amendment.
 
-[Decisions D01–D09](../../docs/master/RISK_REGISTER.md) remain open. Separate scope and
-brand, identity, visit rules, legal and hosting, staffing, AI, money, operations and expansion
-decisions from this draft. Proposed thresholds and periods require owner review.
+[D01 and D02](../../docs/master/RISK_REGISTER.md) are approved for the bounded Feature 001
+development scope. D03–D09 and broader D01 and D02 decisions remain open.
+See the [owner's ratification record](../../docs/master/OWNER_RATIFICATION_0.2.0.md).
 
-**Version** 0.2.0-rc.1 | **Ratified** Pending owner decision | **Last Amended** 2026-12-26
+**Version** 0.2.0 | **Ratified** 2026-12-27 | **Last Amended** 2026-12-27

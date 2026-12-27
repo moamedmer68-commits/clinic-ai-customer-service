@@ -23,6 +23,10 @@ Likelihood and impact are qualitative planning judgments. H high, M medium, C cr
 
 ## Product owner decisions and missing requirements
 
+The owner approved D01 and D02 for Feature 001 development on 2026-12-27.
+See the [ratification record](OWNER_RATIFICATION_0.2.0.md) for the approved scope.
+The table retains outstanding decisions for broader use.
+
 |Decision|Working assumption now|Evidence or approval required by|
 |---|---|---|
 |D01 Scope and brand|Manual booking pilot first, CareDesk working identity, separate optional AI beta|Owner approves pilot scope, original design direction, historical roadmap precedence and guardrails before task generation|
