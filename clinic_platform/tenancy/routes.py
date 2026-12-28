@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
+from clinic_platform.identity.sessions import SESSION_COOKIE
 from clinic_platform.tenancy.service import ERRORS, DirectoryError, DirectoryService, ReadQuery
 from support.api_common import bearer_token, error_response
 
@@ -140,8 +141,13 @@ def _read(request: Request, purpose: str, clinic: str | None = None, branch: str
         if directory is None:
             logger.warning("Workplace directory service unavailable", extra={"request_id": request_id})
             raise DirectoryError("unavailable")
-        return directory.read(bearer_token(request), purpose, locale, request_id,
-                              lambda: _parse(request, clinic, branch))
+        staff_cookie = directory.staff_cookie_enabled and SESSION_COOKIE in request.cookies
+        if staff_cookie:
+            token = "" if "authorization" in request.headers else request.cookies[SESSION_COOKIE]
+        else:
+            token = bearer_token(request)
+        return directory.read(token, purpose, locale, request_id,
+                              lambda: _parse(request, clinic, branch), staff_cookie=staff_cookie)
     except DirectoryError as exc:
         message = MESSAGES[exc.code][locale == "ar-EG"]
         return error_response(request, exc.status, exc.code, message)
@@ -160,18 +166,35 @@ def get_roster(request: Request):
     return _read(request, "roster", request.path_params["clinic_id"], request.path_params["branch_id"])
 
 
-def start_directory(legacy_sessions) -> DirectoryService | None:
+def start_directory(legacy_sessions, *, staff_cookie_enabled: bool = False) -> DirectoryService | None:
     """Open only a restricted connection to the explicitly configured disposable schema."""
     schema = os.getenv("WORKPLACE_DATABASE_SCHEMA", "")
     key = os.getenv("WORKPLACE_CURSOR_KEY", "").encode()
-    if legacy_sessions is None or not re.fullmatch(r"workplace_[a-f0-9]{32}", schema) or len(key) < 32:
+    if legacy_sessions is None or len(key) < 32:
         return None
     engine = None
     try:
         url = make_url(os.getenv("WORKPLACE_DATABASE_URL", ""))
+        account_url = os.getenv("ACCOUNT_DATABASE_URL")
+        shared_account_target = (
+            staff_cookie_enabled
+            and bool(account_url)
+            and schema == os.getenv("ACCOUNT_DATABASE_SCHEMA", "")
+            and url == make_url(account_url)
+        )
+        schema_pattern = (
+            r"(?:workplace|identity)_[a-f0-9]{32}" if shared_account_target else r"workplace_[a-f0-9]{32}"
+        )
+        hosts = {"caredesk-001-pg", "localhost", "127.0.0.1", "::1"}
+        databases = {"caredesk_001_test"}
+        if shared_account_target:
+            hosts.add("caredesk-003-pg")
+            databases.add("caredesk_003_test")
         if (
-            (url.drivername, url.database) != ("postgresql+psycopg", "caredesk_001_test")
-            or url.host not in {"caredesk-001-pg", "localhost", "127.0.0.1", "::1"}
+            not re.fullmatch(schema_pattern, schema)
+            or url.drivername != "postgresql+psycopg"
+            or url.database not in databases
+            or url.host not in hosts
             or url.query
         ):
             return None
@@ -200,7 +223,7 @@ def start_directory(legacy_sessions) -> DirectoryService | None:
                 WHERE r.rolname = current_user
             """), {"schema": schema})
         if restricted:
-            return DirectoryService(engine, legacy_sessions, key)
+            return DirectoryService(engine, legacy_sessions, key, staff_cookie_enabled=shared_account_target)
     except (ArgumentError, SQLAlchemyError):
         pass
     if engine is not None:
