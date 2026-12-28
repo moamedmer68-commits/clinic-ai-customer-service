@@ -25,6 +25,8 @@ Likelihood and impact are qualitative planning judgments. H high, M medium, C cr
 
 The owner approved D01 and D02 for Feature 001 development on 2026-12-27.
 See the [ratification record](OWNER_RATIFICATION_0.2.0.md) for the approved scope.
+The [2026-12-28 local decision](OWNER_RATIFICATION_0.3.0.md) authorizes synthetic
+development inputs and provisional scheduling policies for Features 007 and 008.
 The table retains outstanding decisions for broader use.
 
 |Decision|Working assumption now|Evidence or approval required by|
