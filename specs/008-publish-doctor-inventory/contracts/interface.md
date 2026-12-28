@@ -2,7 +2,16 @@
 
 GET/PUT B/hours accepts local recurrence, zone and version. POST B/exceptions/preview returns own affected counts and opaque conflicts. POST B/exceptions rechecks before commit. GET B/slots accepts service and up to 31 local dates. Return slot, doctor, start, end, zone, slot version, pricing ID and revision, amount, currency and policy version. No foreign location or holder.
 
-FR-007 requires a deliberate, authorized reopening. Revalidate eligible future inventory under the scheduling lock and preserve existing visit facts. FR-003 requires the confirmed closure outcome and an accountable resolution list in the authorized branch scope. After an interrupted request, staff must be able to check the recorded closure outcome before acting again. Freeze the exact reopening and outcome lookup shapes in T004 after the applicable policy sign-off.
+FR-007 requires a deliberate, authorized reopening. Revalidate eligible future inventory under the scheduling lock and preserve existing visit facts. FR-003 requires the confirmed closure outcome and an accountable resolution list in the authorized branch scope. After an interrupted request, check the recorded closure in GET B/exceptions/{id} if its ID is known, or list branch outcomes with GET B/exceptions. An identical command can be replayed with the original `Idempotency-Key` and `If-Match` after reauthorization.
+
+| Operation | Local contract |
+| --- | --- |
+| GET B/hours | Scoped branch labels, zone, current revision, assignments, service terms and dated weekday windows. An authorized receptionist sees clinician and service choices for the calendar, without editable recurrence. A doctor accesses assigned work. |
+| PUT B/hours | Replace one dated assignment's weekly rules with `{assignment_id, zone, rules}` and `If-Match` / `Idempotency-Key`. Return revision and count of currently published offers. |
+| POST B/exceptions/preview | `{kind, starts_local, ends_local, starts_offset?, ends_offset?, reason_code, assignment_id?}`. Returns a time-limited `preview_id`, revision, count and status groups. An ambiguous civil time returns the field and possible offsets. |
+| POST B/exceptions | Submit the same intent with `preview_id`, `If-Match` and `Idempotency-Key`. Recheck actor, branch, revision and impact. Return recorded exception and responsible cases. |
+| POST B/exceptions/{id}/reopen | Submit explicit reopening plus `If-Match` / `Idempotency-Key`. Include the exception's `assignment_id` for a closure scoped to one doctor. |
+| GET B/slots | `service_id`, `start_date`, `end_date` are required. Return currently eligible, advisory slot IDs, scope labels and effective EGP terms. The maximum inclusive range is 31 local dates. |
 
 ## Transport and access
 

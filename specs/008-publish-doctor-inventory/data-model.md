@@ -19,4 +19,4 @@ The [dictionary](../../docs/master/DATABASE_DESIGN.md) governs types and relatio
 
 ## Verification boundary
 
-Race intersecting schedules, then adjacent visits with and without buffers. Preview a fold and a gap. Close with held, checked-in and started visits. Reconcile affected counts, explicit resolutions and reopened future inventory. Keep fixtures synthetic. Apply approved retention and hold decisions to evidence and derivatives. No migration is authorised.
+Race intersecting schedules, then adjacent visits with and without buffers. Preview a fold and a gap. Close with held, checked-in and started visits. Reconcile affected counts, explicit resolutions and reopened future inventory. Keep fixtures synthetic. Apply approved retention and hold decisions to evidence and derivatives. The [isolated development scope](entry.md) authorizes additive schema changes on disposable synthetic targets. Legacy or production record migration requires separate approval.

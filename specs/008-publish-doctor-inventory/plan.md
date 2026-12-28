@@ -11,7 +11,7 @@ Publish bounded schedule across two practices. Serialize publication by global d
 Python 3.12, FastAPI, Pydantic and SQLAlchemy 2 in the proposed modular service. PostgreSQL 16 primary, reviewed Alembic revisions if state changes. React and TypeScript clients use versioned contracts.
 
 - **Dependencies** · 001, 003, 004, 006. 009 owns the final capacity decision. Quotes and schedule previews confer no reservation. Keep closure handling available without reminders or a model.
-- **Entry evidence** · Owner signed timezone, duration, closure and fee policies.
+- **Entry evidence** · See [entry.md](entry.md) for the owner-authorized isolated development baseline and provisional timezone, duration, closure and fee policies. Independent acceptance and production policies remain open under the [0.3.0 amendment](../../docs/master/OWNER_RATIFICATION_0.3.0.md).
 - **Surfaces** · D03, D04, D05, B01
 - **Storage and consistency** · Use the [model](data-model.md) under the minimum permitted role. No broad access for background work.
 - **Verification** · T02, T08, T13 from the [testing strategy](../../docs/master/TESTING_STRATEGY.md). Use relevant slices in isolation, then repeat integrated at release.
