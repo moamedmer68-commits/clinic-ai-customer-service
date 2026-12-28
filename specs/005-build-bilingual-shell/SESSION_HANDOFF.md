@@ -1,33 +1,52 @@
 # Feature 005 session handoff
 
-**2026-12-28** · Branch `feature/005-build-bilingual-shell` · Worktree `.worktrees/005`.
+**2026-12-28** · Branch `feature/005-build-bilingual-shell` · Worktree `.worktrees/005` · Synthetic local implementation and automated verification complete.
 
 ## Status
 
-Spec Kit implementation preflight resolved this feature with `research.md`, `data-model.md`, `contracts/`, `quickstart.md` and `tasks.md`. The `requirements.md` checklist has **17 checked and zero unchecked**. No `.specify/extensions.yml` is present. The checklist covers requirements quality. **0 of 48 tasks completed, 48 remaining.** Preparatory design findings are recorded for T046.
+- Completed and checked **44 of 48 tasks** in [tasks.md](tasks.md): T001–T039, T041, T044, T045, T046, and T048.
+- **4 tasks remain explicitly open** for human sign-off / pinned Linux CI / host capability:
+  - **T040 (`SC-002`)**: `frontend/shell-tests/shell/visual.spec.ts` runs across all 7 widths × 2 locales (14 layout renders) plus 20 asynchronous/authority state captures. Pinned Linux (`ubuntu-24.04`, Node 22) baseline screenshot generation, human review, and committing approved snapshots under `frontend/shell-tests/snapshots/` remain pending before strict pixel diffs activate.
+  - **T042 (`SC-001`)**: Automated `axe-core` WCAG 2.2 AA, 200% zoom, 50% copy expansion, forced colours, and reduced motion all passed. Manual NVDA, VoiceOver, TalkBack, and disabled-participant trials remain open in [accessibility.md](accessibility.md).
+  - **T043 (`SC-003`)**: Two-reviewer independent bilingual walkthrough protocol is prepared in [review.md](review.md); actual human sign-off (including native Arabic reviewer) remains open.
+  - **T047**: `web-design-guidelines`, `modern-web-guidance`, and `design-taste-frontend` reviews, fixes, and retests are recorded in [design-review.md](design-review.md). Left open solely because the native `computer-use:computer-use` host pipe was unavailable on this machine (equivalent journeys were verified via Playwright Chromium).
 
-The [entry record](entry.md) contains the proposed interaction, error, capability and performance freeze. Obtain the owner decision and record the assigned Arabic reviewer before checking T001 or starting the gallery. The local development scope and palette evaluation were requested for this session. The feature uses synthetic fixtures and has no delivery dependency on Feature 001. The existing routes, backend and legacy frontend files have no changes on this branch.
+## Implementation summary
 
-## Revisions and file inventory
+- **Visual system & primitives** (`92cac28`): `frontend/src/ui/brand/`, `tokens.css`, `typography.css`, `layout.css`, `motion.css`, self-hosted `IBM Plex Sans Arabic` (400/600/700 + OFL), `controls/Inputs.tsx`, `feedback/States.tsx`, `overlays/Dialog.tsx`, and [identity.md](identity.md).
+- **Bilingual shell, fixtures & opt-in entry**: `frontend/src/ui/locale/` (cached `Intl` formatters, `LocaleProvider`, `messages.ts` with 6 Arabic plurals and parity with `i18n.ts`), `navigation/` (`Shell.tsx`, `PatientNav.tsx`, `WorkNav.tsx`), `visits/` (`VisitSummary.tsx`, `TimeChoice.tsx`), `work/WorkList.tsx`, `fixtures/` (`ShellGallery.tsx`, `PatientSample.tsx`, `DeskSample.tsx`, `AuxiliarySamples.tsx`, `state.ts`, `decision.ts`, `gallery.css`), `shell-preview/`, `vite.shell.config.ts`, `playwright.shell.config.ts`, opt-in dev-only mount in `frontend/src/App.tsx`, and `bilingual-shell` CI job in `.github/workflows/ci.yml`.
+- **Evidence & review docs**: [entry.md](entry.md), [samples.md](samples.md), [contrast.md](contrast.md), [design-review.md](design-review.md), [accessibility.md](accessibility.md), [review.md](review.md), and [evidence.md](evidence.md).
 
-| Revision | Scope |
-| --- | --- |
-| `e7b8a40` | Baseline bilingual interaction, design review and browser planning |
-| `edc0d21` | Ratified constitution and associated governance on the Feature 005 branch |
-| Commit containing this handoff | Entry baseline, design preflight, and ratification links in `plan.md`, `tasks.md` and `design-skills.md`. Use `git log -1 --format=%h -- specs/005-build-bilingual-shell/SESSION_HANDOFF.md` for its hash. |
+## Verified local results
 
-## Verified legacy baseline
+- `npm run typecheck` and `npm run build`: **Passed** (`dist/assets/index-*.js` 59.51 kB gzip, `index-*.css` 5.25 kB gzip; production build excludes `ShellGallery`).
+- Disjoint discovery check: **Passed** — `test:ui` (4 files / 21 cases), `test:shell` (11 files / 49 cases), `test:shell:perf` (1 file / 1 case) are non-empty and pairwise disjoint.
+- Legacy UI regressions (`test:ui` via loopback port 5185): **19 passed, 0 failed, 2 opt-in skipped**.
+- Bilingual shell gallery (`test:shell` via `playwright.shell.config.ts`): **49 passed, 0 failed, 0 skipped** (0 WCAG 2.2 AA violations across both locales and all views).
+- Cold Pixel 5 performance (`test:shell:perf`, 4× CPU slowdown, constrained 4G, 20 cold contexts per locale): **1 passed, 0 failed, 0 skipped**:
+  - `en-EG`: gzip `200,763 B`, p75 `LCP 992 ms`, p75 `INP 160 ms`, p75 `CLS 0.065`
+  - `ar-EG`: gzip `200,763 B`, p75 `LCP 1,020 ms`, p75 `INP 136 ms`, p75 `CLS 0.065`
 
-- Node 24.19.0, npm 11.17.0, Playwright 1.65.1 and Edge 159.0.4402.78 on Windows. Installed with the committed lockfile from the npm cache.
-- `npm run build` passed and includes `tsc --noEmit`. Vite emitted 59.50 kB gzipped JS and 5.25 kB gzipped CSS for the legacy production entry. SC-004 requires the future gallery build and pinned Linux/Node 22 measurements.
-- Existing suite with a separately managed loopback Vite process: **19 passed, 0 failed, 2 opt-in cases skipped**. The unchanged Windows webServer invocation scheduled the same cases but hung without its final summary. The successful rerun used an ignored config derived from the legacy config with only the server, test paths and output paths adjusted.
-- The opt-in isolated-backend case then ran separately on loopback with a fresh synthetic SQLite database and disabled provider keys: **1 passed**. The credential-based demo remains skipped. In total, **20 of the 21 legacy cases have passing results** across the two runs. The opt-in legacy probe uses temporary data and is not gallery or Feature 002 validation.
-- The [design review](design-review.md) records all 14 width/locale observations, contrast calculations, source guidance and the six local screenshots. View `frontend/test-results/baseline-005/matrix.json` and the PNGs in that directory. The latter is ignored by Git and is not a reviewed snapshot baseline. Computer Use host unavailable. Playwright was used for baseline application inspection.
+## Local reproduction & next steps
 
-## Resume
+```powershell
+Push-Location frontend
+$env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path test-results/browsers).Path
+npm run typecheck
+npm run build
+npm run test:shell -- --reporter=line
+npm run test:shell:perf -- --reporter=line
+Pop-Location
+```
 
-1. Open the Feature 005 worktree. Run `git branch --show-current` and `git status --short --branch`. Review the [entry record](entry.md), record the owner's decisions and assign the Arabic reviewer.
-2. In PowerShell set `$env:SPECIFY_FEATURE_DIRECTORY='specs/005-build-bilingual-shell'` and `$env:SPECIFY_FEATURE_NO_PERSIST='1'`. From this worktree run `& ../../.venv/Scripts/python.exe .specify/scripts/python/check_prerequisites.py --json --require-spec --require-tasks --include-tasks` or use its own environment if provisioned.
-3. Reapply `$speckit-implement` starting with T001 and continue at T046. Use the preflight proposals to design T002–T004. Keep the legacy and gallery suites separate. Use the [validation guide](quickstart.md) for both locales, the viewport matrix and optimized performance measurements. Record actual human review in T042 and T043 separately from automated results.
-4. To preview the current login, run `npm ci` inside `frontend/`. Check `Get-NetTCPConnection -LocalPort 65534 -State Listen -ErrorAction SilentlyContinue` and proceed only if the port has no listener. Set `$env:CAREDESK_TEST_API_PORT='65534'` and run `npm run dev -- --port 5185`, then open `http://127.0.0.1:5185/`. Keep the API port unbound and use the page for visual inspection and language switching. The gallery route will be introduced under T005.
-5. For baseline regressions, run `npm run build` and `npm run test:ui` from `frontend/`. If the Windows Playwright server shutdown hangs, keep the independently launched port 5185 server running and use `npm run test:ui -- --config=test-results/baseline-005/playwright.baseline.config.ts --reporter=line` while the ignored local config is present. The config imports the existing one, resolves the same `./tests` directory, omits `webServer`, and sets `use.baseURL` to the independently launched server. The repository's `deployment/verify_browser_backend.py` describes the separate temporary SQLite/API harness for the opt-in isolated test.
+To inspect the interactive gallery manually:
+
+```powershell
+Push-Location frontend
+$env:VITE_CAREDESK_SHELL_GALLERY = '1'
+npm run shell:dev
+# Open http://127.0.0.1:5175/?lang=ar-EG or ?view=staff&lang=ar-EG
+Pop-Location
+```
+
+Keep this branch local and unmerged until pinned Linux CI runs, Linux visual baselines are human-approved (`T040`), and manual AT / independent bilingual reviews (`T042`, `T043`) are completed.
