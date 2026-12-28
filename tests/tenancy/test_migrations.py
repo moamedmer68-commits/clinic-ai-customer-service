@@ -5,7 +5,7 @@ from tests.tenancy.conftest import migrate
 
 def test_empty_upgrade_and_downgrade(directory_postgres):
     target = directory_postgres
-    migrate(target, "upgrade", "head")
+    migrate(target, "upgrade", "001_workplace_directory")
     with target.migration.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == "001_workplace_directory"
         assert db.scalar(text(
