@@ -56,7 +56,7 @@ function Overlay({
       onClose={() => { if (open && !dialog.current?.open) onClose(); }}
     >
       <header className="cd-dialog-header">
-        <h1 id={headingId}>{title}</h1>
+        <h2 id={headingId}>{title}</h2>
         <IconButton label={closeLabel} onClick={onClose}>
           <X size={20} strokeWidth={1.75} />
         </IconButton>

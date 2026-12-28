@@ -51,8 +51,9 @@
 }
 
 .cd-shell :where(h1, h2, h3, p) { margin: 0; }
-.cd-shell h1 { font-size: var(--cd-title); line-height: var(--cd-leading-title); font-weight: 700; }
-.cd-shell h2 { font-size: var(--cd-section); line-height: var(--cd-leading-section); font-weight: 600; }
+.cd-shell :is(h1, h2, h3) { scroll-margin-block-start: var(--cd-space-4); }
+.cd-shell h1 { font-size: var(--cd-title); line-height: var(--cd-leading-title); font-weight: 700; text-wrap: balance; }
+.cd-shell h2 { font-size: var(--cd-section); line-height: var(--cd-leading-section); font-weight: 600; text-wrap: balance; }
 .cd-shell h3 { font-size: var(--cd-row-title); line-height: var(--cd-leading-row); font-weight: 600; }
 .cd-shell .cd-meta { font-size: var(--cd-meta); line-height: var(--cd-leading-meta); }
 .cd-shell .cd-numbers { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }

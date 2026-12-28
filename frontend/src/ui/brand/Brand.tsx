@@ -14,7 +14,7 @@ export function Brand({ locale, iconOnly = false }: BrandProps) {
       <span className="cd-brand-mark" aria-hidden="true">
         <img src={mark} alt="" width="32" height="32" />
       </span>
-      <bdi className={iconOnly ? "cd-sr-only" : "cd-brand-word"} lang={arabic ? "ar" : "en"}>
+      <bdi className={iconOnly ? "cd-sr-only" : "cd-brand-word"} lang={arabic ? "ar" : "en"} translate="no">
         {arabic ? "كير دِسك" : "CareDesk"}
       </bdi>
     </span>
