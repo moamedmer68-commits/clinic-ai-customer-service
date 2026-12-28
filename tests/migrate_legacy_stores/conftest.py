@@ -1,5 +1,6 @@
 """Restricted roles for the disposable Feature 002 PostgreSQL rehearsal."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -39,6 +40,17 @@ def rehearsal_postgres(monkeypatch):
         if key.startswith("PG") or key.endswith(("DATABASE_URL", "API_KEY")):
             monkeypatch.delenv(key)
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    with rehearsal_allocations_context() as target:
+        yield target
+
+
+@pytest.fixture
+def rehearsal_allocations(rehearsal_postgres):
+    return rehearsal_allocations_context
+
+
+@contextmanager
+def rehearsal_allocations_context():
     if not PASSWORD_FILE.is_file():
         pytest.fail("Start the isolated Feature 002 database described in source-inventory.md")
     password = PASSWORD_FILE.read_text(encoding="utf-8").strip()
