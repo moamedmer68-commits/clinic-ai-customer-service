@@ -33,14 +33,22 @@ audit_logs = Table(
     CheckConstraint("clinic_id IS NOT NULL OR branch_id IS NULL", name="branch_requires_clinic"),
     CheckConstraint("request_id ~ '^[A-Za-z0-9._:-]{1,64}$'", name="request_id"),
     CheckConstraint(
-        "action IN ('discovery', 'roster', 'grant', 'withdrawal', 'suspension', 'restoration')",
+        "action IN ('discovery', 'roster', 'grant', 'withdrawal', 'suspension', 'restoration', "
+        "'register', 'login', 'logout', 'profile_read', 'profile_update', 'password_change', "
+        "'reset_request', 'reset_confirm', 'session_list', 'session_revoke', "
+        "'mfa_enrol', 'mfa_verify', 'mfa_recover', 'mfa_remove', 'elevated_action', 'throttle')",
         name="action",
     ),
-    CheckConstraint("resource_type IN ('assignment', 'directory', 'roster')", name="resource_type"),
+    CheckConstraint(
+        "resource_type IN ('assignment', 'directory', 'roster', "
+        "'user', 'patient', 'session', 'challenge', 'factor', 'consent', 'elevated')",
+        name="resource_type",
+    ),
     CheckConstraint(
         "(result = 'allow' AND actor_id IS NOT NULL AND reason_code = 'authorized') OR "
         "(result = 'deny' AND reason_code IN "
-        "('unauthorized', 'validation_error', 'not_found', 'scope_changed', 'unavailable'))",
+        "('unauthorized', 'validation_error', 'not_found', 'scope_changed', 'unavailable', "
+        "'forbidden', 'conflict', 'expired', 'stale_revision', 'throttled', 'mfa_required', 'pending_review'))",
         name="decision",
     ),
     CheckConstraint(

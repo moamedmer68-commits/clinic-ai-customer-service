@@ -18,15 +18,15 @@ def migration_target():
     attrs = op.get_context().config.attributes
     db = op.get_bind()
     schema, runtime = attrs["schema"], attrs["runtime_role"]
-    if not re.fullmatch(r"workplace_[a-f0-9]{32}", schema) or not re.fullmatch(
+    if not re.fullmatch(r"(workplace|identity)_[a-f0-9]{32}", schema) or not re.fullmatch(
         r"runtime_[a-f0-9]{32}", runtime
     ):
-        raise RuntimeError("Use isolated Feature 001 schema and role names")
+        raise RuntimeError("Use isolated Feature 001/003 schema and role names")
     version, database, current_schema, owner = db.execute(sa.text(
         "SELECT current_setting('server_version_num')::int, current_database(), current_schema(), current_user"
     )).one()
-    if not 160000 <= version < 170000 or database != "caredesk_001_test" or current_schema != schema:
-        raise RuntimeError("Feature 001 migration requires the disposable PostgreSQL 16 database")
+    if not 160000 <= version < 170000 or database not in {"caredesk_001_test", "caredesk_003_test"} or current_schema != schema:
+        raise RuntimeError("Migration requires a disposable PostgreSQL 16 test database")
     flags = db.execute(sa.text(
         "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, "
         "pg_has_role(rolname, current_user, 'MEMBER') FROM pg_roles WHERE rolname = :role"
