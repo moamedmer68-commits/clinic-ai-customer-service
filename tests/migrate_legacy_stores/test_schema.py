@@ -18,14 +18,31 @@ def test_upgrade_retry_and_rollback_preserve_legacy(rehearsal_postgres):
     migrate(target.migration, target.schema)
     migrate(target.migration, target.schema)
     with target.migration.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM rehearsal_versions")) == "002_rehearsal"
+        assert connection.scalar(text("SELECT version_num FROM rehearsal_versions")) == "004_privacy_restore"
         assert connection.scalar(text("SELECT id FROM legacy_slot_probe")) == 7
-        assert connection.scalar(text("SELECT relforcerowsecurity FROM pg_class WHERE oid = 'slot_projection'::regclass"))
+        for table_name in (
+            "slot_projection",
+            "writer_fence",
+            "erasure_tombstone",
+            "withdrawn_authority",
+            "consent_projection",
+            "legal_hold_projection",
+            "conversation_projection",
+            "support_ticket_projection",
+            "pending_action_projection",
+            "restored_derivative",
+            "context_quarantine",
+            "restore_privacy_gate",
+        ):
+            assert connection.scalar(text("SELECT relforcerowsecurity FROM pg_class WHERE oid = CAST(:tbl AS regclass)"), {"tbl": table_name})
     migrate(target.migration, target.schema, downgrade=True)
     with target.migration.connect() as connection:
         assert connection.scalar(text("SELECT to_regclass('slot_projection')")) is None
+        assert connection.scalar(text("SELECT to_regclass('restore_privacy_gate')")) is None
         assert connection.scalar(text("SELECT id FROM legacy_slot_probe")) == 7
     migrate(target.migration, target.schema)
+    with target.migration.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM rehearsal_versions")) == "004_privacy_restore"
 
 
 def test_target_role_and_workspace_scope_are_enforced(rehearsal_postgres):

@@ -2,7 +2,7 @@
 
 from sqlalchemy import (
     BigInteger, Boolean, Column, Connection, DateTime, ForeignKeyConstraint,
-    Integer, MetaData, String, Table, Uuid, text,
+    Integer, JSON, MetaData, String, Table, Uuid, text,
 )
 
 
@@ -86,6 +86,88 @@ audit = Table(
     Column("clinic_id", Uuid), Column("branch_id", Uuid), Column("request_id", Uuid),
     Column("action", String), Column("resource_type", String), Column("resource_id", Uuid),
     Column("result", String), Column("reason_code", String), Column("created_at", DateTime(timezone=True)),
+)
+
+erasure_tombstone = Table(
+    "erasure_tombstone", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("subject_ref", String), Column("patient_id", Uuid),
+    Column("derivative_refs", JSON(none_as_null=True)), Column("journal_revision", Integer),
+    Column("applied_at", DateTime(timezone=True)), workspace_reference(),
+)
+
+withdrawn_authority = Table(
+    "withdrawn_authority", metadata, Column("id", Uuid, primary_key=True), Column("batch_id", Uuid),
+    Column("clinic_id", Uuid), Column("branch_id", Uuid), Column("actor_id", Uuid),
+    Column("grant_ref", String), Column("journal_revision", Integer),
+    Column("withdrawn_at", DateTime(timezone=True)),
+)
+
+consent = Table(
+    "consent_projection", metadata, Column("id", Uuid, primary_key=True), Column("batch_id", Uuid),
+    Column("clinic_id", Uuid), Column("branch_id", Uuid), Column("patient_id", Uuid),
+    Column("actor_id", Uuid), Column("purpose", String), Column("policy_version", String),
+    Column("decision", String), Column("effective_at", DateTime(timezone=True)),
+    Column("proof_digest", String),
+)
+
+legal_hold = Table(
+    "legal_hold_projection", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("resource_type", String), Column("resource_id", Uuid),
+    Column("resource_ref", String), Column("authority_ref", String), Column("authorized_by", Uuid),
+    Column("review_at", DateTime(timezone=True)), Column("released_at", DateTime(timezone=True)),
+    workspace_reference(),
+)
+
+conversation = Table(
+    "conversation_projection", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("user_id", Uuid), Column("patient_id", Uuid),
+    Column("source_ref", String), Column("locale", String), Column("title", String),
+    Column("status", String), Column("last_active_at", DateTime(timezone=True)),
+    Column("closed_at", DateTime(timezone=True)), Column("draft", JSON(none_as_null=True)),
+    Column("draft_expires_at", DateTime(timezone=True)), Column("tombstoned", Boolean),
+    workspace_reference(),
+)
+
+support_ticket = Table(
+    "support_ticket_projection", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("conversation_id", Uuid), Column("opened_by", Uuid),
+    Column("assigned_to", Uuid), Column("kind", String), Column("summary", String),
+    Column("status", String), Column("due_at", DateTime(timezone=True)),
+    Column("closed_at", DateTime(timezone=True)), workspace_reference(),
+)
+
+pending_action = Table(
+    "pending_action_projection", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("source_ref", String), Column("conversation_id", Uuid),
+    Column("session_id", Uuid), Column("actor_id", Uuid), Column("patient_id", Uuid),
+    Column("operation", String), Column("appointment_id", Uuid), Column("slot_id", Uuid),
+    Column("payload_digest", String), Column("expected_version", Integer),
+    Column("expires_at", DateTime(timezone=True)), Column("status", String),
+    Column("outcome_ref", String), Column("pricing_id", Uuid), Column("price_version", Integer),
+    Column("policy_version", Integer), Column("quote", JSON(none_as_null=True)), Column("conversation_version", Integer),
+    workspace_reference(),
+)
+
+restored_derivative = Table(
+    "restored_derivative", metadata, *scoped(), Column("id", Uuid, primary_key=True),
+    Column("batch_id", Uuid), Column("kind", String), Column("source_ref", String),
+    Column("patient_id", Uuid), Column("content_digest", String), Column("suppressed", Boolean),
+    workspace_reference(),
+)
+
+context_quarantine = Table(
+    "context_quarantine", metadata, Column("id", Uuid, primary_key=True), Column("batch_id", Uuid),
+    Column("clinic_id", Uuid), Column("branch_id", Uuid), Column("artifact_kind", String),
+    Column("source_ref", String), Column("disposition", String), Column("reason_code", String),
+    Column("reconciled", Boolean),
+)
+
+restore_privacy_gate = Table(
+    "restore_privacy_gate", metadata, Column("batch_id", Uuid, primary_key=True),
+    Column("snapshot_revision", Integer), Column("applied_journal_revision", Integer),
+    Column("tombstones_applied", Boolean), Column("withdrawals_applied", Boolean),
+    Column("holds_applied", Boolean), Column("intents_reconciled", Boolean),
+    Column("outbound_deliveries", Integer), Column("replayable_intents", Integer),
 )
 
 
