@@ -1,6 +1,8 @@
 # Interface contract · 004 · Manage workplace grants
 
-POST C/invitations takes recipient, role and branch. Return masked status only. POST /invitations/accept binds proof to the signed-in recipient. DELETE C/invitations/{id} withdraws unused offers. GET C/members and PATCH C/members/{id} return scoped revisions. A04 consumes existing suspension state under ADM, no parallel grant writer.
+POST C/invitations takes recipient email, role and explicit branch (null for approved clinic-wide owner transfer). Return a scoped invitation projection without email or proof. A matching active offer conflicts unless the caller sends `resend: true`, which invalidates the previous offer. GET C/invitations lists the permitted scope. POST C/invitations/{id}/approve requires an independent, fresh-MFA clinic owner. DELETE C/invitations/{id} withdraws unused offers.
+
+POST /invitations/preview, /invitations/accept and /invitations/decline use a proof in the request body and the live, verified recipient cookie. Preview returns role, clinic, branch and expiry. The proof is delivered privately by the injected synthetic delivery adapter and is never placed in a URL. GET C/members and PATCH C/members/{id} expose scoped member revisions. A04 uses ADM as its authoritative suspension boundary. See the [OpenAPI definition](workplace-grants.openapi.yml) and the [approved local decision](../entry.md).
 
 ## Transport and access
 

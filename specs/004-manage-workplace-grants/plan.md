@@ -11,7 +11,7 @@ Invite and withdraw branch access. Consume invitations inside the grant transact
 Python 3.12, FastAPI, Pydantic and SQLAlchemy 2 in the proposed modular service. PostgreSQL 16 primary, reviewed Alembic revisions if state changes. React and TypeScript clients use versioned contracts.
 
 - **Dependencies** · 001, 003. No credential verification for a clinic or doctor here. 006 owns publication. A grant never confers automatic patient history access.
-- **Entry evidence** · Approved identity mapping and invite policy.
+- **Entry evidence** · [Approved local identity mapping and invitation policy](entry.md). Production identity and delivery require their own decision.
 - **Surfaces** · I06, C05, A04
 - **Storage and consistency** · Use the [model](data-model.md) under the minimum permitted role. No broad access for background work.
 - **Verification** · T09, T14, T21 from the [testing strategy](../../docs/master/TESTING_STRATEGY.md). Use relevant slices in isolation, then repeat integrated at release.

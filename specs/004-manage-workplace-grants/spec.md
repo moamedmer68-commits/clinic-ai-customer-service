@@ -62,6 +62,10 @@ Invite verified staff into multiple bounded roles. Revalidate recipient, authori
 - **FR-007** Suspend open access on withdrawal including exports and live updates.
 - **FR-008** Keep each private result within the authorised audience and purpose. Show no foreign details when access changes. Preserve a minimal decision record for sensitive actions.
 
+### Approved local invitation policy
+
+An invitation binds an existing verified staff account to a clinic and explicit branch for each branch role. The clinic-wide ownership transfer explicitly names its clinic and requires independent approval. The signed-in recipient must present the private proof and retain the verified identity binding at acceptance. The invitation expires after 24 hours, can be declined or revoked before acceptance, and can be consumed once. Reject duplicate matching active invites. Resend invalidates the previous proof atomically. Record lifecycle decisions without storing proof or raw address in the audit log. See the [local decision](entry.md) for synthetic identity and delivery rules and separate release requirements.
+
 ### Key Entities
 
 An invitation binds verified recipient and scope. Membership joins a person to a clinic. Each role has its own branch limits and revision.

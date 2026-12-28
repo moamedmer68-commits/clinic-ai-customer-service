@@ -1,37 +1,64 @@
 # Feature 004 session handoff
 
-2026-12-28 · `feature/004-manage-workplace-grants` · `.worktrees/004`
+**2026-12-28** · Branch `feature/004-manage-workplace-grants` · Isolated worktree `.worktrees/004` · Synthetic local implementation and automated verification complete.
 
-## Verified baseline and progress
+## Implementation status
 
-- The isolated feature branch starts at integration commit `796b278`, which incorporates 001, 002, 003 and 005. `main` was verified at `a231288`. The integration worktree was clean when checked.
-- Spec Kit task setup and read-only analysis discovery succeeded. [Tasks](tasks.md) contains 25 numbered tasks across three stories and supporting phases. T001 is verified. The specification quality checklist has 16 of 16 items marked by its existing reviewers and has not been edited.
-- The task map covers FR-001–FR-008, SC-001–SC-003 and all 49 constrained fields from the [data model](data-model.md). Source comparison included Feature 001's legacy principal and directory policies, Feature 003's account session and verification logic, and the programme authorization matrix.
-- This branch currently records planning only. No Feature 004 runtime code, database revision, tests or browser screenshots have been produced. Automated evidence on predecessors remains in their original handoffs and the separate CI workstream.
+- Completed and checked **24 of 25 tasks (96.0%)** in [tasks.md](tasks.md): `T001`–`T023` and `T025`.
+- **1 task remains explicitly OPEN** for human sign-off:
+  - **T024 (`SC-003`)**: Two-reviewer independent bilingual walkthrough protocol is prepared in [review.md](review.md); actual execution and sign-off by two independent human reviewers (including native Arabic review) remain pending.
 
-## Entry evidence and interface decisions
+## Delivered scope and key files
 
-The [plan](plan.md) requires approved identity mapping and an invite policy. [The ratification record](../../docs/master/OWNER_RATIFICATION_0.2.0.md) covers Feature 001 development. [Feature 003's entry record](../003-secure-account-lifecycle/entry.md) excludes staff invitations. The Feature 004 data model grants no migration authorization. T002 needs the local decision for verified staff identities, invite lifetime and use, elevated reviewers, accountable review/rollback and disposable migration rehearsal. Programme D02/D04 and SC-003 are separate human decisions.
+- **Entry record & frozen OpenAPI (`T002`, `T003`)**: [entry.md](entry.md), updated [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md), [contracts/interface.md](contracts/interface.md), and frozen OpenAPI 3.1.0 contract [contracts/workplace-grants.openapi.yml](contracts/workplace-grants.openapi.yml) (8 versioned TEAM endpoints).
+- **Database revision (`migrations/versions/003_workplace_grants.py` + `.sql` / `_downgrade.sql` / `_directory.sql` / `_directory_downgrade.sql`)**: Additive revision chained off `002_secure_account_lifecycle` (single linear head `003_workplace_grants`; separate from `deployment/rehearsal/alembic` head `004_privacy_restore`). Creates `workplace_verified_recipients`, `invitations`, and `workplace_command_receipts` with forced PostgreSQL 16 RLS, composite clinic/branch foreign keys, live `roles`/`permissions`/`role_permissions` checks, clinic-serialized `SECURITY DEFINER` command entry points (`workplace_execute`, `workplace_record_denial`), final-owner protection, idempotent command receipts (including `accept` retry reconciliation), independent fresh-MFA elevated approval, and verified staff-cookie support in `directory_identity()`.
+- **Backend service & routes (`clinic_platform/workplace_grants/`, `clinic_platform/identity/principal.py`, `clinic_platform/tenancy/`, `main.py`)**:
+  - `service.py` & `routes.py`: 8 `/api/v1/clinics/{clinic_id}/invitations*`, `/members*`, and `/invitations/{preview,accept,decline}` endpoints plus `check_access` second-replica handoff checkpoints, gated strictly behind default-off `WORKPLACE_GRANTS_ENABLED`, reusing Feature 003 staff cookie sessions, CSRF/Origin enforcement, `Idempotency-Key`, `If-Match`, bilingual `ar-EG`/`en-EG` error envelopes, `Cache-Control: no-store`, independent-transaction fail-closed auditing, and access-log redaction.
+  - `principal.py` & `tenancy/`: Extends `/api/v1/me/workplaces` and branch roster reads to accept verified MFA staff cookies alongside named legacy bearer tokens when enabled while rejecting mixed credentials (`401`) and preserving unchanged flag-off behavior.
+- **Bilingual frontend (`frontend/src/features/workplace-grants/`, `frontend/src/App.tsx`, `frontend/vite.config.ts`)**:
+  - `Team.tsx`, `TeamPanel.tsx`, `InvitationReview.tsx`, `SignIn.tsx`, `api.ts`, `controls.tsx`, `messages.ts`, `workplace.css`: Built on Feature 005 primitives (`Brand`, `Button`, `Field`, `Select`, `Password`, `Feedback`, `Dialog`, `LocaleProvider`), lazy-loaded strictly behind `VITE_WORKPLACE_GRANTS_ENABLED=1` (excluded from default production bundle). Enforces manager receptionist-only role ceiling in C05, destination preview before acceptance in I06, Cairo-time expiry formatting, keyboard/focus restoration, stale-revision reset, and full clearing of withdrawn workplace state on return/refresh.
+- **Automated tests & docs**:
+  - Backend: `tests/manage_workplace_grants/` (8 suites + `conftest.py` + [README.md](../../tests/manage_workplace_grants/README.md)) and updated `tests/secure_account_lifecycle/test_migrations.py`.
+  - Frontend: Disjoint Playwright config `frontend/playwright.workplace.config.ts` and `frontend/workplace-tests/workplace-grants.spec.ts` (kept separate from Feature 005's `frontend/shell-tests/`).
+  - Evidence & review: [evidence.md](evidence.md) and [review.md](review.md).
 
-| Interface gap | Resolution path |
-| --- | --- |
-| Existing patient registration sets `verified_at` without proving control of the address, and the identity audience is single-valued. | T002–T003 define verified existing staff recipient mapping and evidence. Preserve existing patient access and require independent recipient proof. |
-| The directory currently resolves only the legacy named bearer. | T008 extends the existing `/me/workplaces` projection to valid staff sessions and verifies preservation of legacy behavior. |
-| The invitation contract has no explicit recipient preview and the matrix requires independent approval without an implementation contract. | T003 defines recipient-only preview and the approved decision flow. T015–T016 verify scope, no self-approval, fresh MFA and stale decisions. |
-| The inherited role model only grants `roster.read` and enforces clinic-only `user_roles`. | T005–T007 require an additive migration, matrix-bounded grants, restricted database roles and isolated platform authority. |
-| The runtime lacks an ADM suspension writer and scoped live updates/downloads for this slice. | T020–T021 exercise the existing directory and fixture adapters. Keep downstream acceptance pending and preserve the A04 consumer contract. |
+## Verified local results
 
-## Resume
+| Suite | Result | Duration |
+| --- | --- | ---: |
+| `tests/manage_workplace_grants` (excluding compat, `caredesk-003-pg`, PG 16) | **16 passed, 0 failed, 0 skipped** (incl. 20/20 acceptance races + ambiguous retry) | 18.78 s |
+| `tests/manage_workplace_grants/test_identity_compatibility.py` (`caredesk-001-pg`, PG 16) | **3 passed, 0 failed, 0 skipped** | 5.34 s |
+| `tests/secure_account_lifecycle` (Feature 003 regression, `caredesk-003-pg`) | **17 passed, 0 failed, 0 skipped** | 21.36 s |
+| `tests/migrate_legacy_stores` (Feature 002 regression, `caredesk-002-pg`) | **29 passed, 0 failed, 0 skipped** | 23.22 s |
+| `tests/tenancy` (Feature 001 regression at head `003_workplace_grants`, `caredesk-001-pg`) | **38 passed, 0 failed, 0 skipped** | 84.46 s |
+| Non-PG backend baseline (`tests/` excluding PG suites) | **202 passed, 0 failed, 0 skipped** | 34.51 s |
+| Frontend `npm run typecheck` + default-off & enabled `npm run build` | **Passed** (default-off excludes `Team-*`) | 1.75 s / 1.69 s |
+| Frontend Feature 004 Playwright (`playwright.workplace.config.ts`) | **5 passed, 0 failed, 0 skipped** (0 WCAG 2.2 AA violations) | 6.4 s |
+| Frontend Feature 005 shell regression (`playwright.shell.config.ts`) | **49 passed, 0 failed, 0 skipped** | 20.2 s |
 
-1. Record the local entry decision in `entry.md` and freeze the bounded invite and independent approval contract. Keep the feature off outside the authorised synthetic cohort.
-2. From `.worktrees/004`, check the active branch and status. Run the following checkout-local prerequisites, then use `$speckit-implement` in task order.
+### Local synthetic screenshot evidence (ignored under `frontend/test-results/`)
 
-   ```powershell
-   $env:SPECIFY_FEATURE_DIRECTORY = 'specs/004-manage-workplace-grants'
-   $env:SPECIFY_FEATURE_NO_PERSIST = '1'
-   & ../../.venv/Scripts/python.exe .specify/scripts/python/check_prerequisites.py --json --require-spec --require-tasks --include-tasks
-   ```
+- `frontend/test-results/workplace-grants/workplace-grants-exact-rec-8e306-out-replay-and-accepts-once/review-ar-EG-360.png`
+- `frontend/test-results/workplace-grants/workplace-grants-branch-ma-bffcf-hoose-raised-roles-in-ar-EG/team-ar-EG.png`
+- `frontend/test-results/workplace-grants/workplace-grants-branch-ma-4f251-hoose-raised-roles-in-en-EG/team-en-EG.png`
+- `frontend/test-results/workplace-grants/workplace-grants-owner-rev-cfdf3-nd-approves-when-authorised/owner-approval-en-EG.png`
 
-3. Keep the existing Feature 001 policy projection and audit semantics. Serialize clinic grant writes and final-owner protection within the same authority and use the existing Feature 003 staff session and CSRF controls.
-4. Build C05 and I06 on Feature 005's `WorkNav`, `WorkList`, `Inputs`, `Dialog`, `States` and locale provider. Present the complete destination for confirmation, restore invoking focus, recheck authority on return and measure both directions at a narrow and a wide viewport. Capture synthetic Playwright evidence for the implemented flows.
-5. Run the [validation guide](quickstart.md) on isolated PostgreSQL 16, capture backend and browser evidence, and obtain the independent bilingual walkthrough. Reassess prerequisites for Feature 006 after Feature 004 acceptance.
+## Local reproduction & rollback
+
+See [tests/manage_workplace_grants/README.md](../../tests/manage_workplace_grants/README.md) for the exact Docker PostgreSQL 16 test commands. For frontend verification from `.worktrees/004/frontend`:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path "../../ci-postgresql-integration/.pytest-tmp-ci-tools/browsers").Path
+npm run typecheck
+npm run build
+# Optional: set CAREDESK_WORKPLACE_MANUAL_SERVER=1 + CAREDESK_WORKPLACE_PORT=5178 with an explicit Vite server on Windows
+node node_modules/@playwright/test/cli.js test --config=playwright.workplace.config.ts --reporter=line
+```
+
+**Rollback procedure**: Set `WORKPLACE_GRANTS_ENABLED=false` (and omit `VITE_WORKPLACE_GRANTS_ENABLED`) to immediately disable Feature 004 routes and UI while preserving committed membership, grant and audit records. `alembic downgrade 002_secure_account_lifecycle` is intentionally guarded to succeed only on empty/synthetic 004 state; any committed grant or audit history requires reconciliation before rollback.
+
+## Outstanding gates before merge or release
+
+1. **T024 / SC-003 (OPEN)**: Complete the two-reviewer independent bilingual walkthrough in [review.md](review.md) and record actual signed results.
+2. **Programme approvals**: Risk Register decisions **D02** and **D04**, real identity-verification/mail-delivery provisioning, and downstream A04/stream/export integrations remain separately governed.
+3. Keep `feature/004-manage-workplace-grants` local and unmerged until independent review and integration approval.
