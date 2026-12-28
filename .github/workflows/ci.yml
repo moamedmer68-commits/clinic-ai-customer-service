@@ -26,27 +26,41 @@ jobs:
       matrix:
         suite:
           - id: baseline
+            fixture: baseline
             name: Python baseline
             database: caredesk_ci
             path: tests
           - id: '001'
+            fixture: '001'
             name: Tenant isolation and directory migrations
             database: caredesk_001_test
             path: tests/tenancy
           - id: '002'
+            fixture: '002'
             name: Legacy migration and rollback
             database: caredesk_002_test
             path: tests/migrate_legacy_stores
           - id: '003'
+            fixture: '003'
             name: Account lifecycle and identity migrations
             database: caredesk_003_test
             path: tests/secure_account_lifecycle
+          - id: 004-grants
+            fixture: '003'
+            name: Workplace grants and races
+            database: caredesk_003_test
+            path: tests/manage_workplace_grants
+          - id: 004-compat
+            fixture: '001'
+            name: Workplace grants directory compatibility
+            database: caredesk_001_test
+            path: tests/manage_workplace_grants/test_identity_compatibility.py
     services:
       postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_DB: ${{ matrix.suite.database }}
-          POSTGRES_USER: caredesk_${{ matrix.suite.id }}_harness
+          POSTGRES_USER: caredesk_${{ matrix.suite.fixture }}_harness
           # Public bootstrap value for the disposable CI service. Rotated before tests.
           POSTGRES_PASSWORD: ${{ github.sha }}
         ports:
@@ -86,11 +100,11 @@ jobs:
 
       - name: Prepare and check the disposable PostgreSQL service
         env:
-          SUITE_ID: ${{ matrix.suite.id }}
+          FIXTURE_ID: ${{ matrix.suite.fixture }}
           PGHOST: 127.0.0.1
           PGPORT: '5432'
           PGDATABASE: ${{ matrix.suite.database }}
-          PGUSER: caredesk_${{ matrix.suite.id }}_harness
+          PGUSER: caredesk_${{ matrix.suite.fixture }}_harness
           PGPASSWORD: ${{ github.sha }}
           PGCONNECT_TIMEOUT: '5'
         run: |
@@ -104,23 +118,23 @@ jobs:
           SQL
           export PGPASSWORD="$password"
 
-          case "$SUITE_ID" in
+          case "$FIXTURE_ID" in
             002) psql -X -v ON_ERROR_STOP=1 -c "ALTER DATABASE caredesk_002_test SET caredesk.rehearsal TO 'synthetic-002'" ;;
             003) psql -X -v ON_ERROR_STOP=1 -c "ALTER DATABASE caredesk_003_test SET caredesk.env TO 'synthetic-003'" ;;
           esac
 
-          if [[ "$SUITE_ID" == baseline ]]; then
+          if [[ "$FIXTURE_ID" == baseline ]]; then
             psql -X -v ON_ERROR_STOP=1 -c 'SELECT 1'
             printf 'CAREDESK_TEST_POSTGRES_URL=postgresql+psycopg://%s:%s@%s:%s/%s\n' \
               "$PGUSER" "$password" "$PGHOST" "$PGPORT" "$PGDATABASE" >> "$GITHUB_ENV"
           else
             # Preserve the existing fixtures' fixed test hostnames and password files.
-            host="caredesk-${SUITE_ID}-pg"
+            host="caredesk-${FIXTURE_ID}-pg"
             printf '127.0.0.1 %s\n' "$host" | sudo tee -a /etc/hosts > /dev/null
             PGHOST="$host" psql -X -v ON_ERROR_STOP=1 -c 'SELECT 1'
             umask 077
-            mkdir -p ".pytest-tmp-${SUITE_ID}-db"
-            printf '%s\n' "$password" > ".pytest-tmp-${SUITE_ID}-db/password"
+            mkdir -p ".pytest-tmp-${FIXTURE_ID}-db"
+            printf '%s\n' "$password" > ".pytest-tmp-${FIXTURE_ID}-db/password"
           fi
 
       - name: Prepare the restricted synthetic legacy source
@@ -166,7 +180,9 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants)
+          elif [[ "$SUITE_ID" == 004-grants ]]; then
+            args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           fi
           # The feature suites include the Alembic upgrade, downgrade and re-upgrade tests.
           python -m pytest -q -p no:cacheprovider "${args[@]}"
@@ -196,6 +212,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run Playwright application tests
         run: npm run test:ui -- --forbid-only
+      - name: Run Playwright workplace grants tests
+        run: npx playwright test --config=playwright.workplace.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -244,11 +262,12 @@ jobs:
             const ui = files("npm run test:ui -- --list");
             const shell = files("npm run test:shell -- --list");
             const perf = files("npm run test:shell:perf -- --list");
-            if (!ui.size || !shell.size || !perf.size) throw new Error("Empty suite discovery");
-            for (const [a, b] of [[ui, shell], [ui, perf], [shell, perf]]) {
+            const workplace = files("npx playwright test --config=playwright.workplace.config.ts --list");
+            if (!ui.size || !shell.size || !perf.size || !workplace.size) throw new Error("Empty suite discovery");
+            for (const [a, b] of [[ui, shell], [ui, perf], [ui, workplace], [shell, perf], [shell, workplace], [perf, workplace]]) {
               for (const item of a) if (b.has(item)) throw new Error(`Overlapping spec: ${item}`);
             }
-            console.log({ ui: ui.size, shell: shell.size, perf: perf.size });
+            console.log({ ui: ui.size, shell: shell.size, perf: perf.size, workplace: workplace.size });
           '
       - name: Check bilingual gallery, accessibility and visual baselines
         env:
