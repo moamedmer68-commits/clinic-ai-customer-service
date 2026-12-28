@@ -117,9 +117,12 @@ def _perform_pending_action(action: dict[str, Any], patient_id: int) -> str:
 _record_pending_turn = record_pending_turn
 
 
-def create_app() -> FastAPI:
+def create_app(*, workplace_invite_notifier=None) -> FastAPI:
     workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
     account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
+    workplace_grants_enabled = account_lifecycle_enabled and (
+        os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -132,6 +135,11 @@ def create_app() -> FastAPI:
         )
 
         redact_identity_access_logs()
+    if workplace_grants_enabled:
+        from clinic_platform.workplace_grants.routes import redact_grant_access_logs, router as grants_router
+        from clinic_platform.workplace_grants.service import WorkplaceGrantService
+
+        redact_grant_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -162,12 +170,18 @@ def create_app() -> FastAPI:
             app.state.patient_db_error = type(exc).__name__
             logger.error("Patient account database initialization failed: %s", type(exc).__name__)
         app.state.workplace_directory = (
-            start_directory(app.state.security_session_factory) if workplace_enabled else None
+            start_directory(app.state.security_session_factory, staff_cookie_enabled=workplace_grants_enabled)
+            if workplace_enabled else None
         )
         app.state.account_lifecycle = (
             start_account_lifecycle(app.state.patient_session_factory, app.state.password_reset_notifier)
             if account_lifecycle_enabled
             else None
+        )
+        account = app.state.account_lifecycle
+        app.state.workplace_grants = (
+            WorkplaceGrantService(account.engine, account.trusted_origins, workplace_invite_notifier)
+            if workplace_grants_enabled and account is not None else None
         )
         yield
         if app.state.checkpoint_connection is not None:
@@ -255,6 +269,8 @@ def create_app() -> FastAPI:
         api.include_router(workplace_router)
     if account_lifecycle_enabled:
         api.include_router(account_lifecycle_router)
+    if workplace_grants_enabled:
+        api.include_router(grants_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

@@ -45,16 +45,19 @@ class DirectoryService:
     engine: Engine
     legacy_sessions: Callable
     cursor_key: bytes
+    staff_cookie_enabled: bool = False
 
     def read(
         self, token: str, purpose: str, locale: str, request_id: str,
-        parse_query: Callable[[], ReadQuery],
+        parse_query: Callable[[], ReadQuery], *, staff_cookie: bool = False,
     ) -> dict:
         actor_id = None
         verify_denied_scope = None
         try:
             with self.engine.begin() as db:
-                principal = resolve_principal(db, self.legacy_sessions, token)
+                if staff_cookie and not self.staff_cookie_enabled:
+                    raise DirectoryError("unauthorized")
+                principal = resolve_principal(db, self.legacy_sessions, token, staff_cookie=staff_cookie)
                 if principal is None:
                     raise DirectoryError("unauthorized")
                 actor_id = principal.actor_id
@@ -109,7 +112,7 @@ class DirectoryService:
         self, db: Connection, principal: Principal, token: str, purpose: str, query: ReadQuery,
         previous: Scope, continuation: cursors.Cursor | None,
     ) -> None:
-        if resolve_principal(db, self.legacy_sessions, token) != principal:
+        if resolve_principal(db, self.legacy_sessions, token, staff_cookie=principal.legacy_staff_id is None) != principal:
             raise DirectoryError("unauthorized")
         if self._scope(db, principal, purpose, query).revision != previous.revision:
             raise DirectoryError("scope_changed" if continuation else "unavailable")

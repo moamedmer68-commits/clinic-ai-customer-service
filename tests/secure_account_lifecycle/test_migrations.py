@@ -28,13 +28,16 @@ FORCED_RLS_TABLES = (
     "identity_login_throttles",
     "consents",
 )
+IDENTITY_REVISION = "002_secure_account_lifecycle"
 
 
 def test_single_linear_alembic_head():
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).resolve().parents[2] / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["002_secure_account_lifecycle"]
+    assert len(script.get_heads()) == 1
+    assert IDENTITY_REVISION in {revision.revision for revision in script.walk_revisions()}
+    assert script.get_revision(IDENTITY_REVISION).down_revision == "001_workplace_directory"
 
 
 def test_upgrade_downgrade_reupgrade_and_forced_rls(identity_postgres):
@@ -44,7 +47,7 @@ def test_upgrade_downgrade_reupgrade_and_forced_rls(identity_postgres):
         db.execute(text("INSERT INTO legacy_account_probe VALUES (42, 'preserved')"))
 
     migrate(target, "upgrade", "001_workplace_directory")
-    migrate(target, "upgrade", "head")
+    migrate(target, "upgrade", IDENTITY_REVISION)
     with target.migration.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == "002_secure_account_lifecycle"
         rls_tables = set(db.scalars(text(
@@ -54,7 +57,7 @@ def test_upgrade_downgrade_reupgrade_and_forced_rls(identity_postgres):
         assert set(FORCED_RLS_TABLES).issubset(rls_tables)
         assert db.scalar(text("SELECT label FROM legacy_account_probe WHERE id = 42")) == "preserved"
 
-    # Downgrade 002 -> 001 -> base -> head preserves legacy tables cleanly.
+    # Exercise this historical revision before and after the predecessor rollback.
     migrate(target, "downgrade", "001_workplace_directory")
     with target.migration.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == "001_workplace_directory"
@@ -67,7 +70,7 @@ def test_upgrade_downgrade_reupgrade_and_forced_rls(identity_postgres):
         assert tables == {"alembic_version", "legacy_account_probe"}
         assert db.scalar(text("SELECT label FROM legacy_account_probe WHERE id = 42")) == "preserved"
 
-    migrate(target, "upgrade", "head")
+    migrate(target, "upgrade", IDENTITY_REVISION)
     with target.migration.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == "002_secure_account_lifecycle"
 

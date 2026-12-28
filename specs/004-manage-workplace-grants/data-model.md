@@ -1,6 +1,6 @@
 # Phase 1 model · 004 · Manage workplace grants
 
-Proposed 48-hour single use. An active clinic membership contributes only matching role permissions. A missing branch requires explicit clinic-wide authority. Never combine roles across clinics. Fresh MFA and different approver for elevated transfers.
+Approved for local synthetic testing: 24-hour single use. Bind the invitation to an existing staff UUID and a digest of independently verified email ownership. Each branch role requires an explicit branch. Clinic-wide owner transfer requires distinct same-clinic approval and fresh MFA. An active clinic membership contributes only matching permissions there.
 
 ## Relevant records and relationships
 
@@ -19,4 +19,4 @@ The [dictionary](../../docs/master/DATABASE_DESIGN.md) governs types and relatio
 
 ## Verification boundary
 
-Race two acceptances and revoke the inviter between issue and first use. Try peer-manager escalation, competing owner removals and a stale member page. Verify actor, reason and revision in audit after denial. Keep fixtures synthetic. Apply approved retention and hold decisions to evidence and derivatives. No migration is authorised.
+Race two acceptances and revoke the inviter between issue and first use. Try peer-manager escalation, competing owner removals and a stale member page. Verify actor, reason and revision in audit after denial. The owner authorised reversible migration experiments on isolated synthetic infrastructure. Programme-level retention and hold decisions apply before real data use.
