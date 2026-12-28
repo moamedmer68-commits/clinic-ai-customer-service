@@ -33,8 +33,13 @@ function initialResetTokenFromUrl(): string {
 
 const ShellGallery = import.meta.env.DEV && import.meta.env.VITE_CAREDESK_SHELL_GALLERY === "1"
   ? lazy(() => import("./ui/fixtures/ShellGallery")) : undefined;
+const WorkplaceTeam = import.meta.env.VITE_WORKPLACE_GRANTS_ENABLED === "1"
+  ? lazy(() => import("./features/workplace-grants/Team")) : undefined;
 
 export default function App() {
+  if (WorkplaceTeam && ["/work/select", "/work/team"].includes(window.location.pathname)) {
+    return <Suspense fallback={null}><WorkplaceTeam /></Suspense>;
+  }
   if (ShellGallery && window.location.pathname === "/") {
     return <Suspense fallback={null}><ShellGallery /></Suspense>;
   }
