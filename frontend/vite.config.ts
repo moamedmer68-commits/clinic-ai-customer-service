@@ -3,13 +3,16 @@ import react from "@vitejs/plugin-react";
 
 const patientPath = /^\/api\/(patients\/(register|login|me|me\/export|me\/sessions(\/[A-Za-z0-9_-]+)?|logout|password-reset\/request|password-reset\/confirm)|patient\/execute)$/;
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const gallery = mode === "shell" || process.env.VITE_CAREDESK_SHELL_GALLERY === "1";
+  return {
   plugins: [react()],
+  define: gallery ? { "import.meta.env.VITE_CAREDESK_SHELL_GALLERY": JSON.stringify("1") } : undefined,
   server: {
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: {
+    proxy: gallery ? undefined : {
       "^/(api|staff)/": {
         bypass(request) {
           if (!patientPath.test((request.url ?? "").split("?")[0])) return false;
@@ -22,4 +25,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });

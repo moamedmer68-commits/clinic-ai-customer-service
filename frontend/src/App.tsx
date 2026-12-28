@@ -1,5 +1,6 @@
+/// <reference types="vite/client" />
 import { ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   LANGUAGE_KEY,
   PATIENT_KEY,
@@ -30,7 +31,17 @@ function initialResetTokenFromUrl(): string {
   return token;
 }
 
+const ShellGallery = import.meta.env.DEV && import.meta.env.VITE_CAREDESK_SHELL_GALLERY === "1"
+  ? lazy(() => import("./ui/fixtures/ShellGallery")) : undefined;
+
 export default function App() {
+  if (ShellGallery && window.location.pathname === "/") {
+    return <Suspense fallback={null}><ShellGallery /></Suspense>;
+  }
+  return <LegacyApp />;
+}
+
+function LegacyApp() {
   const [initialResetToken] = useState(initialResetTokenFromUrl);
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem(LANGUAGE_KEY) === "ar" ? "ar" : "en");
   const [mode, setMode] = useState<AuthMode>(() => initialResetToken ? "reset-confirm" : "login");

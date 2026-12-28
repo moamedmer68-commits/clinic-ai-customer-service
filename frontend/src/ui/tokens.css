@@ -1,0 +1,78 @@
+.cd-shell {
+  --cd-canvas: #f5f8f8;
+  --cd-surface: #ffffff;
+  --cd-ink: #152a32;
+  --cd-muted: #455e67;
+  --cd-boundary: #617881;
+  --cd-rule: #d5e0e1;
+  --cd-action: #00635d;
+  --cd-action-hover: #004b46;
+  --cd-on-action: #ffffff;
+  --cd-secondary: #194271;
+  --cd-accent: #a64618;
+  --cd-selected: #dff3ef;
+  --cd-focus: #1559b1;
+  --cd-focus-gap: #ffffff;
+  --cd-success: #136436;
+  --cd-success-fill: #eaf7ef;
+  --cd-warning: #774b00;
+  --cd-warning-fill: #fff2d6;
+  --cd-error: #a12d26;
+  --cd-error-fill: #fff0ef;
+  --cd-info: #154e86;
+  --cd-info-fill: #eaf3ff;
+  --cd-space-1: .25rem;
+  --cd-space-2: .5rem;
+  --cd-space-3: .75rem;
+  --cd-space-4: 1rem;
+  --cd-space-5: 1.25rem;
+  --cd-space-6: 1.5rem;
+  --cd-space-7: 2rem;
+  --cd-space-8: 2.5rem;
+  --cd-space-9: 3rem;
+  --cd-space-10: 4rem;
+  --cd-radius-small: .375rem;
+  --cd-radius-control: .625rem;
+  --cd-radius-sheet: 1rem;
+  --cd-shadow-menu: 0 4px 16px rgb(21 42 50 / 12%);
+  --cd-shadow-dialog: 0 12px 40px rgb(21 42 50 / 16%);
+  --cd-scrim: rgb(14 32 38 / 48%);
+  --cd-layer-sticky: 2;
+  --cd-layer-menu: 3;
+  --cd-layer-skip: 4;
+  --cd-duration-hover: 100ms;
+  --cd-duration-disclosure: 160ms;
+  --cd-duration-sheet: 220ms;
+  --cd-target: 3rem;
+  --cd-row: 3.25rem;
+  --cd-rail: 4rem;
+  color: var(--cd-ink);
+  background: var(--cd-canvas);
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
+.cd-shell [data-density="compact"] {
+  --cd-target: 2.25rem;
+  --cd-row: 2.5rem;
+}
+
+@media (any-pointer: coarse), (max-width: 599px) {
+  .cd-shell [data-density="compact"] { --cd-target: 2.75rem; }
+}
+
+.cd-shell :where(button, input, select, textarea) { font: inherit; }
+
+.cd-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--cd-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cd-focus-gap);
+  scroll-margin-block: var(--cd-space-2);
+}
+
+@media (forced-colors: active) {
+  .cd-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
+}
