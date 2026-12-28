@@ -105,6 +105,56 @@ jobs:
       - name: Build frontend container
         run: docker build -t caredesk-frontend:ci .
 
+  bilingual-shell:
+    name: Synthetic bilingual shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Verify non-empty disjoint test discovery
+        run: |
+          node -e '
+            const { execSync } = require("node:child_process");
+            const files = (cmd) => new Set(
+              execSync(cmd, { encoding: "utf8" })
+                .split(/\r?\n/)
+                .map((line) => line.match(/([^\s:[\]]+\.spec\.ts):\d+:\d+/)?.[1]?.replace(/\\/g, "/"))
+                .filter(Boolean)
+            );
+            const ui = files("npm run test:ui -- --list");
+            const shell = files("npm run test:shell -- --list");
+            const perf = files("npm run test:shell:perf -- --list");
+            if (!ui.size || !shell.size || !perf.size) throw new Error("Empty suite discovery");
+            for (const [a, b] of [[ui, shell], [ui, perf], [shell, perf]]) {
+              for (const item of a) if (b.has(item)) throw new Error(`Overlapping spec: ${item}`);
+            }
+            console.log({ ui: ui.size, shell: shell.size, perf: perf.size });
+          '
+      - name: Check gallery behavior and capture proposed baselines
+        env:
+          CAREDESK_SHELL_STRICT_SNAPSHOTS: ${{ hashFiles('frontend/shell-tests/snapshots/**') != '' && '1' || '0' }}
+        run: npm run test:shell
+      - name: Measure cold mobile gallery performance
+        run: npm run test:shell:perf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilingual-shell-browser-evidence
+          path: |
+            frontend/test-results/shell/
+            frontend/test-results/shell-perf/
 
   staging:
     name: Isolated synthetic staging and recovery
