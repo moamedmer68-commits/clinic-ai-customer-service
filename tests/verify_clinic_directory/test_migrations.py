@@ -37,7 +37,8 @@ def test_directory_migration_upgrade_downgrade_reupgrade_and_forced_rls(identity
     config = Config()
     config.set_main_option("script_location", str(root / "migrations"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == [HEAD]
+    assert len(script.get_heads()) == 1
+    assert HEAD in {revision.revision for revision in script.iterate_revisions("heads", "base")}
     assert script.get_revision(HEAD).down_revision == PREDECESSOR
 
     rehearsal_cfg = Config()
@@ -49,7 +50,7 @@ def test_directory_migration_upgrade_downgrade_reupgrade_and_forced_rls(identity
         db.execute(text("CREATE TABLE legacy_directory_probe (value text NOT NULL)"))
         db.execute(text("INSERT INTO legacy_directory_probe VALUES ('preserved')"))
 
-    migrate(target, "upgrade", "head")
+    migrate(target, "upgrade", HEAD)
     with target.writer.connect() as db:
         rls_tables = set(db.scalars(text("""
             SELECT relname FROM pg_class
@@ -68,7 +69,7 @@ def test_directory_migration_upgrade_downgrade_reupgrade_and_forced_rls(identity
         assert db.scalar(text("SELECT to_regclass('verifications')")) is None
         assert db.scalar(text("SELECT value FROM legacy_directory_probe")) == "preserved"
 
-    migrate(target, "upgrade", "head")
+    migrate(target, "upgrade", HEAD)
     with target.writer.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == HEAD
         assert db.scalar(text("SELECT value FROM legacy_directory_probe")) == "preserved"

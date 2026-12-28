@@ -40,3 +40,32 @@ def test_explicit_closure_clears_offers_and_supports_safe_status_lookup(schedule
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["cases"] == result.json()["cases"]
     assert len(env.call("GET", slots(branch, day)).json()["items"]) == 2
+
+
+def test_preview_disambiguates_local_time_and_rechecks_a_changed_impact(schedule_env):
+    env, (branch, _), day = schedule_env
+    path = branch["path"]
+    preview = env.call("POST", path + "/exceptions/preview", branch["owner"], data={
+        "kind": "closure", "reason_code": "holiday",
+        "starts_local": "2026-10-29T23:30", "ends_local": "2026-10-30T01:00",
+    })
+    assert preview.status_code == 422
+    assert preview.json()["error"]["code"] == "ambiguous_time"
+    assert preview.json()["error"]["offsets"] == ["+02:00", "+03:00"]
+    assert preview.json()["error"]["field"] == "starts_local"
+
+    change = {"kind": "emergency", "reason_code": "operational_closure",
+              "starts_local": f"{day}T09:00", "ends_local": f"{day}T12:00"}
+    preview = env.call("POST", path + "/exceptions/preview", branch["owner"], data=change)
+    assert preview.status_code == 200 and preview.json()["affected_count"] == 0
+    begin = datetime.combine(day, time(9), ZoneInfo("Africa/Cairo"))
+    with env.db.writer.begin() as db:
+        db.execute(text("""
+            INSERT INTO schedule_fixture_commitments(clinic_id,branch_id,assignment_id,busy_from,busy_until,status)
+            VALUES (:clinic,:branch,:assignment,:begin,:end,'held')
+        """), {**{name: branch[name] for name in ("clinic", "branch", "assignment")},
+                "begin": begin, "end": begin + timedelta(minutes=25)})
+    committed = env.call("POST", path + "/exceptions", branch["owner"], headers={"If-Match": '"1"'},
+                         data={**change, "preview_id": preview.json()["preview_id"]})
+    assert committed.status_code == 409
+    assert env.call("GET", path + "/exceptions", branch["owner"]).json()["items"] == []

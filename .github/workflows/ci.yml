@@ -60,6 +60,11 @@ jobs:
             name: Clinic directory verification and X31/X32 controls
             database: caredesk_003_test
             path: tests/verify_clinic_directory
+          - id: '008'
+            fixture: '003'
+            name: Doctor inventory and closure continuity
+            database: caredesk_003_test
+            path: tests/publish_doctor_inventory
     services:
       postgres:
         image: postgres:16-alpine
@@ -185,7 +190,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/publish_doctor_inventory)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           fi
@@ -221,6 +226,8 @@ jobs:
         run: npx playwright test --config=playwright.workplace.config.ts --forbid-only
       - name: Run Playwright clinic directory verification tests
         run: npx playwright test --config=playwright.directory.config.ts --forbid-only
+      - name: Run Playwright doctor inventory tests
+        run: npx playwright test --config=playwright.scheduling.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -271,15 +278,17 @@ jobs:
             const perf = files("npm run test:shell:perf -- --list");
             const workplace = files("npx playwright test --config=playwright.workplace.config.ts --list");
             const directory = files("npx playwright test --config=playwright.directory.config.ts --list");
-            if (!ui.size || !shell.size || !perf.size || !workplace.size || !directory.size) throw new Error("Empty suite discovery");
-            for (const [a, b] of [
-              [ui, shell], [ui, perf], [ui, workplace], [ui, directory],
-              [shell, perf], [shell, workplace], [shell, directory],
-              [perf, workplace], [perf, directory], [workplace, directory],
-            ]) {
-              for (const item of a) if (b.has(item)) throw new Error(`Overlapping spec: ${item}`);
+            const schedule = files("npx playwright test --config=playwright.scheduling.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, schedule };
+            const seen = new Set();
+            for (const [name, cases] of Object.entries(suites)) {
+              if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);
+              for (const item of cases) {
+                if (seen.has(item)) throw new Error(`Overlapping spec: ${item}`);
+                seen.add(item);
+              }
             }
-            console.log({ ui: ui.size, shell: shell.size, perf: perf.size, workplace: workplace.size, directory: directory.size });
+            console.log(Object.fromEntries(Object.entries(suites).map(([name, cases]) => [name, cases.size])));
           '
       - name: Check bilingual gallery, accessibility and visual baselines
         env:

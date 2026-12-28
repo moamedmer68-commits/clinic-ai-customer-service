@@ -55,3 +55,19 @@ def test_fail_closed_replay_and_public_withdrawal(schedule_env):
         db.execute(text("UPDATE verifications SET expires_at=clock_timestamp() WHERE branch_id=:branch"),
                    {"branch": branch["branch"]})
     assert env.call("GET", slots(branch, day)).status_code == 404
+
+
+def test_revoked_grant_denies_next_read_and_audit_failure_blocks_disclosure(schedule_env):
+    env, (branch, _), day = schedule_env
+    path = branch["path"] + "/hours"
+    env.seed_clinic_role("manager_a", branch["clinic"], "clinic_manager", branch["branch"])
+    first = env.call("PUT", path, "manager_a", data=hours(branch, day), headers={"If-Match": '"1"'})
+    assert first.status_code == 200, first.text
+    with env.db.writer.begin() as db:
+        db.execute(text("UPDATE user_roles SET revoked_at=clock_timestamp() WHERE user_id=:actor AND branch_id=:branch"),
+                   {"actor": env.actors["manager_a"].id, "branch": branch["branch"]})
+    assert env.call("GET", path, "manager_a").status_code == 404
+    with env.db.writer.begin() as db:
+        assert db.scalar(text("SELECT count(*) FROM schedule_audit WHERE result='deny' AND clinic_id IS NULL")) == 1
+        db.execute(text("ALTER TABLE schedule_audit ADD CONSTRAINT synthetic_audit_outage CHECK (false) NOT VALID"))
+    assert env.call("GET", path, branch["owner"]).status_code == 503
