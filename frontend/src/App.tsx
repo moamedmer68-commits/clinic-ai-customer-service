@@ -35,8 +35,14 @@ const ShellGallery = import.meta.env.DEV && import.meta.env.VITE_CAREDESK_SHELL_
   ? lazy(() => import("./ui/fixtures/ShellGallery")) : undefined;
 const WorkplaceTeam = import.meta.env.VITE_WORKPLACE_GRANTS_ENABLED === "1"
   ? lazy(() => import("./features/workplace-grants/Team")) : undefined;
+const ClinicSetup = import.meta.env.VITE_CLINIC_DIRECTORY_ENABLED === "1"
+  ? lazy(() => import("./features/clinics/Setup")) : undefined;
+const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (ClinicSetup && CLINIC_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><ClinicSetup /></Suspense>;
+  }
   if (WorkplaceTeam && ["/work/select", "/work/team"].includes(window.location.pathname)) {
     return <Suspense fallback={null}><WorkplaceTeam /></Suspense>;
   }
