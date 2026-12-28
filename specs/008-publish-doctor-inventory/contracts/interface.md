@@ -2,6 +2,8 @@
 
 GET/PUT B/hours accepts local recurrence, zone and version. POST B/exceptions/preview returns own affected counts and opaque conflicts. POST B/exceptions rechecks before commit. GET B/slots accepts service and up to 31 local dates. Return slot, doctor, start, end, zone, slot version, pricing ID and revision, amount, currency and policy version. No foreign location or holder.
 
+FR-007 requires a deliberate, authorized reopening. Revalidate eligible future inventory under the scheduling lock and preserve existing visit facts. FR-003 requires the confirmed closure outcome and an accountable resolution list in the authorized branch scope. After an interrupted request, staff must be able to check the recorded closure outcome before acting again. Freeze the exact reopening and outcome lookup shapes in T004 after the applicable policy sign-off.
+
 ## Transport and access
 
 Families · SCH. Use the [v1 catalogue](../../../docs/master/API_DESIGN.md) only for the slice above. Base `/api/v1`, C = `/clinics/{clinic_id}`, B = `C/branches/{branch_id}`. Public projections contain approved fields only. Require the [permission matrix](../../../docs/master/AUTHORIZATION_MATRIX.md) for each private operation. Derive actor and scope, verify audience, membership or ownership again at use, and audit sensitive decisions. No private caching.
@@ -18,3 +20,5 @@ For applicable operations use opaque scoped cursors, If-Match on mutable revisio
 | B01 Select visit `/book/:offering` G/P | CAT SCH type, branch, duration, price, date, time | Choose slot → B02 via I01 as needed, change G05 or sign in to join P07 | load days → next date → refresh slots → chosen ID | Time. Selecting a public slot promises no reservation. Recheck after authentication. |
 
 Apply the [responsive profiles](../../../docs/master/SCREEN_INVENTORY.md), [design system](../../../docs/master/DESIGN_SYSTEM.md) and [accessibility review](../../../docs/master/ACCESSIBILITY_PLAN.md). Test RTL and LTR, keyboard return, screen reader feedback and narrow layouts. Shared screens show the full destination. Hide features beyond the approved slice.
+
+The screen inventory describes the shared destination across features. In 008, D03 provides the scheduling and authorized availability portion, and B01 provides advisory slot selection. Later appointment and queue commands remain outside the SCH slice. Use synthetic fixtures for existing visits and cases during closure acceptance as described in the [quickstart](../quickstart.md).
