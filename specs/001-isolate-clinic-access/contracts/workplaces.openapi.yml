@@ -1,0 +1,365 @@
+openapi: 3.1.0
+info:
+  title: CareDesk workplace directory
+  version: 1.0.0
+paths:
+  /api/v1/me/workplaces:
+    get:
+      summary: Get Workplaces
+      operationId: get_workplaces_api_v1_me_workplaces_get
+      security:
+      - NamedStaffBearer: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkplacePage'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+        '401':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Unauthorized
+        '409':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Conflict
+        '422':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Unprocessable Entity
+        '503':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Service Unavailable
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 1024
+      - name: Accept-Language
+        in: header
+        schema:
+          type: string
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/roster:
+    get:
+      summary: Get Roster
+      operationId: get_roster_api_v1_clinics__clinic_id__branches__branch_id__roster_get
+      security:
+      - NamedStaffBearer: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RosterPage'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+        '401':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Unauthorized
+        '404':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Not Found
+        '409':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Conflict
+        '422':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Unprocessable Entity
+        '503':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+          description: Service Unavailable
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 1024
+      - name: Accept-Language
+        in: header
+        schema:
+          type: string
+      - name: clinic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: branch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+components:
+  schemas:
+    ErrorBody:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+        request_id:
+          type: string
+          title: Request Id
+      type: object
+      required:
+      - error
+      - request_id
+      title: ErrorBody
+    ErrorDetail:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorDetail
+    Labels:
+      properties:
+        ar:
+          type: string
+          title: Ar
+        en:
+          type: string
+          title: En
+      type: object
+      required:
+      - ar
+      - en
+      title: Labels
+    RosterEntry:
+      properties:
+        public_staff_ref:
+          type: string
+          format: uuid
+          title: Public Staff Ref
+        display_name:
+          type: string
+          title: Display Name
+        role_labels:
+          items:
+            $ref: '#/components/schemas/Labels'
+          type: array
+          title: Role Labels
+      type: object
+      required:
+      - public_staff_ref
+      - display_name
+      - role_labels
+      title: RosterEntry
+    RosterPage:
+      properties:
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        permission_revision:
+          type: string
+          title: Permission Revision
+        clinic_id:
+          type: string
+          format: uuid
+          title: Clinic Id
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
+        branch_label:
+          $ref: '#/components/schemas/Labels'
+        items:
+          items:
+            $ref: '#/components/schemas/RosterEntry'
+          type: array
+          title: Items
+      type: object
+      required:
+      - next_cursor
+      - permission_revision
+      - clinic_id
+      - branch_id
+      - branch_label
+      - items
+      title: RosterPage
+    Workplace:
+      properties:
+        clinic_id:
+          type: string
+          format: uuid
+          title: Clinic Id
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
+        clinic_label:
+          $ref: '#/components/schemas/Labels'
+        branch_label:
+          $ref: '#/components/schemas/Labels'
+        role_codes:
+          items:
+            type: string
+          type: array
+          title: Role Codes
+      type: object
+      required:
+      - clinic_id
+      - branch_id
+      - clinic_label
+      - branch_label
+      - role_codes
+      title: Workplace
+    WorkplacePage:
+      properties:
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        permission_revision:
+          type: string
+          title: Permission Revision
+        items:
+          items:
+            $ref: '#/components/schemas/Workplace'
+          type: array
+          title: Items
+      type: object
+      required:
+      - next_cursor
+      - permission_revision
+      - items
+      title: WorkplacePage
+  securitySchemes:
+    NamedStaffBearer:
+      type: http
+      scheme: bearer

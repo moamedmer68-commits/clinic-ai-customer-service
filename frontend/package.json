@@ -8,7 +8,11 @@
     "typecheck": "tsc --noEmit",
     "test:ui": "playwright test",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "shell:dev": "vite --mode shell --host 127.0.0.1 --port 5175 --strictPort",
+    "test:shell": "playwright test --config=playwright.shell.config.ts",
+    "shell:preview": "vite build --config vite.shell.config.ts && vite preview --config vite.shell.config.ts",
+    "test:shell:perf": "node shell-preview/run-performance.mjs"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -20,7 +24,9 @@
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "@vitejs/plugin-react": "4.3.4",
+    "axe-core": "4.14.1",
     "typescript": "5.7.2",
-    "vite": "6.4.6"
+    "vite": "6.4.6",
+    "web-vitals": "5.1.0"
   }
 }

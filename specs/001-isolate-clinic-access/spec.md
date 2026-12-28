@@ -1,6 +1,6 @@
 # Feature Specification: Isolate clinic access
 
-**Feature Branch** `main` (planning workspace) · **Created** 2026-12-26 · **Status** Draft for approval
+**Feature Branch** `feature/001-isolate-clinic-access` · **Created** 2026-12-26 · **Status** Draft for approval
 
 **Input** Allow independent Egyptian clinics to share a platform without sharing private records. First milestone of the [master plan](../../MASTER_PLAN.md).
 
@@ -39,6 +39,9 @@ A clinic owner needs an existing grant withdrawal to take effect even for a sign
 1. Given a committed withdrawal, when either session next requests the roster, then neither receives private information.
 2. Given a suspended clinic, when any member opens its private roster, then access is denied and other active memberships still work.
 
+3. Given a previously valid page, when a role expires or changes, then a lost grant yields the missing-record response and an otherwise authorised but outdated page requires a restart.
+4. Given an unlinked, conflicting or withdrawn identity, when either directory is requested, then no assignment is disclosed even to a legacy administrator.
+
 ### Edge Cases
 
 Missing context, an expired session, unassigned staff, a reused workplace name, a hidden branch or an unavailable authority must never select a default clinic. Public directory entries grant no private access.
@@ -48,15 +51,17 @@ Missing context, an expired session, unassigned staff, a reused workplace name, 
 ### Functional Requirements
 
 - **FR-001** List only active workplaces and permitted branches with unique stable references and bilingual labels (stories 1 and 2).
-- **FR-002** Require an explicit workplace selection and check the actor, membership, branch, permission and resource owner on every private request (1 and 2).
+- **FR-002** Allow discovery of the verified individual’s own active assignments before selection. Require an explicit clinic and branch for the roster and check the actor, membership, branch, permission and resource owner on every roster request and page (1 and 2).
 - **FR-003** Isolate simultaneous sessions and successive workplace selections. Never combine rights across workplaces (2).
 - **FR-004** Honour suspension and revocation on the next access after withdrawal commits, without waiting for sign-out (3).
-- **FR-005** Record actor, time, decision, reason and correlation reference without patient details, for grants, withdrawals and private roster reads including denials (1–3).
-- **FR-006** Return no private roster when authority or required audit recording is unavailable (1–3).
+- **FR-005** Record actor, time, decision, reason and correlation reference without patient details, for grants, withdrawals and both private reads including denials (1–3).
+- **FR-006** Return no private data when authority or required audit recording is unavailable (1–3).
+- **FR-007** Require a live named staff session linked by review to one active user and that user's corresponding live session. Deny shared, missing, ambiguous or stale credentials. Legacy roles confer no workplace rights (1–3).
+- **FR-008** Reject outdated page continuations after effective access changes, including removal and restoration between reads. Recheck current rights before indicating a page conflict (2–3).
 
 ### Key Entities
 
-A user holds independent memberships. A clinic owns branches. A grant names a role and its permitted scope. A decision record explains access without disclosing roster contents.
+A reviewed identity link connects a named staff account to one user. Sessions belong to that user. A user holds independent memberships. A clinic owns branches. A grant names a role and its permitted scope. A decision record explains access without disclosing roster contents.
 
 ## Success Criteria *(mandatory)*
 

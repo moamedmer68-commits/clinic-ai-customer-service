@@ -2,16 +2,24 @@
 
 ## Continuous integration (CI)
 
-GitHub Actions runs on every branch push, pull requests targeting `main`, and manual dispatch. The current workflow:
+GitHub Actions runs on every branch push, pull requests targeting `main`, and manual dispatch. The Python jobs use Ubuntu 24.04, Python 3.12 and pinned runtime and test requirements. Each job checks installed dependencies and gets its own synthetic PostgreSQL 16 service bound to loopback.
 
-1. Uses Ubuntu with Python 3.12.
-2. Installs the curated dependency files `requirements-runtime.txt` and `requirements-test.txt`.
-3. Runs `pip check`.
-4. Compiles the API, Streamlit UI, agent, tools, knowledge base, and support modules.
-5. Runs the full pytest suite with isolated SQLite paths for CI.
-6. Builds a container image from the repository Dockerfile.
+| Suite | Coverage |
+| --- | --- |
+| Python baseline | Application tests and the SQLite and PostgreSQL variants for shared stores and transactional appointments. Compiles the application and builds the backend image. |
+| Tenant isolation | Workplace directory permissions, tenant boundaries and migration upgrade and downgrade. |
+| Legacy migration | Synthetic import, legacy compatibility, schema rollback and restore. |
+| Account lifecycle | Identity migrations, account isolation, sessions and recovery. |
+| Workplace grants | Workplace invitations, concurrent acceptance races, permission ceiling, independent approval, withdrawal and directory cookie compatibility. |
+| Frontend | TypeScript checking and production build, Playwright application and workplace grants tests, isolated browser-to-backend verification and frontend image build. |
+| Bilingual shell | Disjoint Playwright discovery, Arabic and English behavior, axe accessibility, screenshots and cold mobile performance. |
+| Synthetic staging | Compose validation, proxy authentication, persistence across restart and PostgreSQL dump and restore. |
 
-CI does not publish or deploy the image. A passing run is a code/runtime quality gate, not evidence of a clinic-approved dataset, production security sign-off, or a successful hosted deployment.
+The PostgreSQL preparation step verifies the server major version and database identity, rotates the bootstrap password, and configures feature fixtures and their synthetic database markers. The baseline lane excludes the four feature suites that run independently. The migration lane materializes the checked-in synthetic reference into a separate legacy source database and gives its dedicated reader access to the fixture's appointment slots.
+
+The shell job uploads proposed screenshots until reviewers approve and commit the Linux Chromium baselines under `frontend/shell-tests/snapshots/chromium/`. After that, CI checks for pixel differences and fails on missing snapshots without updating the baselines.
+
+Use `actionlint .github/workflows/ci.yml` for local workflow validation. The workflow runs only when triggered in GitHub Actions. CI builds images for verification and keeps them local to the runner.
 
 ## Container scaffold
 
@@ -37,7 +45,3 @@ Before adding a deploy job, decide:
 6. Backup/restore and rollback plan with a documented post-deploy smoke check.
 
 Once configured, deploy only from a protected branch/environment after CI success, publish an immutable image/artifact, and run authenticated readiness/smoke checks. Do not store credentials or patient data in repository files.
-
-## Current known limitation
-
-Local validation found Docker and Docker Compose CLIs installed, and `docker compose config --quiet` succeeded with placeholder environment values. The Docker Engine pipe was not available at the time of testing, so the image build could not be executed locally. The CI workflow contains the image-build step to perform that verification on a hosted runner.

@@ -1,0 +1,21 @@
+# Phase 1 model · 013 · Govern support cases
+
+Require a named assignment on operational intake despite nullable storage. Case transitions pending → acknowledged → resolved or cancellation before resolution. Bind replies to audience and sequence with no patient-visible internal gaps. Support grants require clinic case, reason, verbs, fields and independent MFA approval for at most 30 minutes proposed. Platform-only tickets remain metadata-only.
+
+## Relevant records and relationships
+
+The [dictionary](../../docs/master/DATABASE_DESIGN.md) governs types and relationships. These are dependencies and projections, not permission to create or read entire tables. Inherit UUID, creation time and mutable revision. T is tenant root, C requires clinic, B adds matching branch, I is personal, G restricted shared and X explicitly dual. Validate composite parent keys. A missing scope never permits a tenant read. The second code names the dictionary retention class.
+
+| Record | Scope / retention | Fields and links | Keys | Rules and transitions |
+| --- | --- | --- | --- | --- |
+| `support_tickets` · Handoff, complaint and help | X / B | `branch_id → branches?`, `conversation_id → conversations?`, `opened_by → users?`, `assigned_to → users?`, `kind text`, `summary text`, `status text`, `due_at timestamptz`, `closed_at timestamptz?` | K(status,due_at), K(assigned_to,status), K(conversation) | Handoff needs clinic context. Pending → acknowledged → resolved, or cancel before resolution. Redact synopsis and detach expired conversation. |
+| `ticket_replies` · Case correspondence | X / B | `ticket_id → support_tickets`, `author_id → users`, `sequence integer`, `audience text`, `body text` | U(ticket,sequence), K(author,created_at) | Inherit exact ticket scope. Append bounded redacted replies. Separate internal and requester visibility. Purge with case. |
+| `support_grants` · Time-limited support access | C / A | `user_id → users`, `ticket_id → support_tickets`, `approver_id → users`, `scope jsonb`, `expires_at timestamptz`, `revoked_at timestamptz?` | U(ticket,user,expires_at), K(user,expires_at) | Independent approval, active scoped ticket, explicit fields and end time. Revoke at close. |
+| `audit_logs` · Append-only access history | X / A | `actor_id → users?`, `branch_id → branches?`, `request_id text`, `action text`, `resource_type text`, `resource_id uuid?`, `result text`, `reason_code text?` | K(request_id), K(actor,created_at), K(resource_type,resource_id) | Opaque historical reference. Append minimal structured facts and protect integrity. Seal before archival. |
+| `feature_flags` · Controlled rollout | X / M | `key text`, `enabled boolean`, `audience jsonb`, `expires_at timestamptz?`, `changed_by → users` | U(clinic,key) nulls equal, K(expires_at) | Platform kill switch wins. Never override permission or plan ceiling. Remove expired experiments. |
+| `notifications` · Per-recipient delivery | X / J | `user_id → users?`, `clinic_patient_id → clinic_patients?`, `appointment_id → appointments?`, `channel text`, `template text`, `read_at timestamptz?`, `dedupe_key text`, `deliver_at timestamptz`, `status text`, `attempts integer`, `provider_ref text?` | U(clinic,dedupe_key) nulls equal, K(status,deliver_at), K(user,created_at) | Exactly one authorized recipient. Queued → delivered, skipped or exhausted after bounded retries. Suppress obsolete reminders. |
+| `outbox_events` · Committed integration work | X / J | `kind text`, `aggregate_id uuid`, `aggregate_version integer`, `event_key text`, `payload jsonb`, `status text`, `attempts integer`, `available_at timestamptz`, `lease_until timestamptz?`, `lease_owner uuid?`, `schema_revision integer`, `request_id text` | U(clinic,event_key) nulls equal, K(status,available_at) | Versioned reference payload. Ready → leased → published or dead. Recover expired leases and replay by event ID. |
+
+## Verification boundary
+
+Disable delivery, repeat intake and compare ticket count. Trigger deadline escalation across a closed shift. Verify patient-visible sequence, revoke support access during a file read and test case persistence failure with direct contact fallback. Keep fixtures synthetic. Apply approved retention and hold decisions to evidence and derivatives. No migration is authorised.

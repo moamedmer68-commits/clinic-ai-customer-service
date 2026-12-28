@@ -1,0 +1,16 @@
+.cd-shell .cd-motion-disclosure { animation: cd-disclose var(--cd-duration-disclosure) ease-out; }
+.cd-shell .cd-motion-sheet[open] { animation: cd-disclose var(--cd-duration-sheet) ease-out; }
+
+@keyframes cd-disclose {
+  from { opacity: 0; transform: translateY(.375rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-shell, .cd-shell * {
+    --cd-duration-hover: 0ms;
+    --cd-duration-disclosure: 0ms;
+    --cd-duration-sheet: 0ms;
+    scroll-behavior: auto;
+  }
+}

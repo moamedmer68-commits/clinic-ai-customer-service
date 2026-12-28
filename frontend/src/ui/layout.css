@@ -1,0 +1,69 @@
+.cd-shell {
+  --cd-columns: 4;
+  --cd-gutter: var(--cd-space-3);
+  --cd-content-max: 100%;
+  --cd-staff-max: var(--cd-content-max);
+}
+
+.cd-shell .cd-container {
+  inline-size: 100%;
+  max-inline-size: var(--cd-content-max);
+  margin-inline: auto;
+  padding-inline: var(--cd-gutter);
+  padding-left: max(var(--cd-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--cd-gutter), env(safe-area-inset-right));
+}
+
+.cd-shell [data-density="compact"] .cd-container,
+.cd-shell .cd-container[data-density="compact"] { max-inline-size: var(--cd-staff-max); }
+
+.cd-shell .cd-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cd-columns), minmax(0, 1fr));
+  gap: var(--cd-gutter);
+}
+
+.cd-shell .cd-grid > * { min-inline-size: 0; }
+.cd-shell .cd-form { inline-size: 100%; max-inline-size: 35rem; }
+.cd-shell .cd-sticky-actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--cd-layer-sticky);
+  padding-block: var(--cd-space-3) max(var(--cd-space-3), env(safe-area-inset-bottom));
+  background: var(--cd-surface);
+  border-block-start: 1px solid var(--cd-rule);
+}
+
+.cd-shell .cd-sr-only,
+.cd-shell .cd-skip:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cd-shell .cd-skip:focus {
+  position: fixed;
+  inset-block-start: var(--cd-space-3);
+  inset-inline-start: var(--cd-gutter);
+  z-index: var(--cd-layer-skip);
+  padding: var(--cd-space-3);
+  background: var(--cd-surface);
+}
+
+@media (min-width: 360px) { .cd-shell { --cd-gutter: var(--cd-space-4); } }
+@media (min-width: 600px) {
+  .cd-shell { --cd-columns: 8; --cd-gutter: var(--cd-space-5); --cd-content-max: 52.5rem; }
+}
+@media (min-width: 900px) {
+  .cd-shell { --cd-columns: 12; --cd-gutter: var(--cd-space-6); --cd-content-max: 71.25rem; }
+}
+@media (min-width: 1200px) {
+  .cd-shell { --cd-content-max: 80rem; --cd-staff-max: 92.5rem; }
+}
+@media (min-width: 1600px) {
+  .cd-shell { --cd-gutter: var(--cd-space-7); --cd-content-max: 82.5rem; --cd-staff-max: 110rem; }
+}
