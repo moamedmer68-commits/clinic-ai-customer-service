@@ -1,0 +1,562 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Clinic Directory Verification
+  version: '1.0'
+  description: >
+    Feature 006 local synthetic scope (ORG, ADM, CAT). Default-off behind
+    CLINIC_DIRECTORY_ENABLED. Uses Feature 003 audience-bound sessions,
+    quarantined private evidence files, independent fresh-MFA super-admin
+    decisions, non-overlapping versioned EGP pricing, X31 schedule import
+    quarantine and X32 clinic isolation switches.
+paths:
+  /api/v1/applications:
+    post:
+      summary: Submit or update a draft clinic application
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClinicApplicationRequest' }
+      responses:
+        '201': { description: Draft clinic application created, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicApplication' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    get:
+      summary: List applicant's own clinic applications and review status
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Scoped applicant applications, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ClinicApplication' } } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/doctor-profiles:
+    post:
+      summary: Create or update caller's professional doctor profile and credentials
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DoctorProfileRequest' }
+      responses:
+        '201': { description: Doctor profile saved, content: { application/json: { schema: { $ref: '#/components/schemas/DoctorProfile' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/files:
+    post:
+      summary: Register private evidence or portrait metadata in quarantine
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileRegisterRequest' }
+      responses:
+        '201': { description: File registered in quarantine, content: { application/json: { schema: { $ref: '#/components/schemas/FileRecord' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/files/{file_id}/scan:
+    post:
+      summary: Transition synthetic quarantined file scan state
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileScanRequest' }
+      responses:
+        '200': { description: File scan state updated, content: { application/json: { schema: { $ref: '#/components/schemas/FileRecord' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/verifications:
+    post:
+      summary: Submit clinic branch or doctor verification request for independent review
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationSubmitRequest' }
+      responses:
+        '201': { description: Verification submitted, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/verifications:
+    get:
+      summary: List verification queue for independent platform super-admin review
+      tags: [ADM]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Pending and decided verification items, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Verification' } } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/verifications/{verification_id}/decision:
+    post:
+      summary: Record independent super-admin verification decision with fresh MFA
+      tags: [ADM]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: verification_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationDecisionRequest' }
+      responses:
+        '200': { description: Decision recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/clinics/{clinic_id}/status:
+    post:
+      summary: Suspend or reopen a clinic or toggle its X32 publication isolation switch
+      tags: [ADM]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClinicControlRequest' }
+      responses:
+        '200': { description: Clinic status or X32 flag updated, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches:
+    post:
+      summary: Add a branch to a clinic (requires its own evidence manifest before publishing)
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchRequest' }
+      responses:
+        '201': { description: Branch created, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}:
+    patch:
+      summary: Update branch profile, address, coordinates or status (material change invalidates approved manifest)
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchUpdateRequest' }
+      responses:
+        '200': { description: Branch updated, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/assignments:
+    post:
+      summary: Assign a verified doctor to a branch with dated period and optional fee delegation
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignmentRequest' }
+      responses:
+        '201': { description: Doctor-branch assignment created, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/services:
+    post:
+      summary: Create or replace a bookable doctor service offering for a branch
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceRequest' }
+      responses:
+        '201': { description: Service offering created, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/prices:
+    post:
+      summary: Publish an effective service price period in EGP minor units (immutable history)
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceRequest' }
+      responses:
+        '201': { description: Effective price published, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/schedule-imports/preview:
+    post:
+      summary: Validate synthetic schedule import rows and quarantine ambiguous or conflicting entries (X31)
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/OriginHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleImportPreviewRequest' }
+      responses:
+        '200': { description: Quarantine and accepted row summary, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/continuity:
+    get:
+      summary: Read authorised staff continuity list of existing booked obligations when suspended or lapsed
+      tags: [ORG]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Clinic continuity obligations list, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/clinics/{clinic_id}/preview:
+    get:
+      summary: Public allowlist preview of approved clinic, branches, verified doctors, services and effective fees
+      tags: [CAT]
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Public allowlist projection, content: { application/json: { schema: { $ref: '#/components/schemas/PublicClinicPreview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: caredesk_session
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: { type: string }
+    OriginHeader:
+      name: Origin
+      in: header
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string }
+  responses:
+    Error:
+      description: Safe localized error envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, request_id]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+              request_id: { type: string }
+  schemas:
+    ClinicApplicationRequest:
+      type: object
+      additionalProperties: false
+      required: [slug, legal_name, name_ar, name_en, branch]
+      properties:
+        clinic_id: { type: [string, 'null'], format: uuid }
+        slug: { type: string }
+        legal_name: { type: string }
+        name_ar: { type: string }
+        name_en: { type: string }
+        public_profile: { type: object }
+        booking_policy: { type: object }
+        branch: { $ref: '#/components/schemas/BranchRequest' }
+    BranchRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name_ar, name_en, area_code, public_phone, address]
+      properties:
+        code: { type: string }
+        name_ar: { type: string }
+        name_en: { type: string }
+        area_code: { type: string }
+        public_phone: { type: string }
+        tz: { type: string, default: Africa/Cairo }
+        lat: { type: [number, 'null'] }
+        lon: { type: [number, 'null'] }
+        address: { type: object }
+    BranchUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name_ar: { type: string }
+        name_en: { type: string }
+        public_phone: { type: string }
+        tz: { type: string }
+        lat: { type: [number, 'null'] }
+        lon: { type: [number, 'null'] }
+        address: { type: object }
+        status: { type: string, enum: [active, suspended, archived] }
+    DoctorProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [name_ar, name_en, issuer, license_number, specializations]
+      properties:
+        name_ar: { type: string }
+        name_en: { type: string }
+        aliases: { type: array, items: { type: string } }
+        issuer: { type: string }
+        license_number: { type: string }
+        photo_id: { type: [string, 'null'], format: uuid }
+        gender: { type: [string, 'null'], enum: [female, male, null] }
+        profile: { type: object }
+        specializations: { type: array, items: { type: object } }
+        qualifications: { type: array, items: { type: object } }
+    FileRegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [object_key, purpose, mime, bytes, digest]
+      properties:
+        clinic_id: { type: [string, 'null'], format: uuid }
+        object_key: { type: string }
+        purpose: { type: string, enum: [clinic_license, founder_id, doctor_license, qualification_proof, doctor_portrait] }
+        mime: { type: string }
+        bytes: { type: integer, minimum: 1 }
+        digest: { type: string }
+        expires_at: { type: [string, 'null'], format: date-time }
+    FileScanRequest:
+      type: object
+      additionalProperties: false
+      required: [scan_state]
+      properties:
+        scan_state: { type: string, enum: [scanned, accepted, rejected] }
+    VerificationSubmitRequest:
+      type: object
+      additionalProperties: false
+      required: [file_id]
+      properties:
+        clinic_id: { type: [string, 'null'], format: uuid }
+        branch_id: { type: [string, 'null'], format: uuid }
+        doctor_id: { type: [string, 'null'], format: uuid }
+        file_id: { type: string, format: uuid }
+        expires_at: { type: [string, 'null'], format: date-time }
+    VerificationDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, reason_code]
+      properties:
+        decision: { type: string, enum: [approved, declined, renewal_required] }
+        reason_code: { type: string }
+        expires_at: { type: [string, 'null'], format: date-time }
+    ClinicControlRequest:
+      type: object
+      additionalProperties: false
+      required: [action, reason_code]
+      properties:
+        action: { type: string, enum: [suspend, reopen, disable_publish, enable_publish] }
+        reason_code: { type: string }
+        expires_at: { type: [string, 'null'], format: date-time }
+    AssignmentRequest:
+      type: object
+      additionalProperties: false
+      required: [doctor_id, active_from]
+      properties:
+        doctor_id: { type: string, format: uuid }
+        active_from: { type: string, format: date }
+        active_until: { type: [string, 'null'], format: date }
+        pricing_delegated: { type: boolean, default: false }
+        photo_id: { type: [string, 'null'], format: uuid }
+    ServiceRequest:
+      type: object
+      additionalProperties: false
+      required: [doctor_branch_id, consultation_type_code, labels, minutes]
+      properties:
+        doctor_branch_id: { type: string, format: uuid }
+        consultation_type_code: { type: string }
+        labels: { type: object }
+        minutes: { type: integer, minimum: 1, maximum: 1440 }
+        buffer_before: { type: integer, minimum: 0, default: 0 }
+        buffer_after: { type: integer, minimum: 0, default: 0 }
+        window_start: { type: [string, 'null'] }
+        window_end: { type: [string, 'null'] }
+    PriceRequest:
+      type: object
+      additionalProperties: false
+      required: [service_id, amount_minor, valid_from]
+      properties:
+        service_id: { type: string, format: uuid }
+        amount_minor: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [EGP], default: EGP }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: [string, 'null'], format: date-time }
+    ScheduleImportPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+    ClinicApplication: { type: object }
+    DoctorProfile: { type: object }
+    FileRecord: { type: object }
+    Verification: { type: object }
+    PublicClinicPreview: { type: object }
