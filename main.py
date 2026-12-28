@@ -126,6 +126,9 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
     clinic_directory_enabled = account_lifecycle_enabled and (
         os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
     )
+    doctor_inventory_enabled = clinic_directory_enabled and (
+        os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -151,6 +154,11 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         from clinic_platform.directory.verification import ClinicDirectoryService
 
         redact_clinic_directory_access_logs()
+    if doctor_inventory_enabled:
+        from clinic_platform.scheduling.routes import redact_schedule_access_logs, router as schedule_router
+        from clinic_platform.scheduling.service import InventoryService
+
+        redact_schedule_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -197,6 +205,10 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         app.state.clinic_directory = (
             ClinicDirectoryService(account.engine, account.trusted_origins)
             if clinic_directory_enabled and account is not None else None
+        )
+        app.state.doctor_inventory = (
+            InventoryService(account.engine, account.trusted_origins)
+            if doctor_inventory_enabled and account is not None else None
         )
         yield
         if app.state.checkpoint_connection is not None:
@@ -288,6 +300,8 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         api.include_router(grants_router)
     if clinic_directory_enabled:
         api.include_router(clinic_directory_router)
+    if doctor_inventory_enabled:
+        api.include_router(schedule_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
