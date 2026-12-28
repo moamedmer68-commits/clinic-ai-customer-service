@@ -126,6 +126,7 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
     clinic_directory_enabled = account_lifecycle_enabled and (
         os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
     )
+    provider_discovery_enabled = os.getenv("PROVIDER_DISCOVERY_ENABLED", "").strip().lower() == "true"
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -151,6 +152,12 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         from clinic_platform.directory.verification import ClinicDirectoryService
 
         redact_clinic_directory_access_logs()
+    if provider_discovery_enabled:
+        from clinic_platform.catalog.projection import DirectoryProjection, approved_aliases
+        from clinic_platform.catalog.routes import redact_catalog_access_logs, router as catalog_router
+        from clinic_platform.catalog.search import Catalog
+
+        redact_catalog_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -198,6 +205,13 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
             ClinicDirectoryService(account.engine, account.trusted_origins)
             if clinic_directory_enabled and account is not None else None
         )
+        app.state.provider_catalog = None
+        if provider_discovery_enabled and app.state.clinic_directory is not None:
+            try:
+                aliases = approved_aliases(os.getenv("PROVIDER_DISCOVERY_APPROVED_ALIASES", ""))
+                app.state.provider_catalog = Catalog(DirectoryProjection(account.engine), approved_aliases=aliases)
+            except (OSError, ValueError):
+                logger.error("Provider discovery started without approved alias configuration")
         yield
         if app.state.checkpoint_connection is not None:
             closer = app.state.checkpoint_connection
@@ -288,6 +302,8 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         api.include_router(grants_router)
     if clinic_directory_enabled:
         api.include_router(clinic_directory_router)
+    if provider_discovery_enabled:
+        api.include_router(catalog_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
