@@ -179,7 +179,11 @@ BEGIN
     ) THEN RAISE EXCEPTION 'not_found'; END IF;
 
     manager := workplace_has_permission(actor,p_clinic,p_branch,'directory.manage');
-    roster := p_calendar AND workplace_has_permission(actor,p_clinic,p_branch,'roster.read');
+    roster := p_calendar AND workplace_has_permission(actor,p_clinic,p_branch,'roster.read') AND EXISTS (
+        SELECT FROM user_roles g JOIN roles r ON r.id=g.role_id AND r.code='receptionist' AND r.enabled
+        JOIN clinic_memberships m ON (m.clinic_id,m.user_id,m.id)=(g.clinic_id,g.user_id,g.membership_id) AND m.status='active'
+        WHERE (g.clinic_id,g.branch_id,g.user_id)=(p_clinic,p_branch,actor) AND g.revoked_at IS NULL
+    );
     SELECT EXISTS (
         SELECT FROM doctor_branches a
         JOIN clinic_memberships m ON (m.clinic_id,m.user_id,m.id)=(a.clinic_id,a.user_id,a.membership_id)
@@ -223,6 +227,35 @@ RETURNS void LANGUAGE sql SET search_path=pg_catalog,@schema@,pg_temp AS $$
     VALUES (p_actor,p_clinic,p_branch,p_action,'allow','authorized',p_request)
 $$;
 
+CREATE FUNCTION schedule_rules_conflict(p_assignment uuid,p_rules jsonb)
+RETURNS boolean LANGUAGE sql SET search_path=pg_catalog,@schema@,pg_temp AS $$
+    WITH origin AS (
+        SELECT doctor_id,branch_id,active_from,active_until FROM doctor_branches WHERE id=p_assignment
+    ), rules AS (
+        SELECT true AS local,r.weekday,r.opens,r.closes,r.valid_from,r.valid_until,a.active_from,a.active_until
+        FROM jsonb_to_recordset(p_rules) r(weekday int,opens time,closes time,valid_from date,valid_until date)
+        CROSS JOIN origin a
+        UNION ALL
+        SELECT false,w.weekday,w.opens,w.closes,w.valid_from,w.valid_until,a.active_from,a.active_until
+        FROM origin o JOIN doctor_branches a ON a.doctor_id=o.doctor_id AND a.branch_id<>o.branch_id AND a.status='active'
+        JOIN working_hours w ON w.doctor_branch_id=a.id
+    ), periods AS (
+        SELECT local,weekday,opens,CASE WHEN closes<opens THEN '24:00'::time ELSE closes END AS closes,
+            greatest(valid_from,active_from) AS first_date,least(valid_until,active_until) AS last_date
+        FROM rules
+        UNION ALL
+        SELECT local,weekday%7+1,'00:00'::time,closes,greatest(valid_from+1,active_from),least(valid_until+1,active_until)
+        FROM rules WHERE closes<opens AND closes>'00:00'::time
+    )
+    SELECT EXISTS (
+        SELECT FROM periods p JOIN periods f ON p.local AND NOT f.local AND p.weekday=f.weekday
+          AND p.opens<f.closes AND f.opens<p.closes
+        CROSS JOIN LATERAL (SELECT greatest(p.first_date,f.first_date) AS first_day) d
+        WHERE d.first_day+((p.weekday-extract(isodow FROM d.first_day)::int+7)%7) <
+            coalesce(least(p.last_date,f.last_date),'infinity'::date)
+    )
+$$;
+
 CREATE FUNCTION schedule_record_denial(p_action text,p_reason text,p_request text)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,@schema@,pg_temp AS $$
     INSERT INTO schedule_audit(actor_id,action,result,reason,request_id)
@@ -243,12 +276,19 @@ DECLARE
     assignments jsonb;
     exceptions jsonb;
     replay jsonb;
+    receptionist boolean;
+    conflict boolean := false;
 BEGIN
     IF p_action NOT IN ('hours_read','hours_write','exceptions_read','preview','close','reopen') THEN
         RAISE EXCEPTION 'validation_error';
     END IF;
     actor := schedule_actor(p_clinic,p_branch,p_assignment,p_action IN ('hours_write','preview','close','reopen'),p_action='hours_read');
     manager := workplace_has_permission(actor,p_clinic,p_branch,'directory.manage');
+    receptionist := p_action='hours_read' AND workplace_has_permission(actor,p_clinic,p_branch,'roster.read') AND EXISTS (
+        SELECT FROM user_roles g JOIN roles r ON r.id=g.role_id AND r.code='receptionist' AND r.enabled
+        JOIN clinic_memberships m ON (m.clinic_id,m.user_id,m.id)=(g.clinic_id,g.user_id,g.membership_id) AND m.status='active'
+        WHERE (g.clinic_id,g.branch_id,g.user_id)=(p_clinic,p_branch,actor) AND g.revoked_at IS NULL
+    );
     IF p_action IN ('preview','close','reopen') AND p_assignment IS NULL AND NOT manager THEN
         RAISE EXCEPTION 'not_found';
     END IF;
@@ -269,6 +309,15 @@ BEGIN
     IF p_action='preview' THEN
         impact := CASE WHEN p_input->>'kind'='extra_hours' THEN '[]'::jsonb ELSE schedule_impact(p_clinic,p_branch,p_assignment,
             tstzrange((p_input->>'starts_at')::timestamptz,(p_input->>'ends_at')::timestamptz,'[)')) END;
+        IF p_input->>'kind'='extra_hours' THEN
+            SELECT EXISTS (
+                SELECT FROM doctor_branches a JOIN appointment_slots s ON s.doctor_id=a.doctor_id AND s.branch_id<>p_branch
+                WHERE (a.clinic_id,a.branch_id)=(p_clinic,p_branch) AND (p_assignment IS NULL OR a.id=p_assignment)
+                  AND a.status='active' AND s.status='open'
+                  AND tstzrange(s.busy_from,s.busy_until,'[)') &&
+                      tstzrange((p_input->>'starts_at')::timestamptz,(p_input->>'ends_at')::timestamptz,'[)')
+            ) INTO conflict;
+        END IF;
         SELECT coalesce(jsonb_object_agg(status,total),'{}'::jsonb) INTO counts
         FROM (SELECT item->>'status' AS status,count(*) AS total FROM jsonb_array_elements(impact) item GROUP BY 1) grouped;
         DELETE FROM schedule_previews WHERE branch_id=p_branch AND actor_id=actor AND expires_at<=clock_timestamp();
@@ -276,13 +325,15 @@ BEGIN
         VALUES (actor,p_clinic,p_branch,revision,p_input,impact,clock_timestamp()+interval '5 minutes')
         RETURNING id INTO preview_id;
         PERFORM schedule_audit_allow(actor,p_clinic,p_branch,p_action,p_request);
-        RETURN jsonb_build_object('preview_id',preview_id,'affected_count',jsonb_array_length(impact),'revision',revision,'counts',counts);
+        RETURN jsonb_build_object('preview_id',preview_id,'affected_count',jsonb_array_length(impact),'revision',revision,
+            'counts',counts,'unavailable',conflict);
     END IF;
 
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'id',e.id,'assignment_id',e.doctor_branch_id,'kind',e.kind,'starts_at',e.starts_at,'ends_at',e.ends_at,
         'reason_code',e.reason_code,'reopened_at',e.reopened_at,
-        'cases',CASE WHEN manager OR e.doctor_branch_id IS NOT NULL THEN schedule_cases(e.id) ELSE '[]'::jsonb END
+        'cases',CASE WHEN manager OR e.doctor_branch_id IS NOT NULL THEN schedule_cases(e.id) ELSE '[]'::jsonb END,
+        'notification_status',CASE WHEN e.kind IN ('emergency','closure') THEN 'pending' END
     ) ORDER BY e.created_at DESC,e.id),'[]'::jsonb) INTO exceptions
     FROM schedule_exceptions e
     WHERE (e.clinic_id,e.branch_id)=(p_clinic,p_branch)
@@ -298,7 +349,7 @@ BEGIN
         'active_from',a.active_from,'active_until',a.active_until,
         'rules',coalesce((SELECT jsonb_agg(jsonb_build_object(
             'weekday',w.weekday,'opens',w.opens,'closes',w.closes,'valid_from',w.valid_from,'valid_until',w.valid_until
-        ) ORDER BY w.weekday,w.opens,w.valid_from) FROM working_hours w WHERE w.doctor_branch_id=a.id),'[]'::jsonb),
+        ) ORDER BY w.weekday,w.opens,w.valid_from) FROM working_hours w WHERE w.doctor_branch_id=a.id AND (manager OR NOT receptionist)),'[]'::jsonb),
         'exceptions',CASE WHEN p_action='hours_read' THEN '[]'::jsonb ELSE coalesce((
             SELECT jsonb_agg(jsonb_build_object('id',e.id,'kind',e.kind,'starts_at',e.starts_at,'ends_at',e.ends_at))
             FROM schedule_exceptions e WHERE e.branch_id=p_branch AND e.reopened_at IS NULL
@@ -314,7 +365,7 @@ BEGIN
     FROM doctor_branches a JOIN doctors d ON d.id=a.doctor_id AND d.status='verified'
     WHERE (a.clinic_id,a.branch_id)=(p_clinic,p_branch) AND a.status='active'
       AND (p_assignment IS NULL OR a.id=p_assignment)
-      AND (manager OR a.user_id=actor OR (p_action='hours_read' AND workplace_has_permission(actor,p_clinic,p_branch,'roster.read')));
+      AND (manager OR a.user_id=actor OR receptionist);
     IF p_action='hours_read' THEN
         PERFORM schedule_audit_allow(actor,p_clinic,p_branch,p_action,p_request);
     END IF;
@@ -346,6 +397,7 @@ BEGIN
 
     IF p_action='hours_write' THEN
         IF p_assignment IS NULL OR scope_ids IS NULL THEN RAISE EXCEPTION 'not_found'; END IF;
+        IF schedule_rules_conflict(p_assignment,p_input->'rules') THEN RAISE EXCEPTION 'conflict'; END IF;
         DELETE FROM working_hours WHERE doctor_branch_id=p_assignment;
         INSERT INTO working_hours(clinic_id,branch_id,doctor_branch_id,weekday,opens,closes,valid_from,valid_until)
         SELECT p_clinic,p_branch,p_assignment,r.weekday,r.opens,r.closes,r.valid_from,r.valid_until
@@ -412,7 +464,10 @@ BEGIN
 
     outcome := jsonb_build_object('revision',revision,'published_count',offer_count);
     IF exception_id IS NOT NULL THEN
-        outcome := outcome||jsonb_build_object('id',exception_id,'cases',schedule_cases(exception_id));
+        SELECT outcome||jsonb_build_object('id',e.id,'assignment_id',e.doctor_branch_id,'kind',e.kind,
+            'starts_at',e.starts_at,'ends_at',e.ends_at,'reason_code',e.reason_code,'reopened_at',e.reopened_at,
+            'cases',schedule_cases(e.id),'notification_status','pending')
+        INTO outcome FROM schedule_exceptions e WHERE e.id=exception_id;
     END IF;
     PERFORM directory_receipt_save(actor,p_branch,'schedule_'||p_action,p_input,outcome);
     PERFORM schedule_audit_allow(actor,p_clinic,p_branch,p_action,p_request);
@@ -466,6 +521,7 @@ $$;
 
 REVOKE ALL ON FUNCTION
     schedule_actor(uuid,uuid,uuid,boolean,boolean),schedule_impact(uuid,uuid,uuid,tstzrange),schedule_cases(uuid),
+    schedule_rules_conflict(uuid,jsonb),
     schedule_audit_allow(uuid,uuid,uuid,text,text),schedule_record_denial(text,text,text),
     schedule_context(uuid,uuid,uuid,text,jsonb,text),schedule_commit(uuid,uuid,uuid,text,jsonb,jsonb,text),
     schedule_public_slots(uuid,uuid,uuid,date,date) FROM PUBLIC;

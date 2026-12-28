@@ -37,9 +37,15 @@ const WorkplaceTeam = import.meta.env.VITE_WORKPLACE_GRANTS_ENABLED === "1"
   ? lazy(() => import("./features/workplace-grants/Team")) : undefined;
 const ClinicSetup = import.meta.env.VITE_CLINIC_DIRECTORY_ENABLED === "1"
   ? lazy(() => import("./features/clinics/Setup")) : undefined;
+const DoctorInventory = import.meta.env.VITE_DOCTOR_INVENTORY_ENABLED === "1"
+  ? lazy(() => import("./features/scheduling/Scheduling")) : undefined;
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (DoctorInventory && (["/work/calendar", "/work/hours", "/work/closures"].includes(window.location.pathname)
+    || /^\/book\/[^/]+$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><DoctorInventory /></Suspense>;
+  }
   if (ClinicSetup && CLINIC_PATHS.includes(window.location.pathname)) {
     return <Suspense fallback={null}><ClinicSetup /></Suspense>;
   }

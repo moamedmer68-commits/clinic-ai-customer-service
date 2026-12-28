@@ -1,6 +1,6 @@
 ﻿"""Versioned SCH resources for the default-off local inventory slice."""
 
-from datetime import date, datetime, time
+from datetime import date, time
 import logging
 import re
 from typing import Literal
@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime
+from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, field_validator
 
 from clinic_platform.identity.routes import OVERRIDE_HEADERS, _error, _locale, _parse_if_match
 from clinic_platform.identity.sessions import IdentityError, SESSION_COOKIE
@@ -30,6 +30,13 @@ class WeeklyRule(Input):
     closes: time
     valid_from: date
     valid_until: date | None = None
+
+    @field_validator("opens", "closes")
+    @classmethod
+    def local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Enter a local time without an offset")
+        return value
 
 
 class Hours(Input):
@@ -68,7 +75,7 @@ def _failure(request: Request, exc: IdentityError | CivilTimeError):
             "invalid_hours": ("Set a valid time range and effective dates.", "حدّد فترة وقت وتواريخ سريان صالحة."),
         }
         message = messages.get(reason, ("Check the local time and date range.", "راجع الوقت المحلي والفترة."))
-        return JSONResponse({"error": {"code": reason, "message": message[ar], "offsets": exc.offsets},
+        return JSONResponse({"error": {"code": reason, "message": message[ar], "offsets": exc.offsets, "field": exc.field},
                              "request_id": request.state.request_id}, status_code=422)
     if exc.code in {"conflict", "stale_revision", "expired"}:
         messages = {
@@ -129,8 +136,8 @@ def get_exceptions(request: Request, clinic_id: UUID, branch_id: UUID):
 def get_exception(request: Request, clinic_id: UUID, branch_id: UUID, exception_id: UUID):
     result = _run(request, "exceptions_read", clinic_id, branch_id)
     if isinstance(result, dict):
-        return next((item for item in result["items"] if item["id"] == str(exception_id)),
-                    _failure(request, IdentityError("not_found")))
+        found = next((item for item in result["items"] if item["id"] == str(exception_id)), None)
+        return found if found is not None else _failure(request, IdentityError("not_found"))
     return result
 
 

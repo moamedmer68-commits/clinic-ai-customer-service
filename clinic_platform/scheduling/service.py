@@ -12,8 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from clinic_platform.directory.verification import ClinicDirectoryService
 from clinic_platform.identity.sessions import IdentityError, bind_session_token, resolve_session, verify_csrf_and_origin
-from clinic_platform.scheduling.rules import CivilTimeError, HORIZON, ZONE, compile_offers, resolve_local, validate_windows
-from zoneinfo import ZoneInfo
+from clinic_platform.scheduling.rules import CivilTimeError, HORIZON, compile_offers, resolve_local, validate_windows
 
 
 logger = logging.getLogger(__name__)
@@ -26,7 +25,10 @@ def _exception_input(payload: dict) -> dict:
     interval = {}
     for name in ("starts", "ends"):
         value = datetime.fromisoformat(payload.pop(name + "_local"))
-        interval[name + "_at"] = resolve_local(value, payload.pop(name + "_offset", None)).isoformat()
+        try:
+            interval[name + "_at"] = resolve_local(value, payload.pop(name + "_offset", None)).isoformat()
+        except CivilTimeError as exc:
+            raise CivilTimeError(str(exc), exc.offsets, name + "_local") from None
     start, end = (datetime.fromisoformat(interval[name]) for name in ("starts_at", "ends_at"))
     if end <= start or end - start > timedelta(days=HORIZON):
         raise CivilTimeError("invalid_interval")

@@ -50,9 +50,12 @@ def downgrade():
     for table in TABLES:
         if db.scalar(text(f"SELECT EXISTS (SELECT FROM {table})")):
             raise RuntimeError("Disable doctor inventory and preserve committed scheduling evidence before downgrade")
+    if db.scalar(text("SELECT EXISTS (SELECT FROM directory_command_receipts WHERE starts_with(operation, 'schedule_'))")):
+        raise RuntimeError("Disable doctor inventory and preserve command receipts before downgrade")
     db.exec_driver_sql("DROP FUNCTION " + ", ".join(OPERATIONS))
     db.exec_driver_sql("""DROP FUNCTION schedule_cases(uuid), schedule_impact(uuid, uuid, uuid, tstzrange),
-        schedule_actor(uuid, uuid, uuid, boolean, boolean), schedule_audit_allow(uuid, uuid, uuid, text, text)""")
+        schedule_actor(uuid, uuid, uuid, boolean, boolean), schedule_audit_allow(uuid, uuid, uuid, text, text),
+        schedule_rules_conflict(uuid, jsonb)""")
     db.exec_driver_sql("DROP TABLE " + ", ".join(reversed(TABLES)))
     db.exec_driver_sql("""ALTER TABLE doctor_branches DROP CONSTRAINT schedule_assignment_doctor_key,
         DROP CONSTRAINT schedule_assignment_scope_key;

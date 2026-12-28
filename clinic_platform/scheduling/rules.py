@@ -1,6 +1,7 @@
 """Expand Cairo civil time into unambiguous, half-open offers."""
 
 from datetime import date, datetime, time, timedelta, timezone
+from itertools import groupby
 from zoneinfo import ZoneInfo
 
 
@@ -10,9 +11,10 @@ UTC = timezone.utc
 
 
 class CivilTimeError(ValueError):
-    def __init__(self, reason: str, offsets: tuple[str, ...] = ()):
+    def __init__(self, reason: str, offsets: tuple[str, ...] = (), field: str | None = None):
         super().__init__(reason)
         self.offsets = offsets
+        self.field = field
 
 
 def resolve_local(local: datetime, offset: str | None) -> datetime:
@@ -82,8 +84,8 @@ def validate_windows(rules: list[dict]) -> None:
         if start_date >= end_date or opens == closes:
             raise CivilTimeError("invalid_hours")
         day = rule["weekday"]
-        opening = (opens.hour * 60 + opens.minute) * 60 + opens.second
-        closing = (closes.hour * 60 + closes.minute) * 60 + closes.second
+        opening = (opens.hour * 60 + opens.minute) * 60 + opens.second + opens.microsecond / 1_000_000
+        closing = (closes.hour * 60 + closes.minute) * 60 + closes.second + closes.microsecond / 1_000_000
         if opening < closing:
             pieces.append((day, start_date, end_date, opening, closing))
         else:
@@ -112,8 +114,9 @@ def available_windows(weekly, exceptions, today: date, unresolved: set[date]):
         events.extend(((start, rank, 1), (end, rank, -1)))
     counts = [0, 0, 0, 0]
     opening = None
-    for point, rank, count in sorted(events):
-        counts[rank] += count
+    for point, changes in groupby(sorted(events), key=lambda event: event[0]):
+        for _, rank, count in changes:
+            counts[rank] += count
         if sum(counts[:2]) and not sum(counts[2:]):
             if opening is None:
                 opening = point
@@ -154,6 +157,12 @@ def compile_offers(context: dict, now: datetime) -> list[dict]:
         for day, start, end in windows:
             if day < active_from or (active_until and day >= active_until):
                 continue
+            if service.get("window_start") and service.get("window_end"):
+                try:
+                    start = max(start, _wall(day, time.fromisoformat(service["window_start"])))
+                    end = min(end, _wall(day, time.fromisoformat(service["window_end"])))
+                except CivilTimeError:
+                    continue
             begin = start + before
             while begin + length + after <= end:
                 finish = begin + length
