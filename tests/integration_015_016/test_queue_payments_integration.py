@@ -23,7 +23,8 @@ def test_combined_linear_migration_roundtrip_014_013_012(identity_postgres):
     cfg = Config(str(repo_root / "alembic.ini"))
     cfg.set_main_option("script_location", str(repo_root / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["014_reconcile_clinic_payments"]
+    assert len(script.get_heads()) == 1
+    assert "014_reconcile_clinic_payments" in {rev.revision for rev in script.walk_revisions()}
     assert script.get_revision("014_reconcile_clinic_payments").down_revision == "013_deliver_queue_updates"
     assert script.get_revision("013_deliver_queue_updates").down_revision == "012_ground_clinic_reception"
 

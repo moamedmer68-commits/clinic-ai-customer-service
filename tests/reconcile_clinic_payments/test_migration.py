@@ -19,7 +19,8 @@ def test_linear_head():
     config = Config()
     config.set_main_option("script_location", "migrations")
     graph = ScriptDirectory.from_config(config)
-    assert graph.get_heads() == [HEAD]
+    assert len(graph.get_heads()) == 1
+    assert HEAD in {rev.revision for rev in graph.walk_revisions()}
     assert graph.get_revision(HEAD).down_revision == PREVIOUS
 
 

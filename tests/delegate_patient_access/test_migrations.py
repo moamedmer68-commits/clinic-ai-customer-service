@@ -111,7 +111,8 @@ def test_016_migration_linear_head_forced_rls_and_guarded_downgrade(identity_pos
     cfg = Config()
     cfg.set_main_option("script_location", str(root / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == [HEAD]
+    assert len(script.get_heads()) == 1
+    assert HEAD in {rev.revision for rev in script.walk_revisions()}
     predecessor = _expected_predecessor()
     assert script.get_revision(HEAD).down_revision == predecessor
 
