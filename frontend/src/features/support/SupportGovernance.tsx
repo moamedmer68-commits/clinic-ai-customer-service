@@ -187,6 +187,11 @@ function SupportShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => vo
           {route === "activity" && (
             <BranchActivity clinicId={clinicId} branchId={branchId} locale={locale} />
           )}
+          {import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1" && route === "inbox" && (
+            <p><a href={`/work/queue/updates?${new URLSearchParams({clinic: clinicId, branch: branchId, lang: locale})}`}>
+              {locale === "ar-EG" ? "حالة توصيل تحديثات الانتظار" : "Queue update delivery status"}
+            </a></p>
+          )}
           {route === "inbox" && (
             <InternalNotices clinicId={clinicId} branchId={branchId} csrf={csrf} locale={locale} />
           )}

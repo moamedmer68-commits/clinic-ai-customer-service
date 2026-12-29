@@ -236,6 +236,11 @@ function ShiftShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => void
               onNavigate={navigate}
             />
           )}
+          {import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1" && route.kind === "queue" && (
+            <p><a href={`/work/queue/updates?${new URLSearchParams({clinic: clinicId, branch: branchId, lang: locale})}`}>
+              {locale === "ar-EG" ? "تحديثات الانتظار" : "Queue updates"}
+            </a></p>
+          )}
           {route.kind === "queue" && (
             <WaitingRoom
               clinicId={clinicId}

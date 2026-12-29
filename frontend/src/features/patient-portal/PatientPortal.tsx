@@ -345,6 +345,18 @@ function PortalWorkspace({ onChangeLocale }: { onChangeLocale: (next: Locale) =>
           />
         )}
 
+        {import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1" && profile && route.kind === "pick" &&
+          query.get("clinic") && query.get("branch") && (
+            <p><a href={`/me/waiting?${new URLSearchParams({clinic: query.get("clinic")!, branch: query.get("branch")!,
+              service: route.serviceId, lang: locale})}`}>
+              {locale === "ar-EG" ? "انضم لقائمة الانتظار" : "Join the waiting list"}
+            </a></p>
+          )}
+
+        {import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1" && profile && route.kind === "dashboard" && (
+          <p><a href={`/me/notifications?lang=${locale}`}>{locale === "ar-EG" ? "الإشعارات" : "Notifications"}</a></p>
+        )}
+
         {route.kind === "sign-in" && (
           <PatientAuth
             hasPendingSelection={Boolean(selection)}
