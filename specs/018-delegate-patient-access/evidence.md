@@ -1,0 +1,24 @@
+# Verification Evidence · 018 · Delegate patient access (PAT-03)
+
+**Branch**: `feature/018-delegate-patient-access` · **Base**: `origin/main` (`97fb359`) · **Date**: 2026-12-29 · **Status**: Synthetic verification passed; human legal/product/Arabic/reviewer gates remain **OPEN** (see [review.md](review.md)).
+
+## 1. Automated Verification Summary
+
+| Suite / Check | Environment | Result | Scope Verified |
+| --- | --- | --- | --- |
+| PostgreSQL 16 Backend & Migration Suite (`tests/delegate_patient_access`) | Docker `caredesk-001-test-runner:latest` on `caredesk-003-tests` (Python 3.12 / PostgreSQL 16) | **11 passed, 0 failed** (`63.89s`) | Linear single-head `016_delegate_patient_access`, forced RLS, zero direct runtime `SELECT`, immutable `delegation_audit`, clean empty downgrade round-trip, guarded downgrade refusal (`RuntimeError`), default-off `404`, independent `PATIENT_FAVORITES_ENABLED`, `DelegationAccessFilter` log redaction, US1 favorites removal & unpublished doctor hiding, delegate favorite isolation, erasure cleanup preserving historic `appointments.actor_id`, upload-only pending review, self-approval denial, independent MFA review, US2 delegated booking & booking-only cancel `403`, **20 concurrent revocation races** (`SC-002`), `T15` shared-phone zero implicit access, `FR-007` isolation from privacy exports & direct visits, expiry denial. |
+| Python Bytecode & YAML Validation | Docker `caredesk-001-test-runner:latest` (`PYTHONPYCACHEPREFIX=/tmp/pycache`) | **PASS** | `compileall` on `clinic_platform/delegation`, `main.py`, `migrations/versions/016_delegate_patient_access.py`; `yaml.safe_load` on `.github/workflows/ci.yml` and `specs/018-delegate-patient-access/contracts/delegated-access.openapi.yml`. |
+| Frontend TypeScript & Default-Off Build | Node / Vite (`frontend`) | **PASS (`0` `Delegation-*` chunks)** | `npm run typecheck` (`tsc --noEmit`) + default-off `npm run build` emits zero `Delegation-*` assets. |
+| Frontend Opt-In Build (`VITE_DELEGATED_ACCESS_ENABLED=1`) | Node / Vite (`frontend`) | **PASS (`2` `Delegation-*` chunks)** | Emits lazy `Delegation-*.js` (`43.75 kB`) and `Delegation-*.css` (`16.72 kB`). |
+| Playwright Browser & Accessibility Suite (`playwright.delegation.config.ts`) | Microsoft Edge (`CAREDESK_SHELL_EDGE=1`, port `5218`) | **3 passed, 0 failed** (`6.4s`) | US1 P05 Favorites (`320px` EN LTR + AR RTL, rollback on failed removal, `200%` text zoom, `forced-colors`, `0` `axe-core` WCAG 2.2 AA violations), US2 P04 Family access (`1280px` EN, acting-as / booking-for banner visible through review & confirmation, pending grant blocked, booking-only hides cancel, `0` axe violations), US3 P04 Family access (`768px` AR RTL, grant withdrawn while review open blocks confirm & clears beneficiary details immediately, `0` axe violations). |
+
+## 2. Acceptance Traceability (`spec.md` / `quickstart.md`)
+
+- **US1 (`FR-001`)**: `test_us1_remove_favorite_affects_only_own_list_and_leaves_visits_untouched` + Playwright `US1 (P05 Favorites 320px EN/AR)` verify removing a favorite alters only the caller's saved list, restores on transient failure, hides unpublished/suspended doctors, and leaves booked visits and other patients' lists untouched.
+- **US2 (`FR-002`, `FR-004`, `FR-005`)**: `test_upload_alone_grants_nothing_and_self_approval_denied`, `test_us2_delegated_booking_visibility_and_booking_only_cancel_denied`, and Playwright `US2 (P04 Family access 1280px EN)` verify evidence upload creates `pending_review` only, independent MFA review activates, acting user and beneficiary remain visible through confirmation, historic `appointments.actor_id` records the delegate, and booking-only grants are denied cancellation (`403`).
+- **US3 (`FR-003`, `FR-006`, `SC-001`, `SC-002`)**: `test_us3_twenty_concurrent_revocation_races_zero_post_withdrawal_access` runs 20 concurrent revocation-vs-confirm/read races under PostgreSQL row locks (`patient_delegations FOR UPDATE` + Feature 009 doctor advisory lock `805`); zero post-withdrawal reads, bookings, or cancellations succeed (`404`), zero beneficiary details leak, and the beneficiary's original visit & receipt stay intact.
+- **T15 & `FR-007` / `FR-008`**: `test_t15_shared_phone_grants_zero_implicit_access_and_no_inherited_privacy_or_visits` and `test_delegate_never_sees_beneficiary_favorites_and_erasure_removes_favorites` prove shared household phone grants zero implicit access, active delegates never inherit favorites, privacy exports, or direct visit reads, and patient erasure removes favorites and revokes grants while preserving historic `appointments.actor_id`.
+
+## 3. Open Release Gates
+
+Human approvals (`D02`, `D03`, `D04`, Feature `024`, native Egyptian Arabic copy review, and two independent reviewer walkthroughs `SC-003`) remain **OPEN** in [review.md](review.md). Feature 018 stays strictly default-off in both backend and frontend until those gates are closed.

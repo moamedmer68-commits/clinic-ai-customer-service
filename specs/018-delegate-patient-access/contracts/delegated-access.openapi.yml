@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Feature 018 — Delegate Patient Access & Favorites (PAT-03)
+  version: 1.0.0
+  description: >
+    Default-off versioned endpoints for P05 self-only patient favorites and P04 reviewed,
+    revocable family delegations with explicit acting-user and beneficiary boundaries.
+servers:
+  - url: /api/v1
+paths:
+  /me/favorites:
+    get:
+      summary: List caller's own published favorite doctors (self-only; never visible to delegates)
+      responses:
+        '200':
+          description: Published favorite doctors with live availability links
+        '401':
+          description: Unauthenticated session
+        '403':
+          description: Non-patient audience
+  /me/favorites/{doctor_id}:
+    put:
+      summary: Save a verified, published doctor to caller's own favorites (idempotent)
+      parameters:
+        - name: doctor_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Already saved
+        '201':
+          description: Favorite saved
+        '404':
+          description: Missing, unpublished, or suspended doctor
+    delete:
+      summary: Remove a doctor from caller's own favorites without touching booked visits
+      parameters:
+        - name: doctor_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed from caller's own list
+  /me/delegations:
+    get:
+      summary: List caller's granted and received delegations distinguishing acting user and beneficiary
+      responses:
+        '200':
+          description: Delegations grouped into granted and received lists
+    post:
+      summary: Submit a delegation verification request (creates pending_review only; grants zero rights)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [authority, rights, evidence_file_id, valid_from, expires_at]
+              properties:
+                beneficiary_patient_id:
+                  type: string
+                  format: uuid
+                delegate_user_id:
+                  type: string
+                  format: uuid
+                authority:
+                  type: string
+                  enum: [parent_guardian, caregiver, family_member, power_of_attorney]
+                rights:
+                  type: array
+                  minItems: 1
+                  maxItems: 4
+                  items:
+                    type: string
+                    enum: [view, book, reschedule, cancel]
+                evidence_file_id:
+                  type: string
+                  format: uuid
+                valid_from:
+                  type: string
+                  format: date-time
+                expires_at:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: Idempotent replay of existing request
+        '201':
+          description: Delegation verification request created in pending_review
+        '404':
+          description: Missing or foreign target user/patient/file
+        '409':
+          description: Overlapping active grant or idempotency mismatch
+        '422':
+          description: Validation error or unaccepted evidence file
+  /me/delegations/{delegation_id}:
+    delete:
+      summary: Beneficiary immediately withdraws delegation without contacting delegate
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Delegation revoked immediately
+        '404':
+          description: Missing or non-beneficiary delegation
+  /admin/delegations/{delegation_id}/decision:
+    post:
+      summary: Independent platform/privacy reviewer with fresh MFA approves or declines pending delegation
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, reason_code]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, decline]
+                reason_code:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+      responses:
+        '200':
+          description: Decision recorded
+        '403':
+          description: Non-reviewer, self-approval, or stale MFA
+        '404':
+          description: Delegation not found
+        '409':
+          description: State conflict or overlapping active grant
+        '410':
+          description: Delegation request already expired
+        '412':
+          description: Stale ETag / revision
+  /clinics/{clinic_id}/branches/{branch_id}/delegated-appointments:
+    post:
+      summary: Book an appointment for an explicit beneficiary under an active reviewed delegation
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: branch_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - delegation_id
+                - beneficiary_patient_id
+                - slot_id
+                - service_id
+                - expected_amount_minor
+                - expected_policy_version
+                - expected_starts_at
+                - expected_ends_at
+                - expected_price_version
+              properties:
+                delegation_id:
+                  type: string
+                  format: uuid
+                beneficiary_patient_id:
+                  type: string
+                  format: uuid
+                slot_id:
+                  type: string
+                  format: uuid
+                service_id:
+                  type: string
+                  format: uuid
+                doctor_id:
+                  type: string
+                  format: uuid
+                expected_slot_version:
+                  type: integer
+                expected_pricing_id:
+                  type: string
+                  format: uuid
+                expected_amount_minor:
+                  type: integer
+                expected_currency:
+                  type: string
+                expected_policy_version:
+                  type: integer
+                expected_starts_at:
+                  type: string
+                  format: date-time
+                expected_ends_at:
+                  type: string
+                  format: date-time
+                expected_price_version:
+                  type: integer
+                source:
+                  type: string
+                  enum: [online, assisted]
+      responses:
+        '200':
+          description: Idempotent replay while grant remains active
+        '201':
+          description: Delegated appointment confirmed with acting user, beneficiary name, permitted actions and receipt
+        '403':
+          description: Grant lacks book right
+        '404':
+          description: Grant revoked, expired, pending, or missing
+        '409':
+          description: Slot conflict, terms_changed (includes current_terms), or idempotency mismatch
+  /me/delegations/{delegation_id}/appointments:
+    get:
+      summary: List beneficiary visits under an active unrevoked delegation (404 immediately after withdrawal/expiry)
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Scoped beneficiary visits with acting_user and beneficiary_name
+        '404':
+          description: Revoked, expired, pending, or foreign delegation
+  /me/delegations/{delegation_id}/appointments/{appointment_id}:
+    get:
+      summary: Read one beneficiary visit under an active unrevoked delegation
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Scoped beneficiary visit receipt
+        '403':
+          description: Grant lacks view right for this visit
+        '404':
+          description: Revoked, expired, pending, or missing record
+  /me/delegations/{delegation_id}/appointments/{appointment_id}/cancel:
+    post:
+      summary: Cancel a beneficiary visit under an active grant that includes cancel right
+      parameters:
+        - name: delegation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason_code:
+                  type: string
+                expected_policy_version:
+                  type: integer
+      responses:
+        '200':
+          description: Visit cancelled while preserving historic appointments.actor_id
+        '403':
+          description: Booking-only grant denied cancellation
+        '404':
+          description: Grant revoked, expired, pending, or visit not found
+        '412':
+          description: Stale appointment revision

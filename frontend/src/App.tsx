@@ -62,11 +62,20 @@ const GroundedReception = import.meta.env.VITE_AI_RECEPTIONIST_ENABLED === "1"
 const ASSISTANT_PATHS = ["/me/chat", "/me/chats", "/work/assistant", "/work/knowledge", "/work/assistant/handoffs", "/work/handoffs"];
 const QueueUpdates = import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1"
   ? lazy(() => import("./features/queue/QueueUpdates")) : undefined;
+const DelegationAccess = (import.meta.env.VITE_DELEGATED_ACCESS_ENABLED === "1"
+  || import.meta.env.VITE_PATIENT_FAVORITES_ENABLED === "1")
+  ? lazy(() => import("./features/delegation/Delegation")) : undefined;
 const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
   const currentPath = window.location.pathname;
+  if (DelegationAccess && (
+    (import.meta.env.VITE_DELEGATED_ACCESS_ENABLED === "1" && currentPath === "/me/family")
+    || currentPath === "/me/favorites"
+  )) {
+    return <Suspense fallback={null}><DelegationAccess /></Suspense>;
+  }
   if (QueueUpdates && (["/me/waiting", "/me/notifications", "/work/queue/updates"].includes(currentPath)
     || /^\/visits\/[A-Za-z0-9_-]+\/queue$/.test(currentPath))) {
     return <Suspense fallback={null}><QueueUpdates /></Suspense>;
