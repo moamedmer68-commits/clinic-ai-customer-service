@@ -35,3 +35,12 @@ The live screenshots are saved locally under `frontend/test-results/reception-in
 Disable the relevant backend switches and rebuild with the corresponding frontend switches disabled. Preserve committed visits, cases and audits. Use the guarded schema downgrade only on a validated empty disposable target.
 
 The human review requirements remain open in [013 review](specs/013-govern-support-cases/review.md) and [014 review](specs/014-ground-clinic-reception/review.md). This includes independent reviewers, native Egyptian Arabic review, clinical wording sign-off, the sealed provider evaluation and staffed rehearsal. Feature 017 remains unstarted.
+
+## Parallel feature worktrees
+
+| Feature and branch | Implementation checkpoint | Verified locally |
+| --- | --- | --- |
+| 015 · `feature/015-deliver-queue-updates` · `.worktrees/015` | `f20ed5c` | 8 PostgreSQL 16 tests, 4 Edge tests, default-off and opt-in builds. Waitlist matching, private queue polling, preferences, simulated delivery and consent withdrawal. |
+| 016 · `feature/016-reconcile-clinic-payments` · `.worktrees/016` | `d26c854` | 13 PostgreSQL 16 tests, 3 Edge tests, default-off and opt-in builds. Sandbox deposits, verified booking evidence, bounded refunds, and electronic settlement alongside the cash drawer. |
+
+Both worktrees use the 013/014 merge as their base and have a single Alembic head when checked independently. Feature 015 automatic outbox processing and event-inbox replay remain open alongside the cursor-based stream. The Feature 016 parent needs to be pinned explicitly in a future combined integration. [015 handoff](.worktrees/015/specs/015-deliver-queue-updates/SESSION_HANDOFF.md) · [016 handoff](.worktrees/016/specs/016-reconcile-clinic-payments/SESSION_HANDOFF.md)
