@@ -53,6 +53,11 @@ def test_catalog_uses_006_publication_and_hides_unpublished_facts(catalog_env):
     assert {item["id"] for item in items} == {service_a, service_b}
     assert not any(key in response.text for key in ("EMS-701", "UNPUBLISHED-SENTINEL", "photo_key", "membership_id", "assignment_id"))
     assert not web.get(f"{catalog}/doctors", params={"q": "unapproved alias"}).json()["items"]
+    disabled_date = web.get(f"{catalog}/doctors", params={"date": "2030-01-01"}, headers={"Accept-Language": "ar-EG"})
+    assert disabled_date.status_code == 503 and disabled_date.json()["error"]["code"] == "availability_unavailable"
+    assert disabled_date.headers["content-language"] == "ar-EG"
+    invalid = web.get(f"{catalog}/doctors", params={"q": "private search", "max_fee": "invalid"})
+    assert invalid.status_code == 422 and "private search" not in invalid.text
     assert web.get(f"{catalog}/doctors/{first}").json()["offerings"][0]["id"] == service_a
     assert web.get(f"{catalog}/clinics/catalog-alpha").json()["id"] == a
     assert web.get(f"{catalog}/areas").json()["items"][0]["governorate"] == "cairo"

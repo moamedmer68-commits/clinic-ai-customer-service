@@ -4,6 +4,7 @@ from time import perf_counter
 
 import pytest
 
+from clinic_platform.catalog.availability import FixtureAvailability
 from clinic_platform.catalog.search import Catalog, Query, SearchError
 
 
@@ -69,6 +70,36 @@ def test_date_requires_live_availability_and_price_sort_excludes_unknown_amounts
     results = catalog.list_doctors(Query(max_fee="٤٥٠٠٠", gender="female", sort="price"), "en-EG")
     amounts = [item["amount_minor"] for item in results["items"]]
     assert amounts == sorted(amounts) and all(0 < value <= 45000 for value in amounts)
+
+
+def test_availability_requires_live_authority_and_intersects_before_paging():
+    _, data, _ = fixture_projection()
+    fixture_path = FIXTURE.with_name("schedule-fixtures.json")
+    fixture = FixtureAvailability(fixture_path)
+    assert fixture.next_times(("cd-doc-01",), None, None) == {"cd-doc-01": "2030-01-01T09:30:00+02:00"}
+    assert not Catalog(lambda: data, availability=fixture).list_doctors(Query(), "en-EG")["date_enabled"]
+    with pytest.raises(SearchError, match="availability_unavailable"):
+        Catalog(lambda: data, availability=fixture).list_doctors(Query(date="2030-01-01"), "en-EG")
+
+    class LiveContractProbe(FixtureAvailability):
+        live = True  # Exercise the port contract without supplying live inventory.
+
+    catalog = Catalog(lambda: data, availability=LiveContractProbe(fixture_path))
+    params = {"date_from": "2030-01-01", "date_until": "2030-01-02", "sort": "earliest", "limit": 1}
+    first = catalog.list_doctors(Query(**params), "en-EG")
+    assert first["date_enabled"] and first["items"][0]["id"] == "cd-doc-03"
+    assert first["items"][0]["next_time"] == "2030-01-01T08:30:00+02:00"
+    second = catalog.list_doctors(Query(**params, cursor=first["next_cursor"]), "en-EG")
+    assert second["items"][0]["id"] == "cd-doc-01" and second["next_cursor"] is None
+
+    class UnavailableLiveAdapter(LiveContractProbe):
+        def next_times(self, service_ids, start, end):
+            raise RuntimeError("Synthetic unavailable adapter")
+
+    unavailable = Catalog(lambda: data, availability=UnavailableLiveAdapter(fixture_path))
+    with pytest.raises(SearchError, match="availability_unavailable"):
+        unavailable.list_doctors(Query(date="2030-01-01"), "en-EG")
+    assert unavailable.list_doctors(Query(governorate="cairo"), "en-EG")["items"]
 
 
 def test_comparison_rechecks_the_source_and_omits_unknown_fees():

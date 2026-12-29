@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+import { checkAccessibility, fixtureDirectory } from "./fixtures";
+
+test("profile and comparison keep namesakes distinct and restore the search", async ({ page }, info) => {
+  const fixture = await fixtureDirectory(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/search?area=nasr&lang=en-EG");
+  const doctors = page.getByRole("link", { name: "Dr. Sara Adel" });
+  await doctors.first().click();
+  await expect(page.getByRole("heading", { name: "Dr. Sara Adel" })).toBeFocused();
+  await page.getByLabel("Practice branch").selectOption("west");
+  await expect(page.getByText(/225/)).toBeVisible();
+  await page.goBack();
+  await expect(doctors.first()).toBeFocused();
+  expect(fixture.queries.at(-1)?.get("area")).toBe("nasr");
+  await page.getByRole("button", { name: "Add to comparison, Dr. Sara Adel, East branch" }).click();
+  await page.getByRole("button", { name: "Add to comparison, Dr. Sara Adel, West branch" }).click();
+  await page.getByRole("link", { name: "Compare choices" }).click();
+  await expect(page.getByRole("heading", { name: "Compare doctors" })).toBeVisible();
+  await expect(page.getByText("East branch")).toBeVisible();
+  await expect(page.getByText("West branch")).toBeVisible();
+  await expect(page.getByText("Fee unavailable")).toBeVisible();
+  await expect(page.getByText("Fees can only be compared for matching visits with known prices.")).toBeVisible();
+  await checkAccessibility(page);
+  await page.screenshot({ path: info.outputPath("compare-en-EG-1280.png"), fullPage: true });
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  fixture.suspended = true;
+  await page.reload();
+  await expect(page.getByText("اختيار واحد أو أكتر لم يعد متاحًا")).toBeVisible();
+  await expect(page.getByText("فرع الغرب")).toHaveCount(0);
+});
