@@ -49,10 +49,16 @@ const PrivacyRights = import.meta.env.VITE_PRIVACY_RIGHTS_ENABLED === "1"
   ? lazy(() => import("./features/privacy/PrivacyRights")) : undefined;
 const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
   ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const GroundedReception = import.meta.env.VITE_AI_RECEPTIONIST_ENABLED === "1"
+  ? lazy(() => import("./features/assistant/GroundedReception")) : undefined;
+const ASSISTANT_PATHS = ["/me/chat", "/me/chats", "/work/assistant", "/work/knowledge", "/work/handoffs"];
 const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (GroundedReception && ASSISTANT_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><GroundedReception /></Suspense>;
+  }
   if (PrivacyRights && ["/me/privacy", "/admin/privacy"].includes(window.location.pathname)) {
     return <Suspense fallback={null}><PrivacyRights /></Suspense>;
   }
