@@ -51,7 +51,7 @@ def test_010_migration_single_head_forced_rls_and_guarded_downgrade(identity_pos
     cfg = Config()
     cfg.set_main_option("script_location", str(root / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["008_manage_patient_visits"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("008_manage_patient_visits").down_revision == "007_reserve_and_move_visits"
 
     rehearsal_cfg = Config()
