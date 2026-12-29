@@ -4,7 +4,7 @@
 
 ## Status summary
 
-- **Tasks:** **19 of 20 complete** (`T001`–`T019`). **`T020` (independent human acceptance `SC-003`, native Egyptian Arabic copy review, Risk Register `D03`/`D04`/`D05`, Feature 024 activation gate, external channel/sender/retry-budget approvals, and production release decision) remains explicitly OPEN** in [review.md](review.md).
+- **Tasks:** **18 of 20 complete.** `T014` remains open for automatic outbox leasing and separate event-inbox replay. The verified local slice initiates matching and delivery through authorized staff commands and uses polling snapshots with a fresh authority check. `T020` remains open for independent human acceptance, native Egyptian Arabic review, D03–D05, Feature 024, external channel approval and release. [Review](review.md)
 - **Entry authorization:** Isolated local default-off development recorded in [entry.md](entry.md) under CareDesk Constitution 0.3.0 with synthetic fixtures and offline simulated delivery ONLY (zero real SMS/email/web-push/WhatsApp messages).
 - **Default-off boundary:** Backend mounts only when `QUEUE_UPDATES_ENABLED=true` (layered on `CLINIC_SHIFT_ENABLED=true` and `PATIENT_PORTAL_ENABLED=true`) in `main.py` with `QueueUpdatesAccessFilter` log redaction. Frontend lazy bundle (`QueueUpdates-*.js`, `QueueUpdates-*.css`) mounts only when `VITE_QUEUE_UPDATES_ENABLED=1` and is 100% excluded (`0` chunks) from default-off production builds.
 
@@ -35,6 +35,7 @@ Feature 015 is engineered so Feature 016 (`014_reconcile_clinic_payments`) stack
 
 - **PostgreSQL 16 backend:** **41 passed, 0 failed, 0 skipped** — Feature 015 (`8/8`), Feature 012–014 regressions (`33/33`), `compileall` (`COMPILE_OK`), YAML validation (`17` CI suites, `12` OpenAPI paths / `14` operations), and linear Alembic head.
 - **Frontend & Browser:** `npm run typecheck` (`0` errors), default-off build (`DEFAULT_OFF_CHUNKS=0`), enabled build (`QueueUpdates-D_bCgwfY.js` 14.45 kB gzip, `QueueUpdates-Dj_xaTMM.css` 3.84 kB gzip), 14-suite pairwise-disjoint Playwright discovery, Feature 015 Playwright on Edge (`4/4`, `0` WCAG 2.2 AA `axe-core` violations, `200%` text zoom, `forced-colors`, 4 visually inspected RTL/LTR screenshots across `320px`, `768px`, and `1280px`).
+- The committed implementation was rechecked with all 8 Feature 015 PostgreSQL tests and all 4 Edge tests passing. The simulator preserves unknown acknowledgment evidence and the Feature 013 retry endpoint rejects Feature 015 notices. The cursor-based stream protocol remains outside the implemented polling slice.
 
 ## Local rollback procedure
 
