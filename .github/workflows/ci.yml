@@ -225,9 +225,11 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_013_014)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
+          elif [[ "$SUITE_ID" == 014 ]]; then
+            args+=(tests/integration_013_014)
           fi
           # The feature suites include the Alembic upgrade, downgrade and re-upgrade tests.
           python -m pytest -q -p no:cacheprovider "${args[@]}"

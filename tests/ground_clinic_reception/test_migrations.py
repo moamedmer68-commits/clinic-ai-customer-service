@@ -87,23 +87,35 @@ def test_forced_rls_runtime_denial_and_guarded_downgrade(identity_postgres):
             with identity_postgres.runtime.begin() as db:
                 db.execute(text(f"SELECT count(*) FROM {table}"))
 
-    # Clean empty round-trip: 012 -> 010 -> 012
+    # Removing the assistant must preserve valid support governance evidence.
+    with identity_postgres.writer.begin() as db:
+        db.execute(text(
+            "INSERT INTO audit_logs (request_id, action, resource_type, result, reason_code) "
+            "VALUES ('req-013-survives', 'support_case_read', 'support_ticket', 'deny', 'unauthorized')"
+        ))
+    migrate(identity_postgres, "downgrade", "011_govern_support_cases")
+    with identity_postgres.writer.begin() as db:
+        assert db.scalar(text("SELECT count(*) FROM audit_logs WHERE request_id = 'req-013-survives'")) == 1
+        assert db.scalar(text("SELECT to_regclass('support_grants')")) is not None
+    migrate(identity_postgres, "upgrade", "012_ground_clinic_reception")
+
+    # Guarded downgrade refuses removal of 014 evidence while 013 remains valid.
+    with identity_postgres.writer.begin() as db:
+        db.execute(text(
+            "INSERT INTO audit_logs (request_id, action, resource_type, result, reason_code) "
+            "VALUES ('req-014-guard', 'assistant_config_read', 'receptionist_config', 'deny', 'unauthorized')"
+        ))
+    with pytest.raises(RuntimeError, match="assistant"):
+        migrate(identity_postgres, "downgrade", "011_govern_support_cases")
+
+
+def test_clean_migration_round_trip(identity_postgres):
+    migrate(identity_postgres, "upgrade", "012_ground_clinic_reception")
     migrate(identity_postgres, "downgrade", "010_run_clinic_shift")
     with identity_postgres.writer.begin() as db:
         for table in TABLES:
             assert db.scalar(text("SELECT to_regclass(:t)"), {"t": table}) is None
     migrate(identity_postgres, "upgrade", "012_ground_clinic_reception")
-
-    # Guarded downgrade refuses when 014 audit evidence exists.
-    with identity_postgres.writer.begin() as db:
-        db.execute(
-            text(
-                "INSERT INTO audit_logs (request_id, action, resource_type, result, reason_code) "
-                "VALUES ('req-014-guard', 'assistant_config_read', 'receptionist_config', 'deny', 'unauthorized')"
-            )
-        )
-    with pytest.raises(RuntimeError, match="assistant"):
-        migrate(identity_postgres, "downgrade", "010_run_clinic_shift")
 
 
 def test_default_off_omission_and_access_log_redaction(monkeypatch):
