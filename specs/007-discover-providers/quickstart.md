@@ -4,14 +4,23 @@
 
 ## Preparation
 
-Use an isolated checkout, synthetic tenants A and B and a denied actor. Block real credentials, live vendors, delivery and production data. Use Python 3.12 and disposable PostgreSQL 16 only where applicable. The first command verifies design discovery. The second is a **proposed future** test target after implementation. Missing or skipped suites are gaps.
+Use the isolated 007 worktree, synthetic tenants A and B and a denied actor. Block real credentials, live vendors, delivery and production data. Use Python 3.12 and the marked disposable PostgreSQL 16 service from the [006 test harness](../../tests/verify_clinic_directory/README.md). The worktree reuses the repository's ignored virtual environment for Spec Kit. These PowerShell 5.1 commands assume the worktree lives under `.worktrees/007`.
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = 'specs/007-discover-providers'
 $env:SPECIFY_FEATURE_NO_PERSIST = '1'
-.venv/Scripts/python.exe .specify/scripts/python/check_prerequisites.py --require-spec --json
-.venv/Scripts/python.exe -m pytest -q tests/discover_providers
+& ../../.venv/Scripts/python.exe .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+$worktreeRoot = (Get-Location).Path
+$repoRoot = (Resolve-Path ../..).Path
+$testPasswordFile = Join-Path $repoRoot '.pytest-tmp-003-db/password'
+docker run --rm --network caredesk-003-tests `
+  -v "${worktreeRoot}:/workspace" `
+  -v "${testPasswordFile}:/workspace/.pytest-tmp-003-db/password:ro" `
+  -w /workspace -e PYTHON_DOTENV_DISABLED=1 -e PYTHONDONTWRITEBYTECODE=1 `
+  caredesk-001-test-runner pytest -q -o cache_dir=/tmp/pytest_cache tests/discover_providers tests/verify_clinic_directory
 ```
+
+For the local UI, use the isolated `frontend/playwright.discovery.config.ts` with the actual browser channel installed on the workstation. The browser suite uses mocked public CAT responses. The PostgreSQL suite separately verifies the API against the restricted runtime role and current 006 source. Disable `PROVIDER_DISCOVERY_ENABLED` and rebuild without `VITE_PROVIDER_DISCOVERY_ENABLED=1` to revert. Revision `005_discover_providers` only adds the read adapter and can downgrade to `004_verify_clinic_directory` without deleting directory or audit records.
 
 ## Exercise
 

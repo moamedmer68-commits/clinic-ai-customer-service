@@ -1,0 +1,11 @@
+{
+  "scope": "isolated-development-only",
+  "synthetic": true,
+  "zone": "Africa/Cairo",
+  "services": {
+    "cd-doc-01": ["2030-01-01T09:30:00+02:00", "2030-01-02T09:30:00+02:00"],
+    "cd-doc-03": ["2030-01-01T08:30:00+02:00"],
+    "cd-doc-05": ["2030-01-02T10:00:00+02:00"],
+    "unpublished-reference": ["2030-01-01T08:00:00+02:00"]
+  }
+}

@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 
-def _setup_approved_clinic(env, applicant: str, slug: str, name_ar: str, name_en: str, branch_code: str):
+def _setup_approved_clinic(env, applicant: str, slug: str, name_ar: str, name_en: str, branch_code: str, *, area_code="cairo-nasr"):
     app_resp = env.call("POST", "/applications", applicant, data={
         "slug": slug,
         "legal_name": f"{name_en} LLC",
@@ -17,7 +17,7 @@ def _setup_approved_clinic(env, applicant: str, slug: str, name_ar: str, name_en
             "code": branch_code,
             "name_ar": f"فرع {name_ar}",
             "name_en": f"{name_en} Main",
-            "area_code": "cairo-nasr",
+            "area_code": area_code,
             "public_phone": "+20224001111",
             "tz": "Africa/Cairo",
             "address": {"street_en": "Main St"},

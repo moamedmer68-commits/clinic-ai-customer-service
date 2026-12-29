@@ -1,6 +1,6 @@
 # Feature Specification: Discover verified providers
 
-**Feature Branch** `planning/complete-feature-specifications` · **Created** 2026-12-26 · **Status** Draft for approval
+**Feature Branch** `feature/007-discover-providers` · **Created** 2026-12-26 · **Status** Isolated local development authorized, independent acceptance pending
 
 **Input** CAT-01 · P1 · programme phase 5. Find and compare two approved doctors without login.
 
@@ -76,6 +76,6 @@ A listing joins a published doctor, branch and offering. A comparison holds publ
 
 ## Assumptions
 
-Dependencies · 005, 006. Run against signed schedule fixtures while 008 develops. Enable date filters only with live 008. Defer maps and insurer filters to 017 and verified rating filters to 021. Exclude sponsored rank.
+Dependencies · 005, 006. The [owner decision](../../docs/master/OWNER_RATIFICATION_0.3.0.md) authorizes the pinned 006 contract and synthetic schedule fixtures in isolation while 008 develops. Enable date filters only with live 008. Defer maps and insurer filters to 017 and verified rating filters to 021. Exclude sponsored rank.
 
 [risk register](../../docs/master/RISK_REGISTER.md) · D01, D03, D04 remain open. Proposed numbers are acceptance targets for review. No delivery or launch approval is implied.
