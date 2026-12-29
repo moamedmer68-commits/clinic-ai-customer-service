@@ -117,11 +117,18 @@ def _perform_pending_action(action: dict[str, Any], patient_id: int) -> str:
 _record_pending_turn = record_pending_turn
 
 
-def create_app(*, workplace_invite_notifier=None) -> FastAPI:
+def create_app(*, workplace_invite_notifier=None, provider_availability=None) -> FastAPI:
     workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
     account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
     workplace_grants_enabled = account_lifecycle_enabled and (
         os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
+    )
+    clinic_directory_enabled = account_lifecycle_enabled and (
+        os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
+    )
+    provider_discovery_enabled = os.getenv("PROVIDER_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    doctor_inventory_enabled = clinic_directory_enabled and (
+        os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
     )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
@@ -140,6 +147,26 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         from clinic_platform.workplace_grants.service import WorkplaceGrantService
 
         redact_grant_access_logs()
+    if clinic_directory_enabled:
+        from clinic_platform.directory.routes import (
+            redact_clinic_directory_access_logs,
+            router as clinic_directory_router,
+        )
+        from clinic_platform.directory.verification import ClinicDirectoryService
+
+        redact_clinic_directory_access_logs()
+    if provider_discovery_enabled:
+        from clinic_platform.catalog.availability import LiveScheduleAvailability
+        from clinic_platform.catalog.projection import DirectoryProjection, approved_aliases
+        from clinic_platform.catalog.routes import redact_catalog_access_logs, router as catalog_router
+        from clinic_platform.catalog.search import Catalog
+
+        redact_catalog_access_logs()
+    if doctor_inventory_enabled:
+        from clinic_platform.scheduling.routes import redact_schedule_access_logs, router as schedule_router
+        from clinic_platform.scheduling.service import InventoryService
+
+        redact_schedule_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -183,6 +210,26 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
             WorkplaceGrantService(account.engine, account.trusted_origins, workplace_invite_notifier)
             if workplace_grants_enabled and account is not None else None
         )
+        app.state.clinic_directory = (
+            ClinicDirectoryService(account.engine, account.trusted_origins)
+            if clinic_directory_enabled and account is not None else None
+        )
+        app.state.doctor_inventory = (
+            InventoryService(account.engine, account.trusted_origins)
+            if doctor_inventory_enabled and account is not None else None
+        )
+        app.state.provider_catalog = None
+        if provider_discovery_enabled and app.state.clinic_directory is not None:
+            try:
+                aliases = approved_aliases(os.getenv("PROVIDER_DISCOVERY_APPROVED_ALIASES", ""))
+                live_availability = provider_availability
+                if live_availability is None and app.state.doctor_inventory is not None:
+                    live_availability = LiveScheduleAvailability(account.engine)
+                app.state.provider_catalog = Catalog(
+                    DirectoryProjection(account.engine), approved_aliases=aliases, availability=live_availability,
+                )
+            except (OSError, ValueError):
+                logger.error("Provider discovery started without approved alias configuration")
         yield
         if app.state.checkpoint_connection is not None:
             closer = app.state.checkpoint_connection
@@ -271,6 +318,12 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         api.include_router(account_lifecycle_router)
     if workplace_grants_enabled:
         api.include_router(grants_router)
+    if clinic_directory_enabled:
+        api.include_router(clinic_directory_router)
+    if provider_discovery_enabled:
+        api.include_router(catalog_router)
+    if doctor_inventory_enabled:
+        api.include_router(schedule_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

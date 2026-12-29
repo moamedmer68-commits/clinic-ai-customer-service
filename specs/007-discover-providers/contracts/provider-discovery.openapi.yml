@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: CareDesk public provider discovery
+  version: 0.1.0
+  description: Default-off CAT reads for isolated development. Directory publication is owned by 006.
+servers:
+  - url: /api/v1
+security: []
+paths:
+  /directory/doctors:
+    get:
+      operationId: listOrCompareDoctors
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Specialty'
+        - $ref: '#/components/parameters/Governorate'
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/Gender'
+        - $ref: '#/components/parameters/MinFee'
+        - $ref: '#/components/parameters/MaxFee'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateUntil'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: compare
+          in: query
+          description: Up to three comma-separated public offering IDs, supplied alone.
+          schema: {type: string}
+      responses:
+        '200':
+          description: Eligible offering page or a comparison of current compatible data.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OfferingPage'
+                  - $ref: '#/components/schemas/Comparison'
+        '409': {$ref: '#/components/responses/Failure'}
+        '422': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/clinics:
+    get:
+      operationId: listClinics
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Specialty'
+        - $ref: '#/components/parameters/Governorate'
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/Gender'
+        - $ref: '#/components/parameters/MinFee'
+        - $ref: '#/components/parameters/MaxFee'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateUntil'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Eligible clinic page.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Clinic'}
+        '409': {$ref: '#/components/responses/Failure'}
+        '422': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/doctors/{ref}:
+    get:
+      operationId: doctorDetail
+      parameters:
+        - $ref: '#/components/parameters/Ref'
+      responses:
+        '200':
+          description: Doctor with current verified practice offerings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, offerings]
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {$ref: '#/components/schemas/Label'}
+                  offerings:
+                    type: array
+                    items: {$ref: '#/components/schemas/Offering'}
+        '404': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/clinics/{ref}:
+    get:
+      operationId: clinicDetail
+      parameters:
+        - $ref: '#/components/parameters/Ref'
+      responses:
+        '200':
+          description: Approved clinic branches and current verified offerings.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Clinic'
+                  - required: [offerings]
+                    properties:
+                      offerings:
+                        type: array
+                        items: {$ref: '#/components/schemas/Offering'}
+        '404': {$ref: '#/components/responses/Failure'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/specializations:
+    get:
+      operationId: listPublishedSpecializations
+      responses:
+        '200': {$ref: '#/components/responses/Taxonomy'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/areas:
+    get:
+      operationId: listPublishedAreas
+      responses:
+        '200': {$ref: '#/components/responses/Taxonomy'}
+        '503': {$ref: '#/components/responses/Failure'}
+  /directory/governorates:
+    get:
+      operationId: listPublishedGovernorates
+      responses:
+        '200': {$ref: '#/components/responses/Taxonomy'}
+        '503': {$ref: '#/components/responses/Failure'}
+components:
+  parameters:
+    Search: {name: q, in: query, schema: {type: string, maxLength: 160}}
+    Specialty: {name: specialty, in: query, schema: {type: string, maxLength: 64}}
+    Governorate: {name: governorate, in: query, schema: {type: string, maxLength: 64}}
+    Area: {name: area, in: query, schema: {type: string, maxLength: 64}}
+    Gender: {name: gender, in: query, schema: {type: string, enum: [female, male]}}
+    MinFee: {name: min_fee, in: query, description: EGP minor units., schema: {type: integer, minimum: 0}}
+    MaxFee: {name: max_fee, in: query, description: EGP minor units., schema: {type: integer, minimum: 0}}
+    Date: {name: date, in: query, description: Branch-local date. Requires live SCH., schema: {type: string, format: date}}
+    DateFrom: {name: date_from, in: query, description: Inclusive branch-local start with date_until. Requires live SCH., schema: {type: string, format: date}}
+    DateUntil: {name: date_until, in: query, description: Exclusive branch-local end with date_from. Requires live SCH., schema: {type: string, format: date}}
+    Sort: {name: sort, in: query, schema: {type: string, enum: [relevance, price, earliest], default: relevance}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+    Cursor: {name: cursor, in: query, schema: {type: string, maxLength: 100}}
+    Ref: {name: ref, in: path, required: true, schema: {type: string, maxLength: 80}}
+  responses:
+    Taxonomy:
+      description: Currently published facet codes and bilingual labels.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items:
+                type: array
+                items: {$ref: '#/components/schemas/Facet'}
+    Failure:
+      description: Localized unavailable, validation or stale cursor envelope. Unpublished and missing details are identical.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, request_id]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: {type: string, enum: [not_found, validation_error, stale_cursor, availability_unavailable, unavailable]}
+                  message: {type: string}
+              request_id: {type: string}
+  schemas:
+    Label:
+      type: object
+      properties:
+        ar: {type: string}
+        en: {type: string}
+    Facet:
+      allOf:
+        - $ref: '#/components/schemas/Label'
+        - required: [code]
+          properties:
+            code: {type: string}
+            governorate: {type: [string, 'null']}
+    Page:
+      type: object
+      required: [items, next_cursor, date_enabled]
+      properties:
+        items: {type: array}
+        next_cursor: {type: [string, 'null']}
+        date_enabled: {type: boolean}
+    OfferingPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/Offering'}
+    Comparison:
+      type: object
+      required: [items, comparable, omitted]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Offering'}
+        comparable: {type: boolean}
+        omitted: {type: integer, minimum: 0}
+    Offering:
+      type: object
+      required: [id, doctor_id, clinic_id, branch_id, doctor, clinic, branch, area, governorate, tz, specialties, gender, qualifications, service_type, service, minutes, amount_minor, currency, next_time]
+      properties:
+        id: {type: string, format: uuid}
+        doctor_id: {type: string, format: uuid}
+        clinic_id: {type: string, format: uuid}
+        branch_id: {type: string, format: uuid}
+        doctor: {$ref: '#/components/schemas/Label'}
+        clinic: {$ref: '#/components/schemas/Label'}
+        branch: {$ref: '#/components/schemas/Label'}
+        governorate:
+          anyOf: [{$ref: '#/components/schemas/Facet'}, {type: 'null'}]
+        area:
+          anyOf: [{$ref: '#/components/schemas/Facet'}, {type: 'null'}]
+        tz: {type: string}
+        specialties:
+          type: array
+          items: {$ref: '#/components/schemas/Facet'}
+        gender: {enum: [female, male, null]}
+        qualifications:
+          type: array
+          items:
+            type: object
+            properties:
+              title: {type: string}
+              institution: {type: string}
+        service_type: {type: string}
+        service: {$ref: '#/components/schemas/Label'}
+        minutes: {type: integer, minimum: 1, maximum: 1440}
+        amount_minor: {type: [integer, 'null'], minimum: 0}
+        currency: {enum: [EGP, null]}
+        next_time: {type: [string, 'null'], format: date-time}
+    Clinic:
+      type: object
+      required: [id, slug, name, branches]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: [string, 'null']}
+        name: {$ref: '#/components/schemas/Label'}
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name, area, governorate, tz, phone, address]
+            properties:
+              id: {type: string, format: uuid}
+              name: {$ref: '#/components/schemas/Label'}
+              area:
+                anyOf: [{$ref: '#/components/schemas/Facet'}, {type: 'null'}]
+              governorate:
+                anyOf: [{$ref: '#/components/schemas/Facet'}, {type: 'null'}]
+              tz: {type: string}
+              phone: {type: [string, 'null']}
+              address:
+                type: object
+                properties:
+                  street_ar: {type: string}
+                  street_en: {type: string}
+                  district_ar: {type: string}
+                  district_en: {type: string}

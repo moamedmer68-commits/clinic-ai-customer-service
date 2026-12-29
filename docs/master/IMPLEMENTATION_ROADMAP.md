@@ -27,6 +27,13 @@ Critical path for the pilot runs 0 → 1 → 2 → 4 → 6 → 7 and 8 → 14 �
 
 **Definition of Ready for every phase** requires its listed predecessors or signed contracts, the specific entry evidence below, a bounded approved feature, negative authorisation scenarios, data classification, bilingual states, test fixtures, accountable reviewer and rollback owner. The document-only baseline uses a review checklist instead of executable test fixtures.
 
+The [isolated local development decision](OWNER_RATIFICATION_0.3.0.md) supplies
+the development entry evidence for Features 007 and 008. Use the pinned 006
+contracts, provisional synthetic inputs and default-off controls described there.
+Record unresolved independent acceptance, integration and production readiness
+items in the feature handoff. The phase exit criteria and applicable rollout
+decisions continue to govern acceptance and release.
+
 **Definition of Done for each phase** requires the phase exit below, reviewed evidence tied to the release candidate, updated contracts and traceability, no outstanding isolation, critical accessibility, security or data-loss blockers, and recorded rollback proof. For changes run focused and full affected suites, permission negatives, Arabic and English checks, regression of retained behaviour and a migration drill when state changes. Only owner approval can advance a rollout. Record skipped checks as gaps.
 
 ## Phase 0 · Programme baseline · BASE-01
@@ -111,7 +118,7 @@ Critical path for the pilot runs 0 → 1 → 2 → 4 → 6 → 7 and 8 → 14 �
 
 ## Phase 5 · Marketplace discovery · CAT-01
 
-**P1 · 5–8 person-weeks.** Help patients find a suitable verified practice before login. Dependencies — 3,4. Ready when this evidence exists — Approved sample listings and search relevance labels.
+**P1 · 5–8 person-weeks.** Help patients find a suitable verified practice before login. Dependencies — 3,4. For acceptance, require approved sample listings and search relevance labels. The 007 development slice may use the owner-authorized synthetic listings and proposed labels.
 
 |Work|Phase commitment|
 |---|---|
@@ -127,7 +134,7 @@ Critical path for the pilot runs 0 → 1 → 2 → 4 → 6 → 7 and 8 → 14 �
 
 ## Phase 6 · Scheduling and appointments · APT-01
 
-**P0 · 9–14 person-weeks.** Make a confirmed visit reliable across clinics and channels. Dependencies — 1,2,4. Ready when this evidence exists — Owner signed timezone, duration, closure and fee policies.
+**P0 · 9–14 person-weeks.** Make a confirmed visit reliable across clinics and channels. Dependencies — 1,2,4. Require owner-signed timezone, duration, closure and fee policies for acceptance. The 008 development slice may use the owner-authorized provisional defaults.
 
 |Work|Phase commitment|
 |---|---|

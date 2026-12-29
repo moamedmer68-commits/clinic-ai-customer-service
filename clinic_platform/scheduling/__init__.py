@@ -1,0 +1,1 @@
+"""Bounded, advisory doctor inventory."""

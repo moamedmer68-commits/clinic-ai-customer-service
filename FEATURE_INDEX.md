@@ -48,7 +48,7 @@ for each extension. No extension is a prerequisite for its own initial pilot.
 | Baseline | Review BASE-01, the gap record, D01 and the draft constitution. Approve a bounded scope before any task generation. |
 | Foundations | 001 → 002 for a synthetic migration rehearsal. Start 003 → 004 after 001 using signed identity mapping. In parallel 005 can start from frozen samples after baseline review. |
 | Supply | 006 after access, identity and shell. Require D02–D05 as applicable. Revisit 002 with target mappings before any real transfer. |
-| Discovery and scheduling | 007 in parallel with 008 → 009. Use signed fixtures until 008 supplies real availability. Date filtering and patient booking require the live adapter. |
+| Discovery and scheduling | 007 in parallel with 008 → 009. The [owner decision](docs/master/OWNER_RATIFICATION_0.3.0.md) approves synthetic fixtures for isolated 007 and 008 development. Date filtering and patient booking require the live adapter. |
 | Patient and clinic | 010 and 011 alongside 012 and 013. Integrate 013 into patient help and closure handling before release. Minimum access, privacy, cash and approval controls ship with the pilot. |
 | First release gate | 023 covers the full 001–013 closure. Only a written go decision can admit 024. A passed rehearsal alone grants no release permission. |
 | After pilot | 014, 015, 016, 017 and 018 can proceed independently once their gates pass. 019 consumes 016. 020 requires phase 9–11 metric contracts, then 021. Enable the rating facet of 017 only with 021. |

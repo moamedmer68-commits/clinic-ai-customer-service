@@ -1,6 +1,6 @@
 # Implementation Plan: Discover verified providers
 
-**Branch** `planning/complete-feature-specifications` · **Date** 2026-12-26 · [Spec](spec.md) · Design proposal
+**Branch** `feature/007-discover-providers` · [Spec](spec.md) · Default-off isolated development under [owner decision 0.3.0](../../docs/master/OWNER_RATIFICATION_0.3.0.md).
 
 ## Summary
 
@@ -10,8 +10,8 @@ Find and compare two approved doctors without login. Read a revocable public pro
 
 Python 3.12, FastAPI, Pydantic and SQLAlchemy 2 in the proposed modular service. PostgreSQL 16 primary, reviewed Alembic revisions if state changes. React and TypeScript clients use versioned contracts.
 
-- **Dependencies** · 005, 006. Run against signed schedule fixtures while 008 develops. Enable date filters only with live 008. Defer maps and insurer filters to 017 and verified rating filters to 021. Exclude sponsored rank.
-- **Entry evidence** · Approved sample listings and search relevance labels.
+- **Dependencies** · 005 and the versioned 006 contract at `f60827e`. Exercise the SCH read boundary against authorized synthetic schedule fixtures while 008 develops. Enable date filters only with live 008. Defer maps and insurer filters to 017 and verified rating filters to 021. Exclude sponsored rank.
+- **Entry evidence** · [Authorized isolated-development fixtures and unresolved promotion evidence](entry.md).
 - **Surfaces** · G01, G02, G03, G05, G06, G07
 - **Storage and consistency** · Use the [model](data-model.md) under the minimum permitted role. No broad access for background work.
 - **Verification** · T01, T10, T13 from the [testing strategy](../../docs/master/TESTING_STRATEGY.md). Use relevant slices in isolation, then repeat integrated at release.
@@ -36,6 +36,8 @@ Review `frontend/src/App.tsx`, `frontend/nginx.conf`. Proposed phase locations i
 ## Design sequence and recovery
 
 Index approved aliases and normalized search forms while preserving display spelling. Filter eligibility before paging. Key cursors to filters, locale and revision. Cache public facts for at most 60 seconds with synchronous invalidation. On uncertainty hide the listing. Resolve next availability through 008 on the primary.
+
+The local adapter reads current 006 previews in a repeatable-read transaction and keeps no cached public facts. Its cursor stores only a digest of the verified query and result revision, an opaque reference and a 60-second expiry. Approved aliases and explicit fixture taxonomy mappings enter ranking through the CAT projection boundary. Measure pilot traffic before deciding on a durable index or projection cache.
 
 **Proposed evidence** · Test Arabic aliases and mixed digits with the same names in two branches. Compare fees with one missing, return via Back, switch locale mid-page, suspend the first result and rescan its printed code with AI unavailable.
 

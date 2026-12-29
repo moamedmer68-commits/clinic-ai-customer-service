@@ -82,6 +82,21 @@ Commits. Never force push, auto-merge to main or delete a branch without explici
 Check the constitution before research and after design. Link requirements, contracts,
 failure scenarios, evidence and unresolved decisions in each review.
 
+### Isolated local development and acceptance
+
+An owner decision may authorize bounded local development, define provisional
+policies and identify an exact revision as a development dependency. Record the
+scope, dependency revision, synthetic fixtures, rollback procedure and tests in
+the feature entry and handoff. Use disposable infrastructure and keep the
+capability default-off. All authority, privacy, correctness and accessibility
+principles apply to this work.
+
+Keep independent human acceptance and the production release decision separate.
+Retain required independent reviews, signatures and applicable merge gates for
+each feature. Before production exposure, satisfy the applicable policy,
+continuity, privacy, recovery and rollout approvals. Record what was exercised
+locally and which acceptance or release evidence remains open.
+
 ## Governance
 
 The owner records ratification and any superseded guidance. Until then retain prior approvals
@@ -92,7 +107,8 @@ patch for clarifications. Reviewers must record violations and block affected de
 resolved. Revisit dependent plans on every amendment.
 
 [D01 and D02](../../docs/master/RISK_REGISTER.md) are approved for the bounded Feature 001
-development scope. D03–D09 and broader D01 and D02 decisions remain open.
-See the [owner's ratification record](../../docs/master/OWNER_RATIFICATION_0.2.0.md).
+development scope. The [0.2.0 ratification](../../docs/master/OWNER_RATIFICATION_0.2.0.md)
+and [0.3.0 amendment](../../docs/master/OWNER_RATIFICATION_0.3.0.md) record the bounded
+decisions. Broader programme decisions remain open.
 
-**Version** 0.2.0 | **Ratified** 2026-12-27 | **Last Amended** 2026-12-27
+**Version** 0.3.0 | **Ratified** 2026-12-27 | **Last Amended** 2026-12-28
