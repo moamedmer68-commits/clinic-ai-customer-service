@@ -55,12 +55,18 @@ const SUPPORT_PATHS = [
   "/work/handoffs", "/work/activity", "/work/inbox",
   "/admin", "/admin/support", "/admin/users", "/admin/settings", "/admin/health", "/admin/audit",
 ];
+const GroundedReception = import.meta.env.VITE_AI_RECEPTIONIST_ENABLED === "1"
+  ? lazy(() => import("./features/assistant/GroundedReception")) : undefined;
+const ASSISTANT_PATHS = ["/me/chat", "/me/chats", "/work/assistant", "/work/knowledge", "/work/assistant/handoffs", "/work/handoffs"];
 const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
   if (SupportGovernance && SUPPORT_PATHS.includes(window.location.pathname)) {
     return <Suspense fallback={null}><SupportGovernance /></Suspense>;
+  }
+  if (GroundedReception && ASSISTANT_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><GroundedReception /></Suspense>;
   }
   if (PrivacyRights && ["/me/privacy", "/admin/privacy"].includes(window.location.pathname)) {
     return <Suspense fallback={null}><PrivacyRights /></Suspense>;

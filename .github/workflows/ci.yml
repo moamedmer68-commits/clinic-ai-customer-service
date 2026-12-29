@@ -95,6 +95,11 @@ jobs:
             name: Support case governance, temporary MFA grants and minimum pilot oversight
             database: caredesk_003_test
             path: tests/govern_support_cases
+          - id: '014'
+            fixture: '003'
+            name: Grounded clinic reception, knowledge governance, bound decisions and E01-E18 gates
+            database: caredesk_003_test
+            path: tests/ground_clinic_reception
     services:
       postgres:
         image: postgres:16-alpine
@@ -220,7 +225,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           fi
@@ -270,6 +275,8 @@ jobs:
         run: npx playwright test --config=playwright.shift.config.ts --forbid-only
       - name: Run Playwright support governance tests
         run: npx playwright test --config=playwright.support.config.ts --forbid-only
+      - name: Run Playwright grounded clinic reception tests
+        run: npx playwright test --config=playwright.assistant.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -327,7 +334,8 @@ jobs:
             const privacy = files("npx playwright test --config=playwright.privacy.config.ts --list");
             const shift = files("npx playwright test --config=playwright.shift.config.ts --list");
             const support = files("npx playwright test --config=playwright.support.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support };
+            const assistant = files("npx playwright test --config=playwright.assistant.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);

@@ -1,0 +1,494 @@
+/* Feature 014 (AI-01 + AI-02) Grounded Clinic Reception UI — reuses CareDesk .cd-shell tokens */
+
+.gr-shell {
+  min-block-size: 100dvh;
+  background: var(--cd-canvas);
+  color: var(--cd-ink);
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.gr-topbar {
+  background: var(--cd-surface);
+  border-block-end: 1px solid var(--cd-rule);
+  padding-block: 0.7rem;
+  padding-inline: var(--cd-gutter);
+}
+
+.gr-topbar-inner {
+  max-inline-size: var(--cd-patient-max);
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.gr-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.gr-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid transparent;
+  color: var(--cd-secondary);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gr-nav-link:hover {
+  background: var(--cd-canvas);
+}
+
+.gr-nav-link[aria-current="page"] {
+  background: var(--cd-selected);
+  color: var(--cd-action);
+  border-color: var(--cd-action);
+}
+
+.gr-main {
+  max-inline-size: var(--cd-patient-max);
+  inline-size: 100%;
+  margin-inline: auto;
+  padding-block: 1.25rem 3rem;
+  padding-inline: var(--cd-gutter);
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.gr-main:focus {
+  outline: none;
+}
+
+.gr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-block-end: 0.85rem;
+  border-block-end: 1px solid var(--cd-rule);
+}
+
+.gr-head h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 2.5vw, 1.9rem);
+  line-height: 1.35;
+}
+
+.gr-subtitle {
+  margin: 0.3rem 0 0;
+  color: var(--cd-muted);
+  font-size: 0.95rem;
+  max-inline-size: 64ch;
+}
+
+.gr-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-rule);
+  background: var(--cd-surface);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.gr-banner--info {
+  background: var(--cd-info-fill);
+  border-color: var(--cd-info);
+  color: var(--cd-ink);
+}
+
+.gr-banner--warn {
+  background: var(--cd-warn-fill);
+  border-color: var(--cd-warn);
+  color: var(--cd-ink);
+}
+
+.gr-banner--error {
+  background: var(--cd-error-fill);
+  border-color: var(--cd-error);
+  color: var(--cd-ink);
+}
+
+.gr-banner--success {
+  background: var(--cd-success-fill);
+  border-color: var(--cd-success);
+  color: var(--cd-ink);
+}
+
+.gr-panel {
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  padding: 1rem;
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+}
+
+.gr-controls-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.gr-field {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.gr-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cd-ink);
+}
+
+.gr-input,
+.gr-select,
+.gr-textarea {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cd-boundary);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-surface);
+  color: var(--cd-ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.gr-textarea {
+  min-block-size: 5.5rem;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.gr-direct-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+}
+
+.gr-direct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.gr-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-secondary);
+  background: var(--cd-surface);
+  color: var(--cd-secondary);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.gr-link-btn:hover {
+  background: var(--cd-info-fill);
+}
+
+.gr-thread {
+  display: grid;
+  gap: 0.85rem;
+  min-block-size: 12rem;
+  max-block-size: 32rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.gr-msg {
+  max-inline-size: min(44rem, 94%);
+  padding: 0.85rem 1rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-rule);
+  display: grid;
+  gap: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.gr-msg--user {
+  justify-self: end;
+  background: var(--cd-selected);
+  border-color: var(--cd-action);
+  color: var(--cd-ink);
+}
+
+.gr-msg--assistant {
+  justify-self: start;
+  background: var(--cd-surface);
+  border-color: var(--cd-rule);
+  color: var(--cd-ink);
+}
+
+.gr-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-block-start: 0.35rem;
+  border-block-start: 1px dashed var(--cd-rule);
+}
+
+.gr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--cd-radius-small);
+  background: var(--cd-info-fill);
+  color: var(--cd-secondary);
+  border: 1px solid var(--cd-info);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.gr-chip--price {
+  background: var(--cd-canvas);
+  color: var(--cd-accent);
+  border-color: var(--cd-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-proposal {
+  border: 2px solid var(--cd-action);
+  border-radius: var(--cd-radius-sheet);
+  background: var(--cd-surface);
+  padding: 1rem 1.15rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.gr-proposal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.65rem 1rem;
+  padding-block: 0.6rem;
+  border-block: 1px solid var(--cd-rule);
+}
+
+.gr-kv {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.gr-kv-label {
+  font-size: 0.8125rem;
+  color: var(--cd-muted);
+}
+
+.gr-kv-value {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--cd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-kv-value--accent {
+  color: var(--cd-accent);
+}
+
+.gr-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.gr-candidates {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.gr-candidate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-canvas);
+}
+
+.gr-composer {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.gr-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gr-quick-btn {
+  min-block-size: 2.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-boundary);
+  background: var(--cd-canvas);
+  color: var(--cd-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gr-quick-btn:hover {
+  background: var(--cd-selected);
+  border-color: var(--cd-action);
+}
+
+.gr-composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+
+.gr-composer-row .gr-input {
+  flex: 1 1 14rem;
+}
+
+.gr-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gr-card-row {
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.gr-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--cd-radius-small);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.gr-status--published {
+  background: var(--cd-success-fill);
+  color: var(--cd-success);
+}
+
+.gr-status--draft {
+  background: var(--cd-warn-fill);
+  color: var(--cd-warn);
+}
+
+.gr-status--withdrawn,
+.gr-status--rejected {
+  background: var(--cd-error-fill);
+  color: var(--cd-error);
+}
+
+.gr-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: 2.75rem;
+  font-weight: 600;
+}
+
+.gr-checkbox-row input[type="checkbox"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--cd-action);
+}
+
+.gr-btn-danger {
+  min-block-size: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-error);
+  background: var(--cd-error-fill);
+  color: var(--cd-error);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gr-btn-danger:hover {
+  background: var(--cd-error);
+  color: #ffffff;
+}
+
+.gr-shell a:focus-visible,
+.gr-shell button:focus-visible,
+.gr-shell input:focus-visible,
+.gr-shell select:focus-visible,
+.gr-shell textarea:focus-visible {
+  outline: 3px solid var(--cd-focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .gr-panel,
+  .gr-banner,
+  .gr-proposal,
+  .gr-msg,
+  .gr-card-row,
+  .gr-nav-link[aria-current="page"] {
+    border: 2px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-shell * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

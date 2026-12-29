@@ -145,6 +145,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     support_governance_enabled = booking_authority_enabled and (
         os.getenv("SUPPORT_GOVERNANCE_ENABLED", "").strip().lower() == "true"
     )
+    ai_receptionist_enabled = patient_portal_enabled and (
+        os.getenv("AI_RECEPTIONIST_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -219,6 +222,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.support_governance.service import SupportGovernanceService
 
         redact_support_governance_access_logs()
+    if ai_receptionist_enabled:
+        from clinic_platform.assistant.routes import (
+            redact_assistant_access_logs,
+            router as assistant_router,
+        )
+        from clinic_platform.assistant.service import AssistantService
+
+        redact_assistant_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -289,6 +300,15 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.support_governance = (
             SupportGovernanceService(account.engine, account.trusted_origins)
             if support_governance_enabled and account is not None else None
+        )
+        app.state.grounded_reception = (
+            AssistantService(
+                account.engine,
+                account.trusted_origins,
+                booking_service=app.state.booking_authority,
+                support_service=getattr(app.state, "support_governance", None),
+            )
+            if ai_receptionist_enabled and account is not None else None
         )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
@@ -406,6 +426,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(clinic_shift_router)
     if support_governance_enabled:
         api.include_router(support_governance_router)
+    if ai_receptionist_enabled:
+        api.include_router(assistant_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
