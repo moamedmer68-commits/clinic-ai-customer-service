@@ -41,9 +41,15 @@ const ProviderDiscovery = import.meta.env.VITE_PROVIDER_DISCOVERY_ENABLED === "1
   ? lazy(() => import("./features/search/Discovery")) : undefined;
 const DoctorInventory = import.meta.env.VITE_DOCTOR_INVENTORY_ENABLED === "1"
   ? lazy(() => import("./features/scheduling/Scheduling")) : undefined;
+const BookingAuthority = import.meta.env.VITE_BOOKING_AUTHORITY_ENABLED === "1"
+  ? lazy(() => import("./features/booking/Booking")) : undefined;
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (BookingAuthority && (window.location.pathname === "/book/review"
+    || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><BookingAuthority /></Suspense>;
+  }
   if (DoctorInventory && (["/work/calendar", "/work/hours", "/work/closures"].includes(window.location.pathname)
     || /^\/book\/[^/]+$/.test(window.location.pathname))) {
     return <Suspense fallback={null}><DoctorInventory /></Suspense>;

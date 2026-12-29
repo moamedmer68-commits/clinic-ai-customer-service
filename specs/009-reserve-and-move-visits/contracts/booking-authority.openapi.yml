@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Booking Authority API (Feature 009 — APT-02)
+  version: 0.1.0
+  description: Default-off single booking authority for holds, confirmed bookings, atomic moves, cancellations and X30 operation lookup.
+paths:
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/patients:
+    post:
+      summary: Register provisional clinic patient for walk-in or phone booking (O, M, R)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Clinic patient registered or resolved }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Indistinguishable missing or unauthorized clinic/branch }
+        '422': { description: Validation error }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments:
+    post:
+      summary: Commit a confirmed visit directly (online, phone, walk_in, assisted)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Visit confirmed with durable receipt }
+        '200': { description: Authorized idempotent replay with current state }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Indistinguishable missing or inaccessible scope }
+        '409': { description: Conflict, overlap, terms drift (with current_terms) or idempotency mismatch }
+        '422': { description: Validation error }
+        '503': { description: Booking authority or cleanup unavailable }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/holds:
+    post:
+      summary: Create a bounded capacity hold (earlier of 5 minutes or slot start)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Hold created (never implies confirmed booking) }
+        '200': { description: Authorized idempotent replay }
+        '409': { description: Slot conflict or terms changed }
+        '422': { description: Validation error }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments/{appointment_id}:
+    get:
+      summary: Read scoped appointment receipt, current status and permitted actions
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200': { description: Scoped appointment state }
+        '401': { description: Unauthorized }
+        '404': { description: Missing or unauthorized }
+  /api/v1/visits/{appointment_id}:
+    get:
+      summary: Patient self-scoped read of own visit receipt and permitted actions
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200': { description: Patient visit state }
+        '401': { description: Unauthorized }
+        '404': { description: Missing or belongs to another patient }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments/{appointment_id}/confirm:
+    post:
+      summary: Confirm an active hold before hold_expires_at with explicit terms agreement
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Hold confirmed }
+        '409': { description: Terms changed (returns current_terms) or invalid state }
+        '410': { description: Hold expired (returns current_terms for fresh review) }
+        '412': { description: Stale revision }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments/{appointment_id}/reschedule:
+    post:
+      summary: Atomically move a confirmed visit within the same branch, doctor and service
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Original marked rescheduled and one successor confirmed }
+        '409': { description: Target conflict or terms changed; original preserved }
+        '412': { description: Stale revision }
+        '422': { description: Identical target slot or invalid target }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments/{appointment_id}/cancel:
+    post:
+      summary: Cancel a held or confirmed visit before start with reason and policy version check
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Visit cancelled }
+        '409': { description: Cancellation policy changed (returns current_terms) or non-cancellable state }
+        '412': { description: Stale revision }
+  /api/v1/operations/lookup:
+    post:
+      summary: X30 authorized recovery lookup by original operation and idempotency key
+      responses:
+        '200': { description: Authorized original receipt and current appointment state }
+        '401': { description: Unauthorized }
+        '404': { description: Missing, expired or unauthorized operation }
+components:
+  parameters:
+    ClinicId: { name: clinic_id, in: path, required: true, schema: { type: string, format: uuid } }
+    BranchId: { name: branch_id, in: path, required: true, schema: { type: string, format: uuid } }
+    AppointmentId: { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' } }
+    IfMatch: { name: If-Match, in: header, required: true, schema: { type: string } }

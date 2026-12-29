@@ -70,6 +70,11 @@ jobs:
             name: Doctor inventory and closure continuity
             database: caredesk_003_test
             path: tests/publish_doctor_inventory
+          - id: '009'
+            fixture: '003'
+            name: Booking authority, atomic moves, holds and X30 lookup
+            database: caredesk_003_test
+            path: tests/reserve_and_move_visits
     services:
       postgres:
         image: postgres:16-alpine
@@ -195,7 +200,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           fi
@@ -235,6 +240,8 @@ jobs:
         run: npx playwright test --config=playwright.discovery.config.ts --forbid-only
       - name: Run Playwright doctor inventory tests
         run: npx playwright test --config=playwright.scheduling.config.ts --forbid-only
+      - name: Run Playwright booking authority tests
+        run: npx playwright test --config=playwright.booking.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -287,7 +294,8 @@ jobs:
             const directory = files("npx playwright test --config=playwright.directory.config.ts --list");
             const discovery = files("npx playwright test --config=playwright.discovery.config.ts --list");
             const schedule = files("npx playwright test --config=playwright.scheduling.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule };
+            const booking = files("npx playwright test --config=playwright.booking.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);
