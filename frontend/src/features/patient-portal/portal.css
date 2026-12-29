@@ -1,0 +1,261 @@
+/* Feature 010 (PAT-01) patient self-service portal styles (CareDesk .cd-shell tokens + Modern Web Guidance) */
+.pp-shell {
+  min-height: 100dvh;
+  background: var(--cd-canvas);
+  color: var(--cd-ink);
+}
+
+.pp-topbar {
+  background: var(--cd-surface);
+  border-block-end: 1px solid var(--cd-rule);
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+}
+
+.pp-topbar-inner {
+  max-width: 64rem;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pp-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pp-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--cd-target);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--cd-radius-control);
+  color: var(--cd-secondary);
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.pp-nav a[aria-current="page"] {
+  background: var(--cd-selected);
+  color: var(--cd-action);
+  border-color: var(--cd-action);
+}
+
+.pp-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pp-main {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding-block: 1.5rem 3rem;
+  padding-inline: 1rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.pp-stack {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.pp-card {
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-sheet);
+  padding: 1.25rem;
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.pp-header {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pp-header h1,
+.pp-header h2 {
+  margin: 0;
+}
+
+.pp-lead {
+  margin: 0;
+  color: var(--cd-muted);
+  max-width: 62ch;
+}
+
+.pp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.pp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.pp-actions button,
+.pp-actions a {
+  min-block-size: var(--cd-target);
+}
+
+/* Modern Web Guidance accessible single-row tablist with non-color border underline indicator */
+.pp-tablist {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.5rem;
+  border-block-end: 1px solid var(--cd-rule);
+  scroll-snap-type: inline proximity;
+}
+
+.pp-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--cd-target);
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: 0;
+  color: var(--cd-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pp-tab[aria-selected="true"] {
+  color: var(--cd-action);
+}
+
+.pp-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--cd-action);
+}
+
+.pp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.pp-visit-list,
+.pp-ticket-list,
+.pp-replies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pp-visit-item,
+.pp-ticket-item {
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  padding: 1rem;
+  background: var(--cd-surface);
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.pp-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pp-reply {
+  padding: 0.75rem 1rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-rule);
+  background: var(--cd-canvas);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pp-reply[data-role="system"] {
+  background: var(--cd-info-fill);
+  border-color: var(--cd-info);
+}
+
+.pp-reply[data-role="staff"] {
+  background: var(--cd-success-fill);
+  border-color: var(--cd-success);
+}
+
+.pp-reply-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--cd-muted);
+  font-weight: 600;
+}
+
+.pp-alert-focus:focus {
+  outline: 3px solid var(--cd-focus);
+  outline-offset: 2px;
+}
+
+.pp-textarea {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border: 1px solid var(--cd-boundary);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-surface);
+  color: var(--cd-ink);
+  resize: vertical;
+}
+
+@media (forced-colors: active) {
+  .pp-card,
+  .pp-visit-item,
+  .pp-ticket-item,
+  .pp-reply {
+    border-color: CanvasText;
+  }
+  .pp-tab[aria-selected="true"]::after {
+    border-block-end-color: Highlight;
+  }
+}
+
+@media print {
+  .pp-topbar,
+  .pp-no-print,
+  .cd-skip {
+    display: none !important;
+  }
+  .pp-shell,
+  .pp-main,
+  .pp-card {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    padding: 0.5rem !important;
+  }
+}
