@@ -38,6 +38,7 @@ def test_directory_migration_upgrade_downgrade_reupgrade_and_forced_rls(identity
     config.set_main_option("script_location", str(root / "migrations"))
     script = ScriptDirectory.from_config(config)
     assert len(script.get_heads()) == 1
+    assert HEAD in {revision.revision for revision in script.iterate_revisions("heads", "base")}
     assert script.get_revision(HEAD).down_revision == PREDECESSOR
 
     rehearsal_cfg = Config()

@@ -4,14 +4,22 @@
 
 ## Preparation
 
-Use an isolated checkout, synthetic tenants A and B and a denied actor. Block real credentials, live vendors, delivery and production data. Use Python 3.12 and disposable PostgreSQL 16 only where applicable. The first command verifies design discovery. The second is a **proposed future** test target after implementation. Missing or skipped suites are gaps.
+Use an isolated checkout, synthetic tenants A and B and a denied actor. Block real credentials, live vendors, delivery and production data. Use Python 3.12 and the tenant suite's existing marked PostgreSQL 16 Docker network. The [entry record](entry.md) defines provisional local policies. The main worktree supplies the disposable runner and its password file. Missing or skipped suites are gaps.
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = 'specs/008-publish-doctor-inventory'
 $env:SPECIFY_FEATURE_NO_PERSIST = '1'
-.venv/Scripts/python.exe .specify/scripts/python/check_prerequisites.py --require-spec --json
-.venv/Scripts/python.exe -m pytest -q tests/publish_doctor_inventory
+& '../../.venv/Scripts/python.exe' .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --json
+$checkout = (Get-Location).Path
+$root = (Resolve-Path ../..).Path
+New-Item -ItemType Directory -Force .pytest-tmp-003-db | Out-Null
+docker run --rm --network caredesk-003-tests `
+  -v "${checkout}:/workspace:ro" -v "${root}/.pytest-tmp-003-db:/workspace/.pytest-tmp-003-db:ro" `
+  -w /workspace -e PYTHON_DOTENV_DISABLED=1 -e PYTHONDONTWRITEBYTECODE=1 `
+  caredesk-001-test-runner pytest -q -s -p no:cacheprovider tests/publish_doctor_inventory
 ```
+
+`DOCTOR_INVENTORY_ENABLED` is unset by default and depends on the 003 and 006 backend flags. The test harness enables it inside the isolated app. The frontend scheduling build is gated by `VITE_DOCTOR_INVENTORY_ENABLED=1`.
 
 ## Exercise
 
