@@ -1,0 +1,274 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Queue Updates API (Feature 015 / MSG-01)
+  version: 1.0.0
+  description: >-
+    Default-off, versioned endpoints for opt-in waitlist matching, private pseudonymous
+    live queue snapshots, consent-governed notification preferences, patient inbox read
+    receipts, branch delay notices, upcoming reminders, and simulated local delivery.
+servers:
+  - url: /api/v1
+paths:
+  /clinics/{clinic_id}/branches/{branch_id}/waitlist:
+    get:
+      summary: List caller's scoped waitlist entries for a branch (P07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+      responses:
+        '200':
+          description: "Scoped waitlist entries (Cache-Control: no-store)"
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Enroll in a branch waitlist for a published service (P07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [service_id, earliest, latest]
+              properties:
+                service_id: { type: string, format: uuid }
+                earliest: { type: string, format: date-time }
+                latest: { type: string, format: date-time }
+      responses:
+        '201':
+          description: Created or idempotently replayed waitlist entry
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/waitlist/match:
+    post:
+      summary: Match one released slot to the highest-priority oldest eligible entry (R04)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slot_id]
+              properties:
+                slot_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Matching outcome (`offered`, `already_offered`, or `none`)
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/waitlist/{entry_id}/{decision}:
+    post:
+      summary: Accept (into Feature 009 booking review), decline, or leave a waitlist entry (P07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: entry_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: decision
+          in: path
+          required: true
+          schema: { type: string, enum: [accept, decline, leave] }
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Updated entry and optional live Feature 009 review terms (never confirms booking)
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+
+  /me/queue/{visit}:
+    get:
+      summary: Self-only live turn snapshot with opaque peer count and freshness (P08)
+      parameters:
+        - name: visit
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Own queue number, people ahead, status, suppressed range, and Cairo `as_of`
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/queue/events:
+    get:
+      summary: Staff-scoped pseudonymous daily branch queue snapshot (R04)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+      responses:
+        '200':
+          description: Opaque queue token list without patient names
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /me/notification-preferences:
+    get:
+      summary: Read caller's notification channel preferences and quiet hours (P11)
+      responses:
+        '200':
+          description: Preference list without leaking raw destination endpoints
+        '401': { $ref: '#/components/responses/Error' }
+    put:
+      summary: Update caller's verified channel preference and Cairo quiet hours (P11)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, channel, enabled, locale]
+              properties:
+                purpose: { type: string, enum: [reminders, clinic_updates] }
+                channel: { type: string, enum: [sms, email, web_push] }
+                enabled: { type: boolean }
+                locale: { type: string, enum: [ar-EG, en-EG] }
+                quiet_start: { type: [string, 'null'], format: time }
+                quiet_end: { type: [string, 'null'], format: time }
+      responses:
+        '200':
+          description: Saved preference revision
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /me/notifications:
+    get:
+      summary: Read caller's delivered in-app queue notification inbox (P11)
+      responses:
+        '200':
+          description: Generic lock-screen-safe notice templates and read timestamps
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me/notifications/{notice_id}/read:
+    post:
+      summary: Record patient read receipt separately from delivery status (P11)
+      parameters:
+        - name: notice_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Updated notice with `read_at`
+        '404': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/delay-notices:
+    post:
+      summary: Queue revision-bound delay notice for an active checked-in turn (R04)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [queue_id]
+              properties:
+                queue_id: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Deferred eligible count (never proof of delivery)
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/queue-reminders:
+    post:
+      summary: Enqueue due visit reminders and upcoming credential-expiry staff alerts (R07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+      responses:
+        '202':
+          description: Queued reminder and credential notice counts
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/queue-notifications:
+    get:
+      summary: Inspect branch delivery status, failures, exhausted retries, and staff credential notices (R07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+      responses:
+        '200':
+          description: Redacted delivery status items without external endpoint leakage
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/queue-notifications/{notice_id}/simulate:
+    post:
+      summary: Execute one bounded offline simulated delivery or reconciliation step (R07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: notice_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated simulated delivery status (`delivered`, `failed`, `skipped`, `exhausted`, or `queued`)
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  parameters:
+    ClinicId:
+      name: clinic_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BranchId:
+      name: branch_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string, pattern: '^"(0|[1-9][0-9]{0,8})"$' }
+  responses:
+    Error:
+      description: Localised error payload with request correlation ID
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, request_id]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+              request_id: { type: string }

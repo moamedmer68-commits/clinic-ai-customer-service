@@ -63,6 +63,12 @@ export function VisitDetail({ visit, onMove, onCancel }: VisitDetailProps) {
         </div>
       </dl>
 
+      {import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1" && ["confirmed", "checked_in", "in_service"].includes(status) && (
+        <p><a href={`/visits/${encodeURIComponent(visit.public_reference)}/queue?lang=${locale}`}>
+          {locale === "ar-EG" ? "تابع دورك" : "Track your turn"}
+        </a></p>
+      )}
+
       {(canMove || canCancel) && (
         <div className="bk-actions">
           {canMove && (
