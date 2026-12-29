@@ -14,11 +14,12 @@ GitHub Actions runs on every branch push, pull requests targeting `main`, and ma
 | Clinic directory verification | Draft applications, file quarantine, independent super-admin verification, multi-practice offerings/pricing, X31 import quarantine, X32 isolation switch and continuity. |
 | Provider discovery | Anonymous verified doctor search, bilingual alias/digit normalization, namesake comparison, canonical clinic QR links, withdrawal recovery, live schedule availability integration and 50-query relevance benchmark. |
 | Doctor inventory | Bounded Africa/Cairo working hours, DST fold/gap validation, global doctor overlap exclusion, closure continuity, explicit reopening and p95 slot-view benchmark. |
-| Frontend | TypeScript checking and production build, Playwright application, workplace grants, clinic directory, provider discovery and doctor inventory tests, isolated browser-to-backend verification and frontend image build. |
+| Booking authority | Single booking authority across online/phone/walk-in/assisted channels, 100-claim race safety, atomic moves (100 fault-injection rollbacks), 5-minute holds, changed-terms refusal, X30 lookup and p95/p99 latency benchmark. |
+| Frontend | TypeScript checking and production build, Playwright application, workplace grants, clinic directory, provider discovery, doctor inventory and booking authority tests, isolated browser-to-backend verification and frontend image build. |
 | Bilingual shell | Disjoint Playwright discovery, Arabic and English behavior, axe accessibility, screenshots and cold mobile performance. |
 | Synthetic staging | Compose validation, proxy authentication, persistence across restart and PostgreSQL dump and restore. |
 
-The PostgreSQL preparation step verifies the server major version and database identity, rotates the bootstrap password, and configures feature fixtures and their synthetic database markers. The baseline lane excludes the seven feature suites that run independently. The migration lane materializes the checked-in synthetic reference into a separate legacy source database and gives its dedicated reader access to the fixture's appointment slots.
+The PostgreSQL preparation step verifies the server major version and database identity, rotates the bootstrap password, and configures feature fixtures and their synthetic database markers. The baseline lane excludes the eight feature suites that run independently. The migration lane materializes the checked-in synthetic reference into a separate legacy source database and gives its dedicated reader access to the fixture's appointment slots.
 
 The shell job uploads proposed screenshots until reviewers approve and commit the Linux Chromium baselines under `frontend/shell-tests/snapshots/chromium/`. After that, CI checks for pixel differences and fails on missing snapshots without updating the baselines.
 
