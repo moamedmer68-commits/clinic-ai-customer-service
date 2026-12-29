@@ -47,4 +47,13 @@ Arabic copy awaits native review. Test Arabic-Indic, Eastern Arabic-Indic and La
 - `design-taste-frontend` 2.5.1 informed consistent aligned edges, one card and spacing family, compact CTA hierarchy and keyboard and narrow-layout checks. The shared product UI is the content. Landing-page generators, motion scenes and promotional photos do not apply to the existing application.
 - `web-design-guidelines` informed the file-level checks above for semantics, accessible names, focus, error recovery, local formatting, layout and reduced motion. Recheck CAT source when it exists. [Vercel Web Interface Guidelines, fetched 2026-12-28](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md).
 
-T022 remains open. Run the isolated Playwright discovery suite once implemented, at widths 320, 360, 600, 900, 1200, 1440 and 1600 in both locales. Capture search/filters, namesake comparison and a withdrawn clinic link on mobile and desktop. Record focus return, high zoom, mixed text, live announcements, reduced motion and manual assistive technology review. No 007 screen was rendered during this source review.
+## Rendered browser verification (2026-12-29)
+
+- **T006 & T022 automated verification passed** on both **Microsoft Edge** (`7/7 passed`, 7.1s) and **Chromium 1254** (`7/7 passed`, 6.3s) via `frontend/playwright.discovery.config.ts` with `VITE_PROVIDER_DISCOVERY_ENABLED=1` and `0` `axe-core` WCAG 2.2 AA violations across all specs.
+- Verified widths `320`, `360`, `600`, `900`, `1200`, `1440`, and `1600` CSS pixels in both `en-EG` (LTR) and `ar-EG` (RTL) with `scrollWidth <= viewportWidth`, forced-colors + `reducedMotion: "reduce"` + `200%` text size at `680px`, skip-to-content focus, modal filter drawer focus return on `Escape` and apply, and print media hiding interactive buttons while keeping the scannable canonical QR code (`jsQR` decoded verbatim).
+- Visually inspected synthetic screenshots captured in gitignored `frontend/test-results/discovery/`:
+  - `search-ar-EG-360.png`: RTL 360px guest search with mixed Arabic-Indic digits (`سارة ٢`), governorate/area filters, namesake distinction (`فرع الشرق` vs `فرع الغرب`), localized EGP (`١٧٥ ج.م.`), and explicit missing-fee copy (`سعر الكشف غير متاح`).
+  - `compare-en-EG-1280.png`: LTR 1280px side-by-side namesake comparison with aligned edges and explicit incompatible/unknown-fee banner.
+  - `clinic-en-EG-1280.png`: LTR 1280px public clinic page with approved branch selector, canonical QR code, and offering list.
+  - `clinic-unavailable-ar-EG-360.png`: RTL 360px suspended/unavailable clinic recovery showing zero private details, zero booking buttons, and a clear `ابحث عن دكتور` recovery link.
+- **Still open for human review (`T024` / `SC-003`):** Manual assistive technology walkthroughs (screen reader) and native Egyptian Arabic copy sign-offs remain open in `specs/007-discover-providers/review.md`.

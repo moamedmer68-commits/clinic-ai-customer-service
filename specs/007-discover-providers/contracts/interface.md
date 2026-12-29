@@ -2,7 +2,7 @@
 
 GET /directory/doctors and /directory/clinics accept q, specialty, governorate, area, gender, price bounds, sort, compare IDs and optional interval. Return public cards and next_cursor. GET /directory/doctors/{id} and /directory/clinics/{id} expose approved branch details only. GET B/slots supplies verified dates. Canonical public QR links contain no credential.
 
-The optional interval is part of the live SCH integration. While availability uses signed test fixtures, the public date control is disabled. If a previously valid date query is opened when SCH is unavailable, return an explicit unavailable state and offer a deliberate directory-only search with the other criteria preserved.
+The optional `date` or half-open `date_from` and `date_until` interval is part of the live SCH integration. Fixture availability is development-only and keeps the public date control disabled. If a previously valid date query is opened when SCH is unavailable, return an explicit unavailable state and offer a deliberate directory-only search with the other criteria preserved. The [OpenAPI definition](provider-discovery.openapi.yml) fixes the default-off CAT transport, including offering IDs for comparison.
 
 ## Transport and access
 

@@ -1,28 +1,36 @@
 # Feature 007 session handoff
 
-**2026-12-28** · `feature/007-discover-providers` · `.worktrees/007` · implementation base `f60827e`.
+**2026-12-29** · `feature/007-discover-providers` · `.worktrees/007` · base `f60827e` + governance `24efecb`
 
-## Completed in this worktree
+## Status summary
 
-- `$speckit-tasks` used the existing design and generated [24 tasks](tasks.md). Story task counts are six for guest search, four for comparison, and four for clinic links. Each story defines an independent test. Parallel tests within each story use separate backend and browser files.
-- `$speckit-analyze` resolved the feature independently. The task map covers 8 functional requirements, 3 success criteria and 72 explicit canonical model-field references. No unresolved field citations were identified. A shared relevance benchmark now records the ranking overlap between SC-001 and SC-002 once and retains separate privacy, suspension, unavailable and latency checks. The contract clarification keeps deferred actions out of shared screens and records the live-only date behavior.
-- The [entry record](entry.md) captures open dependency and approval items and the storage/contract differences. The [review fixtures](review-fixtures.json) offer draft synthetic samples and expected relevance answers for owner review, including a namesake pair, distinct clinic references, alternate aliases, mixed digits and an unavailable fee. The draft is not an approved or executed acceptance suite.
-- The [preliminary design review](design-review.md) applies the four requested skills to the current 005 primitives and 007 guest journeys. It records source locations, responsive and locale decisions, measured token contrast, and pending browser and native review. T006 stays open until those choices are checked against the reviewed CAT contract.
+- **Tasks:** **23 of 25 complete** (`T001`–`T023`).
+  - **`T024` (`SC-003` — independent bilingual human walkthroughs & native `ar-EG` review)** remains **OPEN** in [review.md](review.md).
+  - **`T025` (live Feature 008 SCH read adapter integration)** remains **OPEN** until Feature 007 and Feature 008 are integrated; date filtering stays fail-closed (`503 availability_unavailable`) on the fixture boundary.
+- **Entry & governance:** Provisional local isolated development authorized under [CareDesk Constitution 0.3.0](../../docs/master/OWNER_RATIFICATION_0.3.0.md) and documented in [entry.md](entry.md). Feature 006 merge gate (`T017`/`SC-004`), Risk Register decisions (`D01`, `D03`, `D04`), and production release authorization remain separate open gates.
+- **Default-off boundary:** Backend routes mount only when `PROVIDER_DISCOVERY_ENABLED=true`. Frontend lazy `Discovery` bundle mounts only when `VITE_PROVIDER_DISCOVERY_ENABLED=1`.
 
-## Verification and current boundary
+## Delivered artifacts
 
-| Check | Result |
-| --- | --- |
-| Spec Kit `setup_tasks --json` and `check_prerequisites --json --require-spec --require-tasks --include-tasks` in PowerShell 5.1 | Passed. Both discovered the existing 007 feature directory in this worktree. |
-| Specification quality checklist | 16 of 16 requirements checkboxes checked. These are specification review marks. |
-| Task format and explicit model field citations | 24 task entries validated, 72 of 72 canonical fields cited, 0 unresolved references. |
-| Draft relevance inputs | 10 fictional references and 50 unique case labels, with valid listing references. Ranking and latency remain unmeasured. |
-| Feature backend, browser, accessibility and screenshots | Pending implementation. |
+- **Database & Backend:**
+  - `migrations/versions/005_discover_providers.py` (additive `catalog_current_previews()` security-definer read function granted to restricted runtime role, reversible to `004_verify_clinic_directory`).
+  - `clinic_platform/catalog/{__init__.py,projection.py,availability.py,search.py,routes.py}` and default-off wiring in `main.py` (`CatalogAccessFilter` log redaction, filter/locale/revision-bound keyset cursors, strict field allowlist, approved synthetic alias boundary).
+  - `specs/007-discover-providers/contracts/provider-discovery.openapi.yml` and `specs/007-discover-providers/schedule-fixtures.json`.
+- **Frontend & Reverse Proxy:**
+  - `frontend/src/features/search/{Discovery.tsx,Results.tsx,DoctorProfile.tsx,Compare.tsx,ClinicProfile.tsx,Details.tsx,api.ts,messages.ts,navigation.tsx,discovery.css}` lazily loaded behind `VITE_PROVIDER_DISCOVERY_ENABLED=1` in `frontend/src/App.tsx`, with `qrcode` / `jsqr` support and query-free `access_log off` location blocks in `frontend/nginx.conf` and `frontend/vite.config.ts`.
+- **Tests & CI:**
+  - `tests/discover_providers/{conftest.py,test_default_off.py,test_publication.py,test_search.py,test_relevance_performance.py}`
+  - `frontend/playwright.discovery.config.ts` and `frontend/discovery-tests/{fixtures.ts,search.spec.ts,compare.spec.ts,clinic-links.spec.ts}`
+  - Updated `.github/workflows/ci.yml` (isolated `007` PostgreSQL 16 matrix suite, `baseline` ignore, `frontend` discovery Playwright run, 6-suite disjoint discovery check) and `docs/CI_CD.md`.
 
-`$speckit-implement` can resolve the design and checklist, but T001 and T002 are open dependencies. No application routes, UI or migration changes were made. The 007 capability remains off. Browser evidence and independent bilingual review remain open. No task has been marked as implementation-complete.
+## Verified evidence summary
 
-## Resume
+See [evidence.md](evidence.md) and [design-review.md](design-review.md) for full details:
+- **Backend:** **218 passed, 0 failed, 0 skipped** (`tests/discover_providers`: 10/10 with **50/50 top-five relevance, `p95 = 16.49 ms <= 500 ms`**; `tests/verify_clinic_directory`: 6/6; non-PG baseline: 202/202), plus `compileall`, CI/OpenAPI YAML validation, and Alembic single-head checks (`migrations -> 005_discover_providers`, `rehearsal -> 004_privacy_restore`).
+- **Frontend:** `npm run typecheck` (0 errors); default-off build omits `Discovery-*` (59.52 kB gzip); enabled build emits lazy `Discovery-*.js` (24.11 kB gzip) + `Discovery-*.css` (4.63 kB gzip); 6-suite disjoint discovery (`ui=4, shell=11, perf=1, workplace=1, directory=1, discovery=3`); Playwright discovery **7/7 passed on Edge AND 7/7 passed on Chromium 1254** (0 `axe-core` WCAG 2.2 AA violations; 4 visually inspected synthetic screenshots in `frontend/test-results/discovery/`); Feature 005 Shell **49/49** and Feature 006 Directory **3/3** regressions passed.
 
-1. Record explicit approval of the sample listings and relevance labels, the signed synthetic schedule fixture, named reviewer and rollback owner, and predecessor evidence or a signed source contract in [entry.md](entry.md).
-2. Resolve projection eligibility, canonical area parent and public alias provenance with the 006 owner, then freeze the CAT contract. The approved availability interface gates date filtering without gating the directory-only story once entry is satisfied.
-3. Proceed through story tests and implementation in [tasks.md](tasks.md). Capture isolated Arabic and English browser screenshots using Feature 005 tokens and primitives and the named design skills. Keep the feature default-off.
+## Next steps on integration
+
+1. Linearize Alembic migrations when combining `feature/007-discover-providers` (`005_discover_providers`) and `feature/008-publish-doctor-inventory` (`005_publish_doctor_inventory`) so one becomes `006_*` (single head).
+2. Implement and verify **`T025`** (wire live Feature 008 availability read adapter into `clinic_platform/catalog/search.py` and validate date filtering + earliest-time sorting).
+3. Complete independent human reviews in [review.md](review.md) (`T024` / `SC-003`) before promotion/activation.
