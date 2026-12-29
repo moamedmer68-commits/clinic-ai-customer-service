@@ -1,0 +1,179 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Privacy Rights, Legal Holds & Retention API (Feature 011 — PAT-02)
+  version: 0.1.0
+  description: >
+    Default-off ME, ADM and AUD endpoints for bilingual consent management, attributable contact correction,
+    verified privacy export/correction/erasure requests, atomic single-use export archive downloads (<= 24h),
+    scoped legal holds, non-overlapping retention rules (D04 provisional boundary), per-copy erasure ledger,
+    T17 backup-restore tombstone replay, and PII-free privacy audit logs.
+paths:
+  /api/v1/me/consents:
+    get:
+      summary: Read separated required and optional consent purposes with latest effective decision in ar-EG and en-EG
+      responses:
+        '200': { description: Separated required and optional purposes with effective decisions and history }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience denied }
+    post:
+      summary: Append a consent grant or withdrawal for a purpose and policy revision
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Consent decision recorded }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience or CSRF denied }
+        '409': { description: Idempotency mismatch }
+        '422': { description: Invalid purpose, decision or policy version }
+  /api/v1/me/contact-correction:
+    post:
+      summary: Record an attributable patient contact correction without accepting optional consent purposes
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Contact correction applied and audited while preserving consent withdrawals }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience or CSRF denied }
+        '409': { description: Idempotency mismatch }
+        '422': { description: Validation error }
+  /api/v1/me/privacy-requests:
+    get:
+      summary: List authenticated patient's own privacy requests with due date, progress, partial result and appeal path
+      responses:
+        '200': { description: Scoped privacy requests for the verified subject }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience denied }
+    post:
+      summary: Submit a verified export, correction or erasure privacy request (deferred review/processing)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202': { description: Request accepted with status reference, due date and appeal path }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience, step-up verification missing, or CSRF denied }
+        '409': { description: Idempotency mismatch or conflicting active request }
+        '422': { description: Validation error }
+  /api/v1/me/privacy-requests/{request_id}:
+    get:
+      summary: Read safe outcome, due date, retained-field explanations, erasure ledger summary and appeal path
+      parameters:
+        - $ref: '#/components/parameters/PrivacyRequestId'
+      responses:
+        '200': { description: Safe privacy request outcome }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience denied }
+        '404': { description: Missing or belongs to another subject }
+  /api/v1/me/privacy-requests/{request_id}/reissue:
+    post:
+      summary: Reissue an expired or consumed export download link only after fresh verification
+      parameters:
+        - $ref: '#/components/parameters/PrivacyRequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Fresh single-use export download issued (<= 24h expiry) }
+        '401': { description: Unauthorized }
+        '403': { description: Fresh verification required or wrong audience }
+        '404': { description: Missing or foreign request }
+        '409': { description: Request not eligible for reissue or idempotency mismatch }
+  /api/v1/files/{file_id}:
+    get:
+      summary: Atomically claim and download a single-use privacy export archive (<= 24h expiry)
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+      responses:
+        '200': { description: Single-use machine-readable archive + bilingual summary containing only requester permitted data }
+        '401': { description: Unauthorized }
+        '403': { description: Wrong audience or authority withdrawn }
+        '404': { description: Missing or foreign file }
+        '410': { description: Download already consumed, expired, withdrawn, or tombstoned }
+  /api/v1/admin/privacy/requests:
+    get:
+      summary: List privacy requests awaiting or completed under designated platform reviewer oversight
+      responses:
+        '200': { description: Privacy requests with legal hold and erasure ledger context }
+        '401': { description: Unauthorized }
+        '403': { description: Missing platform reviewer role or fresh MFA step-up }
+  /api/v1/admin/privacy/{request_id}/decision:
+    post:
+      summary: Apply a designated reviewer decision (approve export, execute erasure with hold precedence, defer or reject)
+      parameters:
+        - $ref: '#/components/parameters/PrivacyRequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Decision recorded with export artifact or per-copy erasure ledger and retained-field explanations }
+        '401': { description: Unauthorized }
+        '403': { description: Designated reviewer authority or fresh MFA step-up missing }
+        '404': { description: Request not found }
+        '409': { description: Invalid state transition or idempotency mismatch }
+        '422': { description: Missing reason or invalid decision }
+  /api/v1/admin/privacy/holds:
+    get:
+      summary: List scoped legal holds and review schedules
+      responses:
+        '200': { description: Active and released legal holds }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority required }
+    post:
+      summary: Create a scoped legal hold with mandatory future review date (restricts only matching evidence)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Legal hold recorded }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority or fresh MFA required }
+        '409': { description: Duplicate active hold or idempotency mismatch }
+        '422': { description: Invalid scope or missing/past review_at }
+  /api/v1/admin/privacy/holds/{hold_id}/release:
+    post:
+      summary: Release a scoped legal hold with recorded reason and re-evaluate affected erasure/retention policy
+      parameters:
+        - $ref: '#/components/parameters/HoldId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Hold released and affected erasure ledger entries re-evaluated }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority or fresh MFA required }
+        '404': { description: Hold not found }
+        '409': { description: Hold already released or idempotency mismatch }
+        '422': { description: Missing release reason }
+  /api/v1/admin/privacy/retention-rules:
+    get:
+      summary: List retention rules and D04 provisional governance status
+      responses:
+        '200': { description: Retention rules with explicit D04 approval boundary }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority required }
+    post:
+      summary: Create a retention rule rejecting overlapping effective windows (D04 blocks production expiry execution)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Retention rule created }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority or fresh MFA required }
+        '409': { description: Overlapping effective window or idempotency mismatch }
+        '422': { description: Invalid class, purpose, days or window }
+  /api/v1/admin/privacy/tombstones/replay:
+    post:
+      summary: Replay durable privacy tombstones after a backup restore to keep erased copies/indexes denied while explaining active holds (T17)
+      responses:
+        '200': { description: Tombstones replayed and restored copies denied/re-restricted }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority or fresh MFA required }
+  /api/v1/admin/privacy/audit:
+    get:
+      summary: Read privacy audit trail strictly excluding archive contents and raw PII
+      responses:
+        '200': { description: Structured minimal privacy decision audit records }
+        '401': { description: Unauthorized }
+        '403': { description: Platform reviewer authority required }
+components:
+  parameters:
+    PrivacyRequestId: { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+    FileId: { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+    HoldId: { name: hold_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' } }
