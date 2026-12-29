@@ -2,6 +2,32 @@
 
 **2026-12-30 · local synthetic verification**
 
+## Integration 017 and 018
+
+`chore/integrate-017-018` starts at `origin/main` (`97fb359`, after PR #7 merged Features `001–016`). It merges Feature `017` (`b17ce64`) and Feature `018` (`aaa60fc`, merge `eaa95d4`), deterministically pins `016_delegate_patient_access.down_revision = "015_extend_local_discovery"`, and adds the combined PostgreSQL 16 integration suite under `tests/integration_017_018/`.
+
+- **Single linear Alembic head:** `016_delegate_patient_access → 015_extend_local_discovery → 014_reconcile_clinic_payments`. Empty disposable databases complete `016 → 015 → 014 → 016` cleanly; guarded downgrades refuse execution when committed `017` or `018` evidence exists.
+- **Feature 017 (`Extend local discovery` / `CAT-02`):** Default-off behind `LOCAL_DISCOVERY_ENABLED=true` (layered on `PROVIDER_DISCOVERY_ENABLED=true`) and `VITE_LOCAL_DISCOVERY_ENABLED=1`. Adds ephemeral consent-gated Haversine nearby search (`POST /api/v1/directory/nearby`, zero coordinate persistence in DB/audit/logs), manual governorate/area fallback, non-overlapping branch insurance periods validated in `Africa/Cairo` time with explicit no-individual-coverage disclaimers (`GET /api/v1/directory/insurers`, `GET /api/v1/directory/local-doctors`), conditional `021` verified reviews (`GET /api/v1/directory/doctors/{doctor_id}/reviews`) hiding unsupported rating filters when withdrawn, and bilingual `G04 Nearby` (`/nearby`) with forced `dir="ltr"` map and pin-to-row focus sync.
+- **Feature 018 (`Delegate patient access` / `PAT-03`):** Default-off behind `DELEGATED_ACCESS_ENABLED=true` (layered on `PATIENT_PORTAL_ENABLED` & `PRIVACY_RIGHTS_ENABLED`, with independently switchable `PATIENT_FAVORITES_ENABLED=true`) and `VITE_DELEGATED_ACCESS_ENABLED=1`. Adds self-only `P05` favorites (`/me/favorites`, invisible to delegates, hiding unpublished doctors, cleared on erasure without modifying historic `appointments.actor_id`) and reviewed `P04` family delegations (`/me/family`, upload-only `pending_review` grants zero rights, independent fresh-MFA reviewer, explicit acting-as and beneficiary context through Feature 009 booking, booking-only cancel denial `403`, immediate revocation with zero post-withdrawal reads/writes across 20 concurrent races, and `FR-007` isolation from beneficiary privacy exports/visits).
+- **Default-off isolation preserved:** Disabling `017` or `018` switches omits their routes (`404`) and emits `0` `LocalDiscovery-*` / `Delegation-*` frontend chunks.
+
+### Verification (`chore/integrate-017-018`)
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL 16 Features `017`, `018`, `integration_017_018` + `007`/`010`/`011` regressions | **49 passed, 0 failed, 0 skipped** (`017`: 7/7; `018`: 11/11; `integration_017_018`: 3/3; `007`/`010`/`011`: 28/28). |
+| Migration & rollback | Single head `016_delegate_patient_access`, forced RLS & denied direct runtime reads across all `017` and `018` tables, clean `016 → 015 → 014 → 016` round-trip, and guarded downgrade refusal on non-empty evidence. |
+| Compile & YAML validation | `compileall` (`main.py`, `clinic_platform`, `migrations`) passed; `.github/workflows/ci.yml` (`19` suites), `local-discovery.openapi.yml` (`6` paths), and `delegated-access.openapi.yml` (`9` paths) valid YAML. |
+| Frontend TypeScript & Vite builds | Default-off build: `0` `LocalDiscovery-*` and `0` `Delegation-*` chunks. Opt-in build: both lazy bundles emitted cleanly (`0` TS errors). |
+| Disjoint Playwright discovery | `DISJOINT_17_OK` across all 17 suites (`ui`..`finance`, `localDiscovery`, `delegation`). |
+| Playwright on Microsoft Edge | **16 passed, 0 failed** (`local-discovery`: 3/3, `delegation`: 3/3, `discovery`: 7/7, `patient-portal`: 3/3; `0` WCAG 2.2 AA `axe-core` violations). |
+
+### Open human & release gates
+
+Human acceptance, independent two-reviewer walkthroughs (`SC-003`), native Egyptian Arabic review, Risk Register decisions (`D02`/`D03`/`D04`/`D09`), and the Feature `024` pilot gate remain explicitly **OPEN** in [017 review](specs/017-extend-local-discovery/review.md) and [018 review](specs/018-delegate-patient-access/review.md). Features `019`–`024` remain unstarted.
+
+---
+
 ## Integration 015 and 016
 
 `chore/integrate-015-016` starts at `chore/integrate-013-014` (`df9c40c`). It completes Feature `015` task `T014` (`7142332` on `feature/015-deliver-queue-updates`), merges Feature `015` (`db58f5a`) and Feature `016` (`852a9d6`), deterministically pins `014_reconcile_clinic_payments.down_revision = "013_deliver_queue_updates"`, and adds the combined PostgreSQL 16 integration suite under `tests/integration_015_016/`.

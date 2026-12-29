@@ -20,12 +20,7 @@ HEAD = "016_delegate_patient_access"
 
 
 def _expected_predecessor() -> str:
-    versions_dir = Path(__file__).resolve().parents[2] / "migrations" / "versions"
-    return (
-        "015_extend_local_discovery"
-        if (versions_dir / "015_extend_local_discovery.py").exists()
-        else "014_reconcile_clinic_payments"
-    )
+    return "015_extend_local_discovery"
 
 
 def test_default_off_omits_delegation_and_favorites_routes(monkeypatch):
