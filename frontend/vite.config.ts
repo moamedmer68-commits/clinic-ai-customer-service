@@ -15,6 +15,8 @@ const aiReceptionistPath = /^\/api\/v1\/(?:me\/conversations|clinics\/[^/]+\/(?:
 const queueUpdatesPath = /^\/api\/v1\/(?:me\/(?:queue\/[A-Za-z0-9_-]+|notification-preferences|notifications(?:\/[^/]+\/read)?)|clinics\/[^/]+\/branches\/[^/]+\/(?:waitlist(?:\/(?:match|[^/]+\/(?:accept|decline|leave)))?|queue\/events|delay-notices|queue-reminders|queue-notifications(?:\/[^/]+\/simulate)?|queue-outbox\/[^/]+\/replay))$/;
 const localDiscoveryPublicPath = /^\/api\/v1\/directory\/(?:nearby|insurers|local-doctors|doctors\/[a-z0-9-]{1,80}\/reviews)$/;
 const localDiscoveryStaffPath = /^\/api\/v1\/clinics\/[^/]+\/branches\/[^/]+\/(?:insurance|coordinates)$/;
+const delegatedAccessPath = /^\/api\/v1\/(?:me\/(?:favorites(?:\/[^/]+)?|delegations(?:\/[^/]+(?:\/appointments(?:\/[^/]+(?:\/cancel)?)?)?)?)|admin\/delegations\/[^/]+\/decision|clinics\/[^/]+\/branches\/[^/]+\/delegated-appointments)$/;
+const patientFavoritesPath = /^\/api\/v1\/me\/favorites(?:\/[^/]+)?$/;
 
 export default defineConfig(({ mode }) => {
   const gallery = mode === "shell" || process.env.VITE_CAREDESK_SHELL_GALLERY === "1";
@@ -31,6 +33,8 @@ export default defineConfig(({ mode }) => {
   const aiReceptionist = env.VITE_AI_RECEPTIONIST_ENABLED === "1";
   const queueUpdates = env.VITE_QUEUE_UPDATES_ENABLED === "1";
   const localDiscovery = env.VITE_LOCAL_DISCOVERY_ENABLED === "1";
+  const delegatedAccess = env.VITE_DELEGATED_ACCESS_ENABLED === "1";
+  const patientFavorites = env.VITE_PATIENT_FAVORITES_ENABLED === "1";
   return {
   plugins: [react()],
   define: gallery ? { "import.meta.env.VITE_CAREDESK_SHELL_GALLERY": JSON.stringify("1") } : undefined,
@@ -54,7 +58,9 @@ export default defineConfig(({ mode }) => {
             || (sandboxPayments && sandboxPaymentPath.test(path))
             || (aiReceptionist && aiReceptionistPath.test(path))
             || (queueUpdates && queueUpdatesPath.test(path))
-            || (localDiscovery && localDiscoveryStaffPath.test(path));
+            || (localDiscovery && localDiscoveryStaffPath.test(path))
+            || (delegatedAccess && delegatedAccessPath.test(path))
+            || (patientFavorites && patientFavoritesPath.test(path));
           if (!directory && !allowedV1 && !patientPath.test(path)) return false;
           delete request.headers["x-api-key"];
           delete request.headers["x-staff-review-key"];
@@ -78,7 +84,9 @@ export default defineConfig(({ mode }) => {
               (sandboxPayments && sandboxPaymentPath.test(clean)) ||
               (aiReceptionist && aiReceptionistPath.test(clean)) ||
               (queueUpdates && queueUpdatesPath.test(clean)) ||
-              (localDiscovery && (localDiscoveryPublicPath.test(clean) || localDiscoveryStaffPath.test(clean)))) return path;
+              (localDiscovery && (localDiscoveryPublicPath.test(clean) || localDiscoveryStaffPath.test(clean))) ||
+              (delegatedAccess && delegatedAccessPath.test(clean)) ||
+              (patientFavorites && patientFavoritesPath.test(clean))) return path;
           return path.replace(/^\/api/, "");
         },
       },
