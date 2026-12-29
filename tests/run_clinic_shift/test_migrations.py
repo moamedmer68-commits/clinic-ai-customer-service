@@ -32,7 +32,10 @@ def test_single_alembic_head_and_coordinated_constraints():
     cfg.set_main_option("script_location", "migrations")
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["010_run_clinic_shift"]
+    assert len(heads) == 1
+    assert "010_run_clinic_shift" in {rev.revision for rev in script.walk_revisions()}
+    assert script.get_revision("010_run_clinic_shift").down_revision == "009_fulfil_privacy_rights"
+    assert script.get_revision("009_fulfil_privacy_rights").down_revision == "008_manage_patient_visits"
 
     # Verify parallel-011 coordination guards exist in both upgrade and downgrade SQL.
     up_sql = Path("migrations/versions/010_run_clinic_shift.sql").read_text(encoding="utf-8")
@@ -67,11 +70,15 @@ def test_forced_rls_runtime_denial_and_guarded_downgrade(identity_postgres):
             with identity_postgres.runtime.begin() as db:
                 db.execute(text(f"SELECT count(*) FROM {table}"))
 
-    # Clean empty round-trip: 010 -> 008 -> 010
-    migrate(identity_postgres, "downgrade", "008_manage_patient_visits")
+    # Clean empty round-trip: 010 -> 009 -> 008 -> 010
+    migrate(identity_postgres, "downgrade", "009_fulfil_privacy_rights")
     with identity_postgres.writer.begin() as db:
         for table in TABLES:
             assert db.scalar(text("SELECT to_regclass(:t)"), {"t": table}) is None
+        assert db.scalar(text("SELECT to_regclass('privacy_requests')")) is not None
+    migrate(identity_postgres, "downgrade", "008_manage_patient_visits")
+    with identity_postgres.writer.begin() as db:
+        assert db.scalar(text("SELECT to_regclass('privacy_requests')")) is None
     migrate(identity_postgres, "upgrade", "010_run_clinic_shift")
 
     # Guarded downgrade refuses when 012 audit evidence exists.
