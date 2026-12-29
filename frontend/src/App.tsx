@@ -47,11 +47,18 @@ const PatientPortal = import.meta.env.VITE_PATIENT_PORTAL_ENABLED === "1"
   ? lazy(() => import("./features/patient-portal/PatientPortal")) : undefined;
 const PrivacyRights = import.meta.env.VITE_PRIVACY_RIGHTS_ENABLED === "1"
   ? lazy(() => import("./features/privacy/PrivacyRights")) : undefined;
+const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
+  ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
   if (PrivacyRights && ["/me/privacy", "/admin/privacy"].includes(window.location.pathname)) {
     return <Suspense fallback={null}><PrivacyRights /></Suspense>;
+  }
+  if (ClinicShift && (SHIFT_PATHS.includes(window.location.pathname)
+    || /^\/work\/(?:visits|receipts)\/[^/]+$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><ClinicShift /></Suspense>;
   }
   if (PatientPortal && (["/me", "/me/visits", "/me/profile", "/me/help", "/me/sign-in", "/book/review"].includes(window.location.pathname)
     || /^\/book\/[^/]+$/.test(window.location.pathname)

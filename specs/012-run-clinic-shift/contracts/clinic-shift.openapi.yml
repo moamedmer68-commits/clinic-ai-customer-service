@@ -1,0 +1,374 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Clinic Shift Operations & Cash Drawer API (Feature 012 — OPS-01)
+  version: 0.1.0
+  description: >
+    Default-off staff clinic shift operations (APT, Q, FIN) for branch-scoped patient lookup,
+    atomic check-in and queue numbering, role-gated clinical visit transitions, idempotent cash
+    collection, read-only printable receipts, bounded cash refunds, cash expenses, and daily
+    drawer close with independent step-up variance approval. Composes Feature 009 booking authority
+    (POST B/patients, POST B/appointments, reschedule/cancel) and Feature 003/004 sessions & grants.
+paths:
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments:
+    get:
+      summary: List branch-scoped shift agenda (assigned visits + opaque other-clinic busy intervals for doctors)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+          description: Africa/Cairo local shift date (defaults to today in Africa/Cairo)
+        - name: doctor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: appointment_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [held, confirmed, checked_in, in_service, completed, cancelled, expired, no_show, rescheduled]
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 80 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200': { description: Branch agenda rows, doctor busy intervals (opaque), branch clock and role capabilities }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role or audience }
+        '404': { description: Missing clinic/branch or revoked/absent branch grant }
+        '422': { description: Invalid filter }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/patients:
+    get:
+      summary: Search branch-scoped minimal patient directory (shared phone stays distinct, never merged)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 80 }
+        - name: phone
+          in: query
+          schema: { type: string, maxLength: 32 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+      responses:
+        '200': { description: Distinct clinic patient matches with authorized branch visit summaries }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role or audience }
+        '404': { description: Missing clinic/branch or revoked/absent branch grant }
+        '422': { description: Invalid search input }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/appointments/{appointment_id}/transition:
+    post:
+      summary: Advance visit attendance state (check-in, start, complete, no-show, exceptional cancel)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/AppointmentId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              additionalProperties: false
+              properties:
+                target_status:
+                  type: string
+                  enum: [checked_in, in_service, completed, no_show, cancelled]
+                reason_code:
+                  type: string
+                  pattern: '^[a-z][a-z0-9_]{1,63}$'
+                reason_note:
+                  type: string
+                  maxLength: 300
+                grace_minutes:
+                  type: integer
+                  minimum: 15
+                  maximum: 15
+                  default: 15
+      responses:
+        '200': { description: Transition committed atomically with history, audit and queue entry (on check-in) }
+        '401': { description: Unauthorized }
+        '403': { description: Role not permitted for this transition (e.g. receptionist completing care) }
+        '404': { description: Missing, foreign or unassigned appointment }
+        '409': { description: Invalid state transition, grace period not elapsed, or idempotency mismatch }
+        '412': { description: Stale revision (If-Match mismatch) }
+        '422': { description: Validation error (e.g. missing cancellation reason) }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/queue:
+    get:
+      summary: List daily branch waiting room queue (pseudonymous public view hides full identity)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+        - name: doctor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: view
+          in: query
+          schema: { type: string, enum: [staff, public], default: staff }
+      responses:
+        '200': { description: Daily queue entries ordered by doctor and positive ticket number }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or unauthorized branch }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/queue/{entry_id}/call:
+    post:
+      summary: Concurrency-safe waiting room action (call ticket, mark delay, mark left)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/EntryId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action:
+                  type: string
+                  enum: [call, delay, left]
+                delay_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 240
+      responses:
+        '200': { description: Updated queue entry }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or unauthorized queue entry }
+        '409': { description: Concurrent ticket already called or invalid transition }
+        '412': { description: Stale revision }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/invoices:
+    get:
+      summary: List branch shift invoices and payment balances (accountant/reception/manager/owner)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+        - name: appointment_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Scoped invoices with captured, refunded and due minor amounts }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or unauthorized branch }
+    post:
+      summary: Issue an invoice for a branch appointment (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appointment_id]
+              additionalProperties: false
+              properties:
+                appointment_id: { type: string, format: uuid }
+                amount_minor: { type: integer, minimum: 0 }
+                currency: { type: string, minLength: 3, maxLength: 3, default: EGP }
+      responses:
+        '201': { description: Invoice issued }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or foreign appointment }
+        '409': { description: Conflict or idempotency mismatch }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/cash:
+    post:
+      summary: Record cash collection against an invoice (idempotent retry returns identical single receipt)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_id, amount_minor, collector_reference]
+              additionalProperties: false
+              properties:
+                invoice_id: { type: string, format: uuid }
+                amount_minor: { type: integer, minimum: 1 }
+                currency: { type: string, minLength: 3, maxLength: 3, default: EGP }
+                collector_reference: { type: string, minLength: 2, maxLength: 80 }
+      responses:
+        '201': { description: Cash payment captured and receipt issued }
+        '200': { description: Authorized idempotent replay returning identical receipt }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or foreign invoice }
+        '409': { description: Drawer already closed, overpayment, duplicate reference or idempotency mismatch }
+        '422': { description: Invalid amount or currency mismatch }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/receipts/{payment_id}:
+    get:
+      summary: Read printable payment receipt with zero side effects (reprint never posts a payment)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200': { description: Printable receipt ledger, paid total, collector, reference and refundable balance }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or foreign payment }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/payments/{payment_id}/refund:
+    post:
+      summary: Record a cash refund against a captured payment (rejects over-refund)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_minor, reason]
+              additionalProperties: false
+              properties:
+                amount_minor: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 3, maxLength: 300 }
+      responses:
+        '201': { description: Cash refund recorded }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or foreign payment }
+        '409': { description: Over-refund, drawer closed, or idempotency mismatch }
+        '422': { description: Invalid refund amount }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/expenses:
+    post:
+      summary: Record a posted cash expense outflow included in daily drawer reconciliation
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_minor, category, reason]
+              additionalProperties: false
+              properties:
+                local_day: { type: string, format: date }
+                amount_minor: { type: integer, minimum: 1 }
+                currency: { type: string, minLength: 3, maxLength: 3, default: EGP }
+                category: { type: string, minLength: 2, maxLength: 64 }
+                reason: { type: string, minLength: 3, maxLength: 300 }
+      responses:
+        '201': { description: Cash expense posted }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or unauthorized branch }
+        '409': { description: Drawer already closed or idempotency mismatch }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/close:
+    get:
+      summary: Read interim shift cash drawer snapshot and reconciliation status
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+        - name: currency
+          in: query
+          schema: { type: string, minLength: 3, maxLength: 3, default: EGP }
+      responses:
+        '200': { description: Interim totals (captured cash, refunds, expenses, expected cash) and reconciliation record if submitted }
+        '401': { description: Unauthorized }
+        '403': { description: Denied role }
+        '404': { description: Missing or unauthorized branch }
+    post:
+      summary: Submit daily cash drawer close (owner/manager/accountant only; variance requires reason and independent approval)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actual_minor]
+              additionalProperties: false
+              properties:
+                local_day: { type: string, format: date }
+                currency: { type: string, minLength: 3, maxLength: 3, default: EGP }
+                actual_minor: { type: integer, minimum: 0 }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '201': { description: Reconciliation closed (balanced) or pending_approval (non-zero variance with reason) }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Receptionist/doctor denied close authority }
+        '404': { description: Missing or unauthorized branch }
+        '409': { description: Already closed/submitted or idempotency mismatch }
+        '422': { description: Non-zero variance missing required explanation }
+  /api/v1/clinics/{clinic_id}/branches/{branch_id}/close/{reconciliation_id}/approve:
+    post:
+      summary: Independently approve a variance reconciliation with fresh MFA step-up (blocks self-approval)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/ReconciliationId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approval_reason]
+              additionalProperties: false
+              properties:
+                approval_reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Variance approved and daily drawer locked as closed }
+        '401': { description: Unauthorized }
+        '403': { description: Self-approval blocked, insufficient role, or fresh MFA step-up required (mfa_required) }
+        '404': { description: Missing or foreign reconciliation }
+        '409': { description: Already closed or idempotency mismatch }
+        '412': { description: Stale revision }
+components:
+  parameters:
+    ClinicId: { name: clinic_id, in: path, required: true, schema: { type: string, format: uuid } }
+    BranchId: { name: branch_id, in: path, required: true, schema: { type: string, format: uuid } }
+    AppointmentId: { name: appointment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    EntryId: { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+    PaymentId: { name: payment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    ReconciliationId: { name: reconciliation_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' } }
+    IfMatch: { name: If-Match, in: header, required: true, schema: { type: string } }

@@ -85,6 +85,11 @@ jobs:
             name: Privacy rights, single-use export race, legal holds and T17 restore replay
             database: caredesk_003_test
             path: tests/fulfil_privacy_rights
+          - id: '012'
+            fixture: '003'
+            name: Clinic shift operations, queue numbering, cash drawer and variance close
+            database: caredesk_003_test
+            path: tests/run_clinic_shift
     services:
       postgres:
         image: postgres:16-alpine
@@ -210,7 +215,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           fi
@@ -256,6 +261,8 @@ jobs:
         run: npx playwright test --config=playwright.patient-portal.config.ts --forbid-only
       - name: Run Playwright privacy rights tests
         run: npx playwright test --config=playwright.privacy.config.ts --forbid-only
+      - name: Run Playwright clinic shift operations tests
+        run: npx playwright test --config=playwright.shift.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -311,7 +318,8 @@ jobs:
             const booking = files("npx playwright test --config=playwright.booking.config.ts --list");
             const portal = files("npx playwright test --config=playwright.patient-portal.config.ts --list");
             const privacy = files("npx playwright test --config=playwright.privacy.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy };
+            const shift = files("npx playwright test --config=playwright.shift.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);

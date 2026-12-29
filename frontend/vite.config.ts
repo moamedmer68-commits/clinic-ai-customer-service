@@ -7,6 +7,7 @@ const schedulingPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me\/wo
 const bookingPath = /^\/api\/v1\/(?:operations\/lookup|visits\/[^/]+|clinics\/[^/]+\/branches\/[^/]+\/(?:patients|holds|slots|appointments(?:\/[^/]+(?:\/(?:confirm|cancel|reschedule))?)?))$/;
 const patientPortalPath = /^\/api\/v1\/(?:auth\/(?:register|login|logout)|me(?:\/appointments)?|tickets(?:\/[^/]+(?:\/(?:replies|close))?)?|operations\/lookup|visits\/[^/]+|clinics\/[^/]+\/branches\/[^/]+\/(?:holds|slots|appointments(?:\/[^/]+(?:\/(?:confirm|cancel|reschedule))?)?))$/;
 const privacyRightsPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me(?:\/(?:consents|contact-correction|privacy-requests(?:\/[^/]+(?:\/reissue)?)?))?|files\/[^/]+|admin\/privacy\/(?:requests|holds(?:\/[^/]+\/release)?|retention-rules|tombstones\/replay|audit|[^/]+\/decision))$/;
+const clinicShiftPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me(?:\/workplaces)?|clinics\/[^/]+\/branches\/[^/]+\/(?:slots|patients|appointments(?:\/[^/]+(?:\/(?:transition|confirm|cancel|reschedule))?)?|queue(?:\/[^/]+\/call)?|invoices|cash|receipts\/[^/]+|payments\/[^/]+\/refund|expenses|close(?:\/[^/]+\/approve)?))$/;
 
 export default defineConfig(({ mode }) => {
   const gallery = mode === "shell" || process.env.VITE_CAREDESK_SHELL_GALLERY === "1";
@@ -17,6 +18,7 @@ export default defineConfig(({ mode }) => {
   const booking = env.VITE_BOOKING_AUTHORITY_ENABLED === "1";
   const patientPortal = env.VITE_PATIENT_PORTAL_ENABLED === "1";
   const privacyRights = env.VITE_PRIVACY_RIGHTS_ENABLED === "1";
+  const clinicShift = env.VITE_CLINIC_SHIFT_ENABLED === "1";
   return {
   plugins: [react()],
   define: gallery ? { "import.meta.env.VITE_CAREDESK_SHELL_GALLERY": JSON.stringify("1") } : undefined,
@@ -33,7 +35,8 @@ export default defineConfig(({ mode }) => {
             || (scheduling && schedulingPath.test(path))
             || (booking && bookingPath.test(path))
             || (patientPortal && patientPortalPath.test(path))
-            || (privacyRights && privacyRightsPath.test(path));
+            || (privacyRights && privacyRightsPath.test(path))
+            || (clinicShift && clinicShiftPath.test(path));
           if (!directory && !allowedV1 && !patientPath.test(path)) return false;
           delete request.headers["x-api-key"];
           delete request.headers["x-staff-review-key"];
@@ -51,7 +54,8 @@ export default defineConfig(({ mode }) => {
               (scheduling && schedulingPath.test(clean)) ||
               (booking && bookingPath.test(clean)) ||
               (patientPortal && patientPortalPath.test(clean)) ||
-              (privacyRights && privacyRightsPath.test(clean))) return path;
+              (privacyRights && privacyRightsPath.test(clean)) ||
+              (clinicShift && clinicShiftPath.test(clean))) return path;
           return path.replace(/^\/api/, "");
         },
       },
