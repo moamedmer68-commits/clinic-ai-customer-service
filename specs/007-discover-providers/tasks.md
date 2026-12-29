@@ -55,7 +55,7 @@ description: "Implementation tasks for CareDesk CAT-01 verified provider discove
 - [X] T022 [P] Run an isolated browser suite using `frontend/playwright.discovery.config.ts`. Verify WCAG 2.2 AA checks, keyboard, focus, zoom, narrow and wide layouts, mixed script, live announcements and error recovery. Capture both languages in `frontend/test-results/discovery/` and record manual assistive technology and Arabic review evidence in `specs/007-discover-providers/design-review.md` (SC-001, SC-003).
 - [X] T023 Run integrated T01, T10 and T13 slices, W01–W04, 005/006 regressions and both default-off and review builds using `specs/007-discover-providers/quickstart.md`. Record exact suite, build, result and skips, and exercise rollback with source and audit preserved in `specs/007-discover-providers/evidence.md` (FR-008, SC-001, SC-002).
 - [ ] T024 Obtain the actual independent bilingual walkthroughs of success and the suspended-code response in `specs/007-discover-providers/review.md`. Record sign-offs and remaining readiness items in `specs/007-discover-providers/SESSION_HANDOFF.md` (SC-003).
-- [ ] T025 Integrate the live 008 read adapter with `clinic_platform/catalog/search.py` and validate the date and next-time behavior described in `specs/007-discover-providers/quickstart.md` before enabling public date filtering (FR-001, FR-005).
+- [X] T025 Integrate the live 008 read adapter with `clinic_platform/catalog/search.py` and validate the date and next-time behavior described in `specs/007-discover-providers/quickstart.md` before enabling public date filtering (FR-001, FR-005).
 
 ## Dependencies and execution order
 

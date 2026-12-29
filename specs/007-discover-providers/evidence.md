@@ -4,18 +4,18 @@
 
 ## Scope and authorization
 
-Executed under [CareDesk Constitution 0.3.0](../../docs/master/OWNER_RATIFICATION_0.3.0.md) and [entry.md](entry.md) using synthetic PostgreSQL 16 data only. Feature 007 remains strictly **default-off** (`PROVIDER_DISCOVERY_ENABLED` unset, `VITE_PROVIDER_DISCOVERY_ENABLED` unset). Date filtering remains disabled (`503 availability_unavailable`) until live Feature 008 adapter wiring (`T025`) is integrated.
+Executed under [CareDesk Constitution 0.3.0](../../docs/master/OWNER_RATIFICATION_0.3.0.md) and [entry.md](entry.md) using synthetic PostgreSQL 16 data only. Feature 007 remains strictly **default-off** (`PROVIDER_DISCOVERY_ENABLED` unset, `VITE_PROVIDER_DISCOVERY_ENABLED` unset). Date filtering remains fail-closed (`503 availability_unavailable`) when `DOCTOR_INVENTORY_ENABLED` is unset, and automatically activates via `LiveScheduleAvailability` (`T025`) when both `PROVIDER_DISCOVERY_ENABLED=true` and `DOCTOR_INVENTORY_ENABLED=true` are enabled on `006_publish_doctor_inventory`.
 
 ## Backend verification (PostgreSQL 16 + Python 3.12)
 
 | Suite / Command | Result | Details |
 | --- | --- | --- |
-| `tests/discover_providers` (`caredesk-003-tests`, `-s`) | **10 passed, 0 failed, 0 skipped** | Restricted runtime role, 006 publication/withdrawal, missing fee withdrawal, namesake comparison, cursor binding/invalidation, log redaction, default-off routes, `005_discover_providers` downgrade & re-upgrade rollback |
-| 50-query bilingual relevance benchmark (`test_relevance_performance.py`) | **50/50 top-five · `p95 = 16.49 ms`** | Real restricted CAT API against 10 synthetic clinics in PostgreSQL 16 (local target `<= 500 ms`; pilot traffic tier benchmark remains separate) |
+| `tests/discover_providers` (`caredesk-003-tests`, `-s`) | **12 passed, 0 failed, 0 skipped** | Restricted runtime role, 006 publication/withdrawal, missing fee withdrawal, namesake comparison, cursor binding/invalidation, log redaction, default-off routes, `005_discover_providers` rollback, and `T025` live 008 adapter (`test_live_availability.py`: live date filtering, `sort=earliest`, Cairo `next_time`, emergency closure & X32 withdrawal, fail-closed `503` on schema downgrade) |
+| 50-query bilingual relevance benchmark (`test_relevance_performance.py`) | **50/50 top-five · `p95 = 12.83 ms`** | Real restricted CAT API against 10 synthetic clinics in PostgreSQL 16 (local target `<= 500 ms`; pilot traffic tier benchmark remains separate) |
 | `tests/verify_clinic_directory` (`caredesk-003-tests`) | **6 passed, 0 failed, 0 skipped** | Feature 006 regression |
 | Non-PG baseline (`pytest --ignore=...`) | **202 passed, 0 failed, 0 skipped** | Existing application, agent, and SQLite baseline |
-| `python -m compileall`, CI & OpenAPI YAML parse, Alembic heads | **Passed** | `migrations -> ['005_discover_providers']`; `rehearsal -> ['004_privacy_restore']` |
-| **Total Backend Verified** | **218 passed, 0 failed, 0 skipped** | 0 skips |
+| `python -m compileall`, CI & OpenAPI YAML parse, Alembic heads | **Passed** | Single linear head `migrations -> ['006_publish_doctor_inventory']` (`004 -> 005_discover_providers -> 006_publish_doctor_inventory`); `rehearsal -> ['004_privacy_restore']` |
+| **Total Backend Verified (007 scope)** | **220 passed, 0 failed, 0 skipped** | 0 skips |
 
 ## Frontend, accessibility, and build verification
 
@@ -38,5 +38,6 @@ Executed under [CareDesk Constitution 0.3.0](../../docs/master/OWNER_RATIFICATIO
 
 ## Integration & open gates
 
-- **Alembic linearization note:** Both `feature/007-discover-providers` (`005_discover_providers`) and `feature/008-publish-doctor-inventory` (`005_publish_doctor_inventory`) currently branch directly off `004_verify_clinic_directory`. When integrating 007 and 008, renumber one revision to `006_*` to maintain a single linear Alembic head.
-- **Open tasks:** `T024` (`SC-003` independent bilingual human walkthroughs in [review.md](review.md)) and `T025` (live Feature 008 read adapter integration before enabling public date filtering).
+- **Alembic linearization completed:** Linearized to `004_verify_clinic_directory -> 005_discover_providers -> 006_publish_doctor_inventory` (single Alembic head).
+- **`T025` live 008 integration completed:** Wired `LiveScheduleAvailability` (`clinic_platform/catalog/availability.py`) over `schedule_live_next_times(uuid[], date, date)` in `006_publish_doctor_inventory.sql`, verified in `tests/discover_providers/test_live_availability.py`.
+- **Open tasks:** `T024` (`SC-003` independent bilingual human walkthroughs in [review.md](review.md)).
