@@ -136,8 +136,8 @@ def test_us1_concurrent_export_download_race_and_verified_reissue(privacy_env):
         db.execute(
             text("""
                 UPDATE privacy_requests
-                SET download_generated_at = clock_timestamp() - interval '25 hours',
-                    download_expires_at = clock_timestamp() - interval '1 hour'
+                SET download_generated_at = statement_timestamp() - interval '25 hours',
+                    download_expires_at = statement_timestamp() - interval '1 hour'
                 WHERE id = :rid
             """),
             {"rid": req_id},
