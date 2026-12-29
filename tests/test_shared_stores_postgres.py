@@ -55,6 +55,39 @@ def shared_store_url(request, tmp_path, monkeypatch):
             admin.dispose()
 
 
+def test_patient_history_and_offline_cleanup(shared_store_url, monkeypatch, tmp_path):
+    from patient_accounts import PatientAccount, initialize_database, make_engine, session_factory
+    from support.chat_history import owned_chats, purge_chats, save_turn, transcript
+    from utils.session import make_thread_id
+
+    engine = make_engine(shared_store_url)
+    initialize_database(engine)
+    pg = engine.dialect.name == "postgresql"
+    monkeypatch.setenv("CHECKPOINT_DATABASE_URL", make_url(shared_store_url).set(
+        drivername="postgresql").render_as_string(hide_password=False) if pg else "")
+    monkeypatch.setenv("CHECKPOINT_DB_PATH", str(tmp_path / "shared_stores.sqlite3"))
+    tables = ("checkpoint_writes", "checkpoint_blobs", "checkpoints") if pg else ("writes", "checkpoints")
+    key = make_thread_id(12345678, "owned")
+    with engine.begin() as conn:
+        for table in tables:
+            conn.execute(text(f"CREATE TABLE {table} (thread_id TEXT)"))
+            conn.execute(text(f"INSERT INTO {table} VALUES (:key), ('untouched')"), {"key": key})
+    with session_factory(engine)() as db:
+        patient = PatientAccount(full_name="Synthetic", email="history@example.test",
+                                 patient_id="12345678", password_hash="x", password_salt="x")
+        db.add(patient)
+        db.commit()
+        save_turn(db, patient.id, "owned", "Hello", [{"type": "ai", "content": "Welcome"}])
+        chat = db.scalar(owned_chats(patient.id))
+        assert [m["content"] for m in transcript(db, chat)] == ["Hello", "Welcome"]
+        assert purge_chats(db, patient)
+        db.commit()
+        assert db.scalar(owned_chats(patient.id)) is None
+        for table in tables:
+            assert db.execute(text(f"SELECT thread_id FROM {table}")).all() == [("untouched",)]
+    engine.dispose()
+
+
 def test_init_all_stores_is_idempotent_across_backends(shared_store_url):
     first = init_all_stores()
     second = init_all_stores()

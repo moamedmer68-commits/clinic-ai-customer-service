@@ -1,0 +1,107 @@
+.cd-shell .cd-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cd-space-2);
+  min-inline-size: var(--cd-target);
+  min-block-size: var(--cd-target);
+  max-inline-size: 100%;
+  padding: var(--cd-space-2) var(--cd-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--cd-radius-control);
+  background-color: var(--cd-action);
+  color: var(--cd-on-action);
+  cursor: pointer;
+  font-weight: 600;
+  line-height: var(--cd-leading-row);
+  text-align: center;
+  transition: transform var(--cd-duration-hover) ease-out;
+}
+.cd-shell .cd-button:not(:disabled, [aria-disabled="true"]):active { transform: translateY(1px); }
+
+.cd-shell .cd-button[data-variant="secondary"] { color: var(--cd-secondary); background: var(--cd-surface); border-color: var(--cd-boundary); }
+.cd-shell .cd-button[data-variant="quiet"] { color: var(--cd-secondary); background: transparent; }
+.cd-shell .cd-button[data-variant="danger"] { color: var(--cd-on-action); background: var(--cd-error); }
+.cd-shell .cd-button[aria-pressed="true"] { color: var(--cd-action); background: var(--cd-selected); border-color: currentColor; }
+
+@media (hover: hover) {
+  .cd-shell .cd-button:not(:disabled, [aria-disabled="true"]):hover { background: var(--cd-action-hover); }
+  .cd-shell .cd-button:is([data-variant="quiet"], [data-variant="secondary"], [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]):hover { background: var(--cd-selected); }
+  .cd-shell .cd-button[data-variant="danger"]:not(:disabled, [aria-disabled="true"]):hover { color: var(--cd-error); background: var(--cd-error-fill); border-color: currentColor; }
+}
+
+.cd-shell .cd-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 1;
+  color: var(--cd-muted);
+  background: var(--cd-canvas);
+  border-color: var(--cd-boundary);
+  cursor: not-allowed;
+}
+
+.cd-shell .cd-button[aria-busy="true"] { cursor: progress; }
+.cd-shell .cd-button-busy {
+  inline-size: .875rem;
+  block-size: .875rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+
+.cd-shell .cd-icon-button { padding: var(--cd-space-2); }
+.cd-shell .cd-icon-button > span { display: flex; }
+.cd-shell .cd-field { display: grid; gap: var(--cd-space-1); min-inline-size: 0; }
+.cd-shell .cd-field > label { font-weight: 600; }
+.cd-shell .cd-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: var(--cd-target);
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border: 1px solid var(--cd-boundary);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-surface);
+  color: var(--cd-ink);
+}
+
+.cd-shell .cd-field :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--cd-error);
+  background: var(--cd-error-fill);
+}
+
+.cd-shell .cd-field :is(input, textarea)::placeholder { color: var(--cd-muted); }
+.cd-shell .cd-field-hint,
+.cd-shell .cd-field-error { margin: 0; font-size: var(--cd-meta); line-height: var(--cd-leading-meta); }
+.cd-shell .cd-field-hint { color: var(--cd-muted); }
+.cd-shell .cd-field-error { color: var(--cd-error); }
+.cd-shell .cd-password { display: grid; gap: var(--cd-space-2); grid-template-columns: minmax(0, 1fr) auto; }
+.cd-shell .cd-command-list { position: relative; inline-size: fit-content; }
+.cd-shell .cd-command-list summary { display: inline-flex; list-style: none; }
+.cd-shell .cd-command-list summary::-webkit-details-marker { display: none; }
+.cd-shell .cd-command-actions {
+  display: grid;
+  gap: var(--cd-space-2);
+  position: absolute;
+  z-index: var(--cd-layer-menu);
+  inset-inline-end: 0;
+  min-inline-size: 10rem;
+  margin: var(--cd-space-2) 0 0;
+  padding: var(--cd-space-2);
+  list-style: none;
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-surface);
+  box-shadow: var(--cd-shadow-menu);
+}
+.cd-shell .cd-command-actions .cd-button { inline-size: 100%; justify-content: start; }
+.cd-shell .cd-command-list[open] > .cd-command-actions {
+  animation: cd-disclose var(--cd-duration-disclosure) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-shell .cd-button:not(:disabled, [aria-disabled="true"]):active { transform: none; }
+}
+
+@media (forced-colors: active) {
+  .cd-shell .cd-button { border-color: ButtonText; }
+  .cd-shell .cd-button[aria-pressed="true"] { border: 2px solid Highlight; }
+  .cd-shell .cd-field :is(input, textarea, select)[aria-invalid="true"] { border-style: dashed; border-width: 2px; }
+}

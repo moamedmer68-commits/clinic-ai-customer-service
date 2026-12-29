@@ -1,0 +1,148 @@
+{
+  "locales": [
+    "ar-EG",
+    "en-EG"
+  ],
+  "defaults": {
+    "limit": 20,
+    "min_limit": 1,
+    "max_limit": 50
+  },
+  "headers": {
+    "Cache-Control": "no-store",
+    "X-Request-ID": "synthetic-001"
+  },
+  "operations": {
+    "workplaces": {
+      "path": "/api/v1/me/workplaces",
+      "response": {
+        "items": [
+          {
+            "clinic_id": "10000000-0000-4000-8000-000000000001",
+            "branch_id": "20000000-0000-4000-8000-000000000001",
+            "clinic_label": {
+              "ar": "عيادة المثال",
+              "en": "Example Clinic"
+            },
+            "branch_label": {
+              "ar": "الفرع الشرقي",
+              "en": "East Branch"
+            },
+            "role_codes": [
+              "receptionist"
+            ]
+          }
+        ],
+        "next_cursor": "synthetic-continuation",
+        "permission_revision": "synthetic-revision"
+      }
+    },
+    "roster": {
+      "path": "/api/v1/clinics/10000000-0000-4000-8000-000000000001/branches/20000000-0000-4000-8000-000000000001/roster",
+      "response": {
+        "clinic_id": "10000000-0000-4000-8000-000000000001",
+        "branch_id": "20000000-0000-4000-8000-000000000001",
+        "branch_label": {
+          "ar": "الفرع الشرقي",
+          "en": "East Branch"
+        },
+        "items": [
+          {
+            "public_staff_ref": "30000000-0000-4000-8000-000000000001",
+            "display_name": "Synthetic Staff",
+            "role_labels": [
+              {
+                "ar": "موظف استقبال",
+                "en": "Receptionist"
+              }
+            ]
+          }
+        ],
+        "next_cursor": null,
+        "permission_revision": "synthetic-revision"
+      }
+    }
+  },
+  "errors": {
+    "401": {
+      "en-EG": {
+        "error": {
+          "code": "unauthorized",
+          "message": "Authentication required"
+        },
+        "request_id": "synthetic-001"
+      },
+      "ar-EG": {
+        "error": {
+          "code": "unauthorized",
+          "message": "يلزم تسجيل الدخول"
+        },
+        "request_id": "synthetic-001"
+      }
+    },
+    "404": {
+      "en-EG": {
+        "error": {
+          "code": "not_found",
+          "message": "Unavailable"
+        },
+        "request_id": "synthetic-001"
+      },
+      "ar-EG": {
+        "error": {
+          "code": "not_found",
+          "message": "غير متاح"
+        },
+        "request_id": "synthetic-001"
+      }
+    },
+    "409": {
+      "en-EG": {
+        "error": {
+          "code": "scope_changed",
+          "message": "Restart from the first page"
+        },
+        "request_id": "synthetic-001"
+      },
+      "ar-EG": {
+        "error": {
+          "code": "scope_changed",
+          "message": "ابدأ من الصفحة الأولى"
+        },
+        "request_id": "synthetic-001"
+      }
+    },
+    "422": {
+      "en-EG": {
+        "error": {
+          "code": "validation_error",
+          "message": "Invalid request"
+        },
+        "request_id": "synthetic-001"
+      },
+      "ar-EG": {
+        "error": {
+          "code": "validation_error",
+          "message": "طلب غير صالح"
+        },
+        "request_id": "synthetic-001"
+      }
+    },
+    "503": {
+      "en-EG": {
+        "error": {
+          "code": "unavailable",
+          "message": "Service unavailable"
+        },
+        "request_id": "synthetic-001"
+      },
+      "ar-EG": {
+        "error": {
+          "code": "unavailable",
+          "message": "الخدمة غير متاحة"
+        },
+        "request_id": "synthetic-001"
+      }
+    }
+  }
+}

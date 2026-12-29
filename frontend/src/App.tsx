@@ -1,11 +1,14 @@
+/// <reference types="vite/client" />
 import { ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   LANGUAGE_KEY,
   PATIENT_KEY,
   SESSION_KEY,
   TOKEN_KEY,
   getChatSessionId,
+  historyApi,
+  type ChatSummary,
   latestAssistantText,
   requestApi,
   type AuthMode,
@@ -28,7 +31,98 @@ function initialResetTokenFromUrl(): string {
   return token;
 }
 
+const ShellGallery = import.meta.env.DEV && import.meta.env.VITE_CAREDESK_SHELL_GALLERY === "1"
+  ? lazy(() => import("./ui/fixtures/ShellGallery")) : undefined;
+const WorkplaceTeam = import.meta.env.VITE_WORKPLACE_GRANTS_ENABLED === "1"
+  ? lazy(() => import("./features/workplace-grants/Team")) : undefined;
+const ClinicSetup = import.meta.env.VITE_CLINIC_DIRECTORY_ENABLED === "1"
+  ? lazy(() => import("./features/clinics/Setup")) : undefined;
+const ProviderDiscovery = import.meta.env.VITE_PROVIDER_DISCOVERY_ENABLED === "1"
+  ? lazy(() => import("./features/search/Discovery")) : undefined;
+const DoctorInventory = import.meta.env.VITE_DOCTOR_INVENTORY_ENABLED === "1"
+  ? lazy(() => import("./features/scheduling/Scheduling")) : undefined;
+const BookingAuthority = import.meta.env.VITE_BOOKING_AUTHORITY_ENABLED === "1"
+  ? lazy(() => import("./features/booking/Booking")) : undefined;
+const PatientPortal = import.meta.env.VITE_PATIENT_PORTAL_ENABLED === "1"
+  ? lazy(() => import("./features/patient-portal/PatientPortal")) : undefined;
+const PrivacyRights = import.meta.env.VITE_PRIVACY_RIGHTS_ENABLED === "1"
+  ? lazy(() => import("./features/privacy/PrivacyRights")) : undefined;
+const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
+  ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const SandboxFinance = import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1"
+  ? lazy(() => import("./features/finance/Finance")) : undefined;
+const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
+  ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
+const SUPPORT_PATHS = [
+  "/work/handoffs", "/work/activity", "/work/inbox",
+  "/admin", "/admin/support", "/admin/users", "/admin/settings", "/admin/health", "/admin/audit",
+];
+const GroundedReception = import.meta.env.VITE_AI_RECEPTIONIST_ENABLED === "1"
+  ? lazy(() => import("./features/assistant/GroundedReception")) : undefined;
+const ASSISTANT_PATHS = ["/me/chat", "/me/chats", "/work/assistant", "/work/knowledge", "/work/assistant/handoffs", "/work/handoffs"];
+const QueueUpdates = import.meta.env.VITE_QUEUE_UPDATES_ENABLED === "1"
+  ? lazy(() => import("./features/queue/QueueUpdates")) : undefined;
+const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
+const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
+
 export default function App() {
+  const currentPath = window.location.pathname;
+  if (QueueUpdates && (["/me/waiting", "/me/notifications", "/work/queue/updates"].includes(currentPath)
+    || /^\/visits\/[A-Za-z0-9_-]+\/queue$/.test(currentPath))) {
+    return <Suspense fallback={null}><QueueUpdates /></Suspense>;
+  }
+  if (SandboxFinance && (
+    ["/me/payments", "/work/settlements", "/admin/payments"].includes(currentPath) ||
+    /^\/(?:visits\/[a-f0-9-]{36}\/pay|payments\/sandbox\/[a-f0-9-]{36})$/i.test(currentPath)
+  )) {
+    return <Suspense fallback={null}><SandboxFinance /></Suspense>;
+  }
+  if (SupportGovernance && SUPPORT_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><SupportGovernance /></Suspense>;
+  }
+  if (GroundedReception && ASSISTANT_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><GroundedReception /></Suspense>;
+  }
+  if (PrivacyRights && ["/me/privacy", "/admin/privacy"].includes(window.location.pathname)) {
+    return <Suspense fallback={null}><PrivacyRights /></Suspense>;
+  }
+  if (ClinicShift && (SHIFT_PATHS.includes(window.location.pathname)
+    || /^\/work\/(?:visits|receipts)\/[^/]+$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><ClinicShift /></Suspense>;
+  }
+  if (PatientPortal && (["/me", "/me/visits", "/me/profile", "/me/help", "/me/sign-in", "/book/review"].includes(window.location.pathname)
+    || /^\/book\/[^/]+$/.test(window.location.pathname)
+    || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><PatientPortal /></Suspense>;
+  }
+  if (BookingAuthority && (window.location.pathname === "/book/review"
+    || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><BookingAuthority /></Suspense>;
+  }
+  if (DoctorInventory && (["/work/calendar", "/work/hours", "/work/closures"].includes(window.location.pathname)
+    || /^\/book\/[^/]+$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><DoctorInventory /></Suspense>;
+  }
+  if (ClinicSetup && CLINIC_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><ClinicSetup /></Suspense>;
+  }
+  if (WorkplaceTeam && ["/work/select", "/work/team"].includes(window.location.pathname)) {
+    return <Suspense fallback={null}><WorkplaceTeam /></Suspense>;
+  }
+  if (ShellGallery && window.location.pathname === "/") {
+    return <Suspense fallback={null}><ShellGallery /></Suspense>;
+  }
+  const path = window.location.pathname;
+  const guestHome = path === "/" && !new URLSearchParams(window.location.search).has("token") &&
+    !sessionStorage.getItem(TOKEN_KEY);
+  if (ProviderDiscovery && (guestHome || ["/search", "/specialties", "/clinics", "/compare"].includes(path) ||
+    /^\/(?:doctors|clinics)\/[^/]+$/.test(path))) {
+    return <Suspense fallback={null}><ProviderDiscovery /></Suspense>;
+  }
+  return <LegacyApp />;
+}
+
+function LegacyApp() {
   const [initialResetToken] = useState(initialResetTokenFromUrl);
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem(LANGUAGE_KEY) === "ar" ? "ar" : "en");
   const [mode, setMode] = useState<AuthMode>(() => initialResetToken ? "reset-confirm" : "login");
@@ -51,6 +145,11 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [sessions, setSessions] = useState<ChatSummary[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const historyRequest = useRef<AbortController | null>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
   const chatRequest = useRef<AbortController | null>(null);
   const [checkingSession, setCheckingSession] = useState(() => !!sessionStorage.getItem(TOKEN_KEY));
@@ -100,6 +199,74 @@ export default function App() {
       block: "end",
     });
   }, [messages, sending]);
+
+  useEffect(() => {
+    if (!patient || !token) return;
+    void updateHistory("restore");
+    return () => historyRequest.current?.abort();
+  }, [patient, token]);
+
+  function stopChatRequest() {
+    chatRequest.current?.abort();
+    chatRequest.current = null;
+    setSending(false);
+  }
+
+  function changeConversation(id: string, rows: ChatMessage[]) {
+    stopChatRequest();
+    if (id) sessionStorage.setItem(SESSION_KEY, id);
+    else sessionStorage.removeItem(SESSION_KEY);
+    setActiveId(id);
+    setMessages(rows);
+    setDraft("");
+  }
+
+  async function updateHistory(action: "restore" | "list" | "read" | "delete", id = "") {
+    if (action === "read") stopChatRequest();
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    const api = historyApi(token, controller.signal);
+    setHistoryBusy(true);
+    setHistoryFailed(false);
+    try {
+      if (action === "delete") {
+        await api.remove(id);
+        if (controller.signal.aborted) return;
+        setSessions(current => current.filter(chat => chat.session_id !== id));
+        if (activeId === id) changeConversation("", []);
+        return;
+      }
+      if (action === "restore" || action === "list") {
+        const { sessions } = await api.list();
+        if (controller.signal.aborted) return;
+        setSessions(sessions);
+        if (action === "list") return;
+        id = sessionStorage.getItem(SESSION_KEY) ?? "";
+        if (!id || !sessions.some(chat => chat.session_id === id)) {
+          sessionStorage.removeItem(SESSION_KEY);
+          return;
+        }
+      }
+      const { messages } = await api.read(id);
+      if (!controller.signal.aborted) {
+        changeConversation(id, messages.map(row => ({ ...row, id: "saved-" + row.id })));
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof Error && ["401", "403"].includes(error.message)) {
+        await handleLogout("unauthorized_patient");
+      } else {
+        if (action === "restore") sessionStorage.removeItem(SESSION_KEY);
+        setHistoryFailed(true);
+      }
+    } finally {
+      if (historyRequest.current === controller) {
+        historyRequest.current = null;
+        setHistoryBusy(false);
+      }
+    }
+  }
 
   function switchMode(next: AuthMode) {
     setMode(next);
@@ -217,9 +384,13 @@ export default function App() {
 
   async function handleLogout(reason: ErrorCode | "" = "", postNotice = "", skipServerRevoke = false) {
     const currentToken = token;
-    chatRequest.current?.abort();
-    chatRequest.current = null;
-    setSending(false);
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+    setHistoryBusy(false);
+    setHistoryFailed(false);
+    setActiveId("");
+    setSessions([]);
+    stopChatRequest();
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(PATIENT_KEY);
     sessionStorage.removeItem(SESSION_KEY);
@@ -299,9 +470,11 @@ export default function App() {
 
   async function sendMessage(message = draft) {
     const clean = message.trim();
-    if (!clean || !patient || !token || chatRequest.current || clean.length > 10000) return;
+    if (!clean || !patient || !token || historyRequest.current || chatRequest.current || clean.length > 10000) return;
     const controller = new AbortController();
     chatRequest.current = controller;
+    const sessionId = getChatSessionId();
+    setActiveId(sessionId);
 
     setDraft("");
     setMessages((current) => [
@@ -322,7 +495,7 @@ export default function App() {
         body: JSON.stringify({
           id_number: Number(patient.patient_id),
           messages: clean,
-          session_id: getChatSessionId(),
+          session_id: sessionId,
         }),
       }, 120000);
       const payload = await response.json();
@@ -335,6 +508,7 @@ export default function App() {
         throw new Error(apiError(payload, response.status));
       }
 
+      void updateHistory("list");
       const answer = latestAssistantText(payload.messages);
       setMessages((current) => [
         ...current,
@@ -391,6 +565,13 @@ export default function App() {
         t={t}
         patient={patient}
         showPatientId={showPatientId}
+        history={{
+          sessions, activeId, busy: historyBusy, failed: historyFailed,
+          onNew: () => changeConversation("", []),
+          onRead: id => void updateHistory("read", id),
+          onDelete: id => void updateHistory("delete", id),
+          onRetry: () => void updateHistory("list"),
+        }}
         messages={messages}
         draft={draft}
         sending={sending}

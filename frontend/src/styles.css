@@ -435,6 +435,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .auth-inline-link { margin-top: 8px; text-align: end; }
 .auth-inline-link button { color: #087c77; font-size: 13px; font-weight: 600; cursor: pointer; }
 .auth-inline-link button:hover { text-decoration: underline; }
+.portal-sidebar, .chat-history { min-width: 0; }
+.chat-history button { background: transparent; border: 0; color: #415976; font-size: 12px; }
+.chat-history button:focus-visible { outline: 2px solid #007c76; outline-offset: -2px; }
+.chat-history .new-chat, .history-toggle {
+  width: 100%; display: flex; align-items: center; gap: 7px; padding: 11px 9px;
+  font-weight: 700; border-radius: 10px; text-align: start;
+}
+.chat-history .new-chat { color: #006b65; background: #e5f7f4; border: 1px solid #b3e2dc; justify-content: center; }
+.chat-history .new-chat:hover { background: #d0f1eb; }
+.history-toggle { justify-content: space-between; margin-top: 5px; }
+.history-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+#history-list { max-height: min(32vh, 300px); overflow-y: auto; }
+.chat-history p { font-size: 12px; padding: 7px 9px; color: #526581; }
+.chat-history p button { text-decoration: underline; color: #006b65; }
+.history-row { display: grid; grid-template-columns: minmax(0,1fr) 36px; border-radius: 9px; }
+.history-row:hover { background: #edf3f8; }
+.history-row:has([aria-current]) { background: #def4f0; box-shadow: inset 0 0 0 1px #b3e2dc; }
+.history-open { text-align: start; padding: 9px; border-radius: 9px; }
+.history-open bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.history-open time { display: block; font-size: 11px; margin-top: 4px; color: #526581; }
+.history-delete { display: grid; place-items: center; border-radius: 9px; }
+.chat-history .history-delete:hover { color: #b42318; background: #fee4e2; }
+@media (max-width: 760px) {
+  .history-row { grid-template-columns: minmax(0,1fr) 44px; }
+  .history-toggle, .chat-history .new-chat { min-height: 44px; }
+}
 .sidebar-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .sidebar-action {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px;

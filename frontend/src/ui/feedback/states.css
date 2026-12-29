@@ -1,0 +1,24 @@
+.cd-shell .cd-feedback {
+  --cd-feedback-ink: var(--cd-info);
+  --cd-feedback-fill: var(--cd-info-fill);
+  display: grid;
+  gap: var(--cd-space-3);
+  padding: var(--cd-space-4);
+  border: 1px solid var(--cd-rule);
+  border-inline-start: 3px solid var(--cd-feedback-ink);
+  border-radius: var(--cd-radius-small);
+  background: var(--cd-feedback-fill);
+  color: var(--cd-feedback-ink);
+}
+.cd-shell .cd-feedback[data-tone="neutral"] { --cd-feedback-ink: var(--cd-muted); --cd-feedback-fill: var(--cd-surface); }
+.cd-shell .cd-feedback[data-tone="warning"] { --cd-feedback-ink: var(--cd-warning); --cd-feedback-fill: var(--cd-warning-fill); }
+.cd-shell .cd-feedback[data-tone="error"] { --cd-feedback-ink: var(--cd-error); --cd-feedback-fill: var(--cd-error-fill); }
+.cd-shell .cd-feedback[data-tone="success"] { --cd-feedback-ink: var(--cd-success); --cd-feedback-fill: var(--cd-success-fill); }
+.cd-shell .cd-feedback-message { display: flex; align-items: flex-start; gap: var(--cd-space-2); min-inline-size: 0; }
+.cd-shell .cd-feedback-message svg { flex: none; margin-block-start: .125rem; }
+.cd-shell .cd-feedback-title { margin: 0; font-weight: 700; }
+.cd-shell .cd-feedback-description { margin: var(--cd-space-1) 0 0; color: var(--cd-ink); overflow-wrap: anywhere; }
+.cd-shell .cd-skeleton { display: grid; gap: var(--cd-space-2); }
+.cd-shell .cd-skeleton span { display: block; block-size: .75rem; inline-size: 100%; border-radius: var(--cd-radius-small); background: var(--cd-rule); }
+.cd-shell .cd-skeleton span:first-child { inline-size: 55%; }
+.cd-shell .cd-skeleton span:last-child { inline-size: 72%; }

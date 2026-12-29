@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "classification": "synthetic-test-definition",
+  "approval_state": "unsigned",
+  "reference_time_utc": "2026-04-20T09:00:00Z",
+  "zone": "Africa/Cairo",
+  "workplaces": [
+    {
+      "installation": "fixture-a",
+      "clinic": "10000000-0000-4000-8000-000000000001",
+      "branch": "20000000-0000-4000-8000-000000000001",
+      "scheduling_group": "group-ab"
+    },
+    {
+      "installation": "fixture-b",
+      "clinic": "10000000-0000-4000-8000-000000000002",
+      "branch": "20000000-0000-4000-8000-000000000002",
+      "scheduling_group": "group-ab"
+    }
+  ],
+  "clinicians": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "display_name": "Fixture Clinician",
+      "professional_evidence": "fixture-verification-a",
+      "installations": ["fixture-a"]
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "display_name": "Fixture Clinician",
+      "professional_evidence": "fixture-verification-b",
+      "installations": ["fixture-b"]
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "display_name": "Fixture Shared Clinician",
+      "professional_evidence": "fixture-verification-shared",
+      "installations": ["fixture-a", "fixture-b"]
+    }
+  ],
+  "cases": {
+    "replay": {
+      "sources": [
+        {"id": "csv-a", "installation": "fixture-a", "backend": "csv", "namespace": "appointment_schedule"},
+        {"id": "sqlite-b", "installation": "fixture-b", "backend": "sqlite", "namespace": "sqlite_fixture_b", "alternative_backend": "postgresql"}
+      ],
+      "service_rules": {"duration_minutes": 30, "buffer_before_minutes": 5, "buffer_after_minutes": 5},
+      "preexisting_scoped_owners": [
+        {"installation": "fixture-a", "assigned_patient_number": 10000001},
+        {"installation": "fixture-b", "assigned_patient_number": 10000002}
+      ],
+      "rows": [
+        {
+          "source": "csv-a", "relation": "schedule", "source_key": "2",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
+          "mapping_evidence": "fixture-verification-shared",
+          "expected": {"disposition": "imported", "slot": true, "visit": true, "price_state": "unknown"}
+        },
+        {
+          "source": "csv-a", "relation": "schedule", "source_key": "3",
+          "values": {"doctor_name": "Fixture Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "True", "patient_to_attend": ""},
+          "mapping_evidence": "fixture-verification-a",
+          "expected": {"disposition": "imported", "slot": true, "visit": false}
+        },
+        {
+          "source": "csv-a", "relation": "schedule", "source_key": "4",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "19-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
+          "expected": {"disposition": "archived", "reason": "attendance_unproven"}
+        },
+        {
+          "source": "csv-a", "relation": "schedule", "source_key": "5",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "32-04-2026 09:00", "is_available": "True", "patient_to_attend": ""},
+          "expected": {"disposition": "rejected", "reason": "invalid_date", "blocks_handover": false}
+        },
+        {
+          "source": "csv-a", "relation": "schedule", "source_key": "6",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "date_slot": "28-04-2026 09:00", "is_available": "False", "patient_to_attend": "10000001"},
+          "fixture_alias_proof": {"source": "csv-a", "relation": "schedule", "source_key": "2"},
+          "expected": {"disposition": "approved_alias", "slot": false, "visit": false}
+        },
+        {
+          "source": "sqlite-b", "relation": "appointment_slots", "source_key": "Fixture Shared Clinician|2026-04-28 11:00:00",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-28 11:00:00", "patient_id": 10000002},
+          "mapping_evidence": "fixture-verification-shared", "fixture_price": {"amount_minor": 0, "currency": "EGP"},
+          "expected": {"disposition": "imported", "slot": true, "visit": true, "price_state": "known_zero"}
+        },
+        {
+          "source": "sqlite-b", "relation": "appointment_slots", "source_key": "Fixture Clinician|2026-04-28 09:00:00",
+          "values": {"doctor_name": "Fixture Clinician", "specialization": "general_dentist", "starts_at": "2026-04-28 09:00:00", "patient_id": null},
+          "mapping_evidence": "fixture-verification-b",
+          "expected": {"disposition": "imported", "slot": true, "visit": false}
+        },
+        {
+          "source": "sqlite-b", "relation": "appointment_slots", "source_key": "Fixture Shared Clinician|2026-04-19 11:00:00",
+          "values": {"doctor_name": "Fixture Shared Clinician", "specialization": "general_dentist", "starts_at": "2026-04-19 11:00:00", "patient_id": 10000002},
+          "expected": {"disposition": "archived", "reason": "attendance_unproven"}
+        },
+        {
+          "source": "sqlite-b", "relation": "patient_accounts", "source_key": "31",
+          "values": {"id": 31, "full_name": "Fixture Patient Pending", "email": "pending@example.invalid", "phone": null, "status": "pending_review", "patient_id": null},
+          "expected": {"disposition": "imported", "review_status": "pending_review", "may_authenticate": false}
+        },
+        {
+          "source": "sqlite-b", "relation": "patient_accounts", "source_key": "32",
+          "values": {"id": 32, "full_name": "Fixture Patient Approved", "email": "approved@example.invalid", "phone": null, "status": "approved", "patient_id": "10000002"},
+          "expected": {"disposition": "imported", "assigned_patient_number": 10000002, "credentials_transferred": false}
+        },
+        {
+          "source": "sqlite-b", "relation": "patient_accounts", "source_key": "33",
+          "values": {"id": 33, "full_name": "Fixture Patient Invalid", "email": "invalid-contact", "phone": null, "status": "pending_review", "patient_id": null},
+          "expected": {"disposition": "rejected", "reason": "invalid_contact", "blocks_handover": false}
+        },
+        {
+          "source": "sqlite-b", "relation": "pending_actions", "source_key": "intent-expired",
+          "values": {"status": "expired", "expires_at": 1767225600},
+          "expected": {"disposition": "intentional_exclusion", "replayable": false}
+        }
+      ],
+      "expected_totals": {"source_keys": 12, "imported": 6, "archived": 2, "rejected": 2, "approved_alias": 1, "intentional_exclusion": 1, "slots": 4, "appointments": 2, "initial_history_events": 2},
+      "interruption": {"after_checkpoint": "slots", "changed_source_key": "3", "changed_field": "date_slot", "changed_value": "28-04-2026 09:30", "retry_original_snapshot_after_refusal": true}
+    },
+    "preview": {
+      "contacts": [
+        {"source_key": "p-a-1", "installation": "fixture-a", "phone": "+12025550101"},
+        {"source_key": "p-a-2", "installation": "fixture-a", "phone": "+12025550101"}
+      ],
+      "unmapped_clinician_label": "Fixture Clinician",
+      "unverified_local_times": [
+        {"value": "2026-04-24T00:30:00", "reason": "nonexistent_local_time"},
+        {"value": "2026-10-29T23:30:00", "reason": "ambiguous_local_time", "acceptable_explicit_offsets": ["+02:00", "+03:00"]}
+      ],
+      "orphan_occupied_slot": {"installation": "fixture-b", "assigned_patient_number": 10000999, "local_start": "2026-04-28T11:00:00"},
+      "overlapping_shared_doctor_offers": [
+        {"installation": "fixture-a", "proof": "fixture-verification-shared", "starts_at": "2026-04-28T09:00:00+03:00", "ends_at": "2026-04-28T09:30:00+03:00"},
+        {"installation": "fixture-b", "proof": "fixture-verification-shared", "starts_at": "2026-04-28T09:30:00+03:00", "ends_at": "2026-04-28T10:00:00+03:00"}
+      ],
+      "expected": {"matched_by_phone_or_label": 0, "source_changes": 0, "target_changes": 0, "handover_ready": false}
+    },
+    "restore": {
+      "snapshot_revision": 1,
+      "recovery_events": [
+        {"revision": 2, "kind": "patient_erasure", "ref": "fixture-subject-restore", "derivatives": ["fixture-thread", "fixture-index-entry"]},
+        {"revision": 3, "kind": "staff_withdrawal", "ref": "fixture-grant-restore"},
+        {"revision": 4, "kind": "restrict_legal_hold", "ref": "fixture-held-artifact"},
+        {"revision": 5, "kind": "suppress_pending_intent", "ref": "fixture-in-flight-intent"}
+      ],
+      "handover_window": {"opens_at": "2026-04-28T08:00:00Z", "closes_at": "2026-04-28T09:00:00Z", "expected_installations": ["fixture-a", "fixture-b"]},
+      "expected": {"pre_erasure_subject_visible": false, "withdrawn_staff_authorized": false, "held_artifact_accessible_to_ordinary_reader": false, "replayable_intents": 0, "outbound_deliveries": 0, "active_writers_after_authorized_handover": 1, "old_writer_after_first_new_write": "fenced"}
+    }
+  }
+}

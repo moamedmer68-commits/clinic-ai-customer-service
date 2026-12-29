@@ -2,16 +2,35 @@
 
 ## Continuous integration (CI)
 
-GitHub Actions runs on every branch push, pull requests targeting `main`, and manual dispatch. The current workflow:
+GitHub Actions runs on every branch push, pull requests targeting `main`, and manual dispatch. The Python jobs use Ubuntu 24.04, Python 3.12 and pinned runtime and test requirements. Each job checks installed dependencies and gets its own synthetic PostgreSQL 16 service bound to loopback.
 
-1. Uses Ubuntu with Python 3.12.
-2. Installs the curated dependency files `requirements-runtime.txt` and `requirements-test.txt`.
-3. Runs `pip check`.
-4. Compiles the API, Streamlit UI, agent, tools, knowledge base, and support modules.
-5. Runs the full pytest suite with isolated SQLite paths for CI.
-6. Builds a container image from the repository Dockerfile.
+| Suite | Coverage |
+| --- | --- |
+| Python baseline | Application tests and the SQLite and PostgreSQL variants for shared stores and transactional appointments. Compiles the application and builds the backend image. |
+| Tenant isolation | Workplace directory permissions, tenant boundaries and migration upgrade and downgrade. |
+| Legacy migration | Synthetic import, legacy compatibility, schema rollback and restore. |
+| Account lifecycle | Identity migrations, account isolation, sessions and recovery. |
+| Workplace grants | Workplace invitations, concurrent acceptance races, permission ceiling, independent approval, withdrawal and directory cookie compatibility. |
+| Clinic directory verification | Draft applications, file quarantine, independent super-admin verification, multi-practice offerings/pricing, X31 import quarantine, X32 isolation switch and continuity. |
+| Provider discovery | Anonymous verified doctor search, bilingual alias/digit normalization, namesake comparison, canonical clinic QR links, withdrawal recovery, live schedule availability integration and 50-query relevance benchmark. |
+| Doctor inventory | Bounded Africa/Cairo working hours, DST fold/gap validation, global doctor overlap exclusion, closure continuity, explicit reopening and p95 slot-view benchmark. |
+| Booking authority | Single booking authority across online/phone/walk-in/assisted channels, 100-claim race safety, atomic moves (100 fault-injection rollbacks), 5-minute holds, changed-terms refusal, X30 lookup and p95/p99 latency benchmark. |
+| Patient visits self-service | Guest slot selection across validated auth return, live fee/policy re-check, verified self-only `GET /me/appointments`, timeout pending reconciliation, Scenario 3 account-switch isolation and AI-offline direct P13 support tickets. |
+| Privacy rights | Separated required vs optional consents, attributable contact correction preserving withdrawal, atomic one-time export download race, verified reissue, erasure with active visit continuity, scoped legal holds, non-overlapping retention rules (D04 boundary), T17 backup-restore tombstone replay and PII-free audit logs. |
+| Clinic shift operations | Branch-scoped patient search with shared-phone non-merging, concurrent check-in single queue numbering, assigned-doctor start/complete separation of duties, opaque other-clinic busy intervals, idempotent cash collection, side-effect-free printable receipts, bounded refunds, and daily close variance approval with fresh MFA step-up. |
+| Support case governance | Offline-assistant durable case intake with named owner and SLA deadline, delivery-failure transparency and `503` direct-contact fallback, overdue escalation to shift manager across closed shifts, internal staff notes isolated from contiguous patient reply sequences, temporary independently MFA-approved support grants (<= 30 min) with immediate revocation/masking on close or reassignment, revoked-staff notice denial (`T09`), notification opt-out/cancellation suppression (`T12`), and minimum pilot admin oversight (`A01`/`A04`/`A10`/`A11`/`A12`, `T21`). |
+| Grounded clinic reception | Versioned receptionist configs, independent knowledge approval & immediate withdrawal purge, deterministic LangGraph supervisor over Egyptian Arabic/MSA/English/mixed tracks, live Feature 008/009 fee/slot read-back, proposal invalidation on correction, bound Feature 009 execution, clinic-switch isolation, durable staff handoffs, outage circuit-breaker fallback, PII-free usage metering and synthetic E01–E18 evaluation gates. |
+| Queue updates | Single live released-slot waitlist matching (100 concurrent replays, explicit priority then creation order, 5-minute review-only offers into Feature 009), automatic outbox leasing/consumption and `inbox_events` deduplication, self-only pseudonymous live queue snapshots (`Cache-Control: no-store`, opaque peer projection, scoped stream cursors with snapshot reload on gap, immediate revoked-staff denial), consent-governed verified channel preferences, Cairo quiet-hours deferral, uncertain-acknowledgment reconciliation before retry, bounded 3-attempt exhaustion, cancelled-visit suppression, and credential-expiry reminders decoupled from public unpublishing. |
+| Sandbox payment reconciliation | In-process sandbox hosted checkout and signed HMAC callback verification, durable `billing_inbox_events` deduplication and digest/amount-mismatch pause, 100-event duplicate/reorder safety without reopening expired holds, refund balance reservation lock (`settled + reserved <= captured`), independent fresh-MFA refund approval, original receipt traceability, and daily EGP electronic settlement separated from 012 cash drawer and expenses. |
+| Frontend | TypeScript checking and production build, Playwright application, workplace grants, clinic directory, provider discovery, doctor inventory, booking authority, patient visits, privacy rights, clinic shift, support governance, grounded reception, queue updates and sandbox payment reconciliation tests, isolated browser-to-backend verification and frontend image build. |
+| Bilingual shell | Disjoint Playwright discovery, Arabic and English behavior, axe accessibility, screenshots and cold mobile performance. |
+| Synthetic staging | Compose validation, proxy authentication, persistence across restart and PostgreSQL dump and restore. |
 
-CI does not publish or deploy the image. A passing run is a code/runtime quality gate, not evidence of a clinic-approved dataset, production security sign-off, or a successful hosted deployment.
+The PostgreSQL preparation step verifies the server major version and database identity, rotates the bootstrap password, and configures feature fixtures and their synthetic database markers. The baseline lane excludes the fourteen feature suites that run independently. The migration lane materializes the checked-in synthetic reference into a separate legacy source database and gives its dedicated reader access to the fixture's appointment slots.
+
+The shell job uploads proposed screenshots until reviewers approve and commit the Linux Chromium baselines under `frontend/shell-tests/snapshots/chromium/`. After that, CI checks for pixel differences and fails on missing snapshots without updating the baselines.
+
+Use `actionlint .github/workflows/ci.yml` for local workflow validation. The workflow runs only when triggered in GitHub Actions. CI builds images for verification and keeps them local to the runner.
 
 ## Container scaffold
 
@@ -37,7 +56,3 @@ Before adding a deploy job, decide:
 6. Backup/restore and rollback plan with a documented post-deploy smoke check.
 
 Once configured, deploy only from a protected branch/environment after CI success, publish an immutable image/artifact, and run authenticated readiness/smoke checks. Do not store credentials or patient data in repository files.
-
-## Current known limitation
-
-Local validation found Docker and Docker Compose CLIs installed, and `docker compose config --quiet` succeeded with placeholder environment values. The Docker Engine pipe was not available at the time of testing, so the image build could not be executed locally. The CI workflow contains the image-build step to perform that verification on a hosted runner.

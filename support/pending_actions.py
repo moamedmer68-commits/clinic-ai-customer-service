@@ -224,6 +224,12 @@ def _deserialize(row: Any) -> dict[str, Any]:
     return result
 
 
+def purge_chat_actions(threads: list[str]) -> None:
+    if threads:
+        with _engine().begin() as conn:
+            conn.execute(delete(pending_actions_table).where(pending_actions_table.c.thread_ref.in_(threads)))
+
+
 def get_pending_action(thread_ref: str) -> dict[str, Any] | None:
     """Return an unexpired pending action for this exact patient/session thread."""
     now = _now()

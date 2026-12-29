@@ -16,10 +16,12 @@ import {
   UserRound,
 } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
+import { ChatHistory, type HistoryProps } from "./ChatHistory";
 import type { ChatMessage, Patient } from "../api";
 import { errors, type Copy, type Language } from "../i18n";
 
 type PortalViewProps = {
+  history: HistoryProps;
   language: Language;
   t: Copy;
   patient: Patient;
@@ -43,6 +45,7 @@ type PortalViewProps = {
 };
 
 export function PortalView({
+  history,
   language,
   t,
   patient,
@@ -91,6 +94,7 @@ export function PortalView({
         <aside className="portal-sidebar">
           <div className="sidebar-caption">{isArabic ? "مساحتك الصحية" : "YOUR SPACE"}</div>
           <div className="sidebar-link active"><MessageCircle size={18} /> {t.assistant}</div>
+          <ChatHistory {...history} t={t} language={language} sending={sending} />
           <div className="sidebar-actions">
             <button type="button" className="sidebar-action" disabled={accountBusy} onClick={onExportData}>
               <Download size={15} /> {t.exportData}
@@ -189,9 +193,9 @@ export function PortalView({
                 aria-label={t.placeholder}
                 rows={2}
                 maxLength={10000}
-                disabled={sending}
+                disabled={sending || history.busy}
               />
-              <button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label={t.send}>
+              <button className="send-button" type="submit" disabled={!draft.trim() || sending || history.busy} aria-label={t.send}>
                 <Send size={18} />
               </button>
             </form>

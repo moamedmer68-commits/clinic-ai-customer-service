@@ -8,7 +8,7 @@ import sqlite3  # Retained for direct test/tool compatibility with main.sqlite3.
 import threading
 import time
 from collections import Counter
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -38,6 +38,8 @@ from support.api_common import (
     safe_account,
 )
 from support.chat_execution import GraphUnavailableError, execute_chat_turn, record_pending_turn
+from support.chat_history import save_turn
+from support.chat_routes import router as chat_router
 from support.checkpointer import build_checkpointer
 from support.patient_routes import router as patient_router
 from support.recovery_delivery import build_recovery_notifier
@@ -115,7 +117,138 @@ def _perform_pending_action(action: dict[str, Any], patient_id: int) -> str:
 _record_pending_turn = record_pending_turn
 
 
-def create_app() -> FastAPI:
+def create_app(*, workplace_invite_notifier=None, provider_availability=None) -> FastAPI:
+    workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
+    account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
+    workplace_grants_enabled = account_lifecycle_enabled and (
+        os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
+    )
+    clinic_directory_enabled = account_lifecycle_enabled and (
+        os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
+    )
+    provider_discovery_enabled = os.getenv("PROVIDER_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    doctor_inventory_enabled = clinic_directory_enabled and (
+        os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
+    )
+    booking_authority_enabled = doctor_inventory_enabled and (
+        os.getenv("BOOKING_AUTHORITY_ENABLED", "").strip().lower() == "true"
+    )
+    patient_portal_enabled = booking_authority_enabled and (
+        os.getenv("PATIENT_PORTAL_ENABLED", "").strip().lower() == "true"
+    )
+    privacy_rights_enabled = account_lifecycle_enabled and (
+        os.getenv("PRIVACY_RIGHTS_ENABLED", "").strip().lower() == "true"
+    )
+    clinic_shift_enabled = booking_authority_enabled and (
+        os.getenv("CLINIC_SHIFT_ENABLED", "").strip().lower() == "true"
+    )
+    sandbox_payments_enabled = clinic_shift_enabled and (
+        os.getenv("SANDBOX_PAYMENTS_ENABLED", "").strip().lower() == "true"
+    )
+    sandbox_signing_secret = os.getenv("SANDBOX_PAYMENTS_SIGNING_SECRET", "").strip() if sandbox_payments_enabled else ""
+    support_governance_enabled = booking_authority_enabled and (
+        os.getenv("SUPPORT_GOVERNANCE_ENABLED", "").strip().lower() == "true"
+    )
+    ai_receptionist_enabled = patient_portal_enabled and (
+        os.getenv("AI_RECEPTIONIST_ENABLED", "").strip().lower() == "true"
+    )
+    queue_updates_enabled = clinic_shift_enabled and patient_portal_enabled and (
+        os.getenv("QUEUE_UPDATES_ENABLED", "").strip().lower() == "true"
+    )
+    if workplace_enabled:
+        from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
+
+        redact_directory_access_logs()
+    if account_lifecycle_enabled:
+        from clinic_platform.identity.routes import (
+            redact_identity_access_logs,
+            router as account_lifecycle_router,
+            start_account_lifecycle,
+        )
+
+        redact_identity_access_logs()
+    if workplace_grants_enabled:
+        from clinic_platform.workplace_grants.routes import redact_grant_access_logs, router as grants_router
+        from clinic_platform.workplace_grants.service import WorkplaceGrantService
+
+        redact_grant_access_logs()
+    if clinic_directory_enabled:
+        from clinic_platform.directory.routes import (
+            redact_clinic_directory_access_logs,
+            router as clinic_directory_router,
+        )
+        from clinic_platform.directory.verification import ClinicDirectoryService
+
+        redact_clinic_directory_access_logs()
+    if provider_discovery_enabled:
+        from clinic_platform.catalog.availability import LiveScheduleAvailability
+        from clinic_platform.catalog.projection import DirectoryProjection, approved_aliases
+        from clinic_platform.catalog.routes import redact_catalog_access_logs, router as catalog_router
+        from clinic_platform.catalog.search import Catalog
+
+        redact_catalog_access_logs()
+    if doctor_inventory_enabled:
+        from clinic_platform.scheduling.routes import redact_schedule_access_logs, router as schedule_router
+        from clinic_platform.scheduling.service import InventoryService
+
+        redact_schedule_access_logs()
+    if booking_authority_enabled:
+        from clinic_platform.booking.routes import redact_booking_access_logs, router as booking_router
+        from clinic_platform.booking.service import BookingService
+
+        redact_booking_access_logs()
+    if patient_portal_enabled:
+        from clinic_platform.patient_portal.routes import (
+            redact_patient_portal_access_logs,
+            router as patient_portal_router,
+        )
+        from clinic_platform.patient_portal.service import PatientPortalService
+
+        redact_patient_portal_access_logs()
+    if privacy_rights_enabled:
+        from clinic_platform.privacy.routes import (
+            redact_privacy_access_logs,
+            router as privacy_rights_router,
+        )
+        from clinic_platform.privacy.service import PrivacyService
+
+        redact_privacy_access_logs()
+    if clinic_shift_enabled:
+        from clinic_platform.operations.routes import (
+            redact_clinic_shift_access_logs,
+            router as clinic_shift_router,
+        )
+        from clinic_platform.operations.service import ClinicShiftService
+
+        redact_clinic_shift_access_logs()
+    if sandbox_payments_enabled:
+        from clinic_platform.billing.routes import redact_billing_access_logs, router as billing_router
+        from clinic_platform.billing.sandbox import SandboxAdapter
+        from clinic_platform.billing.service import BillingService
+
+        redact_billing_access_logs()
+    if support_governance_enabled:
+        from clinic_platform.support_governance.routes import (
+            redact_support_governance_access_logs,
+            router as support_governance_router,
+        )
+        from clinic_platform.support_governance.service import SupportGovernanceService
+
+        redact_support_governance_access_logs()
+    if ai_receptionist_enabled:
+        from clinic_platform.assistant.routes import (
+            redact_assistant_access_logs,
+            router as assistant_router,
+        )
+        from clinic_platform.assistant.service import AssistantService
+
+        redact_assistant_access_logs()
+    if queue_updates_enabled:
+        from clinic_platform.messaging.routes import redact_queue_updates_access_logs, router as queue_updates_router
+        from clinic_platform.messaging.service import QueueUpdatesService
+
+        redact_queue_updates_access_logs()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.graph = None
@@ -144,6 +277,77 @@ def create_app() -> FastAPI:
         except Exception as exc:
             app.state.patient_db_error = type(exc).__name__
             logger.error("Patient account database initialization failed: %s", type(exc).__name__)
+        app.state.workplace_directory = (
+            start_directory(app.state.security_session_factory, staff_cookie_enabled=workplace_grants_enabled)
+            if workplace_enabled else None
+        )
+        app.state.account_lifecycle = (
+            start_account_lifecycle(app.state.patient_session_factory, app.state.password_reset_notifier)
+            if account_lifecycle_enabled
+            else None
+        )
+        account = app.state.account_lifecycle
+        app.state.workplace_grants = (
+            WorkplaceGrantService(account.engine, account.trusted_origins, workplace_invite_notifier)
+            if workplace_grants_enabled and account is not None else None
+        )
+        app.state.clinic_directory = (
+            ClinicDirectoryService(account.engine, account.trusted_origins)
+            if clinic_directory_enabled and account is not None else None
+        )
+        app.state.doctor_inventory = (
+            InventoryService(account.engine, account.trusted_origins)
+            if doctor_inventory_enabled and account is not None else None
+        )
+        app.state.booking_authority = (
+            BookingService(account.engine, account.trusted_origins)
+            if booking_authority_enabled and account is not None else None
+        )
+        app.state.patient_portal = (
+            PatientPortalService(account.engine, account.trusted_origins)
+            if patient_portal_enabled and account is not None else None
+        )
+        app.state.privacy_rights = (
+            PrivacyService(account.engine, account.trusted_origins)
+            if privacy_rights_enabled and account is not None else None
+        )
+        app.state.clinic_shift = (
+            ClinicShiftService(account.engine, account.trusted_origins)
+            if clinic_shift_enabled and account is not None else None
+        )
+        app.state.sandbox_billing = (
+            BillingService(account.engine, account.trusted_origins, SandboxAdapter(sandbox_signing_secret))
+            if sandbox_payments_enabled and account is not None and len(sandbox_signing_secret) >= 32 else None
+        )
+        app.state.support_governance = (
+            SupportGovernanceService(account.engine, account.trusted_origins)
+            if support_governance_enabled and account is not None else None
+        )
+        app.state.grounded_reception = (
+            AssistantService(
+                account.engine,
+                account.trusted_origins,
+                booking_service=app.state.booking_authority,
+                support_service=getattr(app.state, "support_governance", None),
+            )
+            if ai_receptionist_enabled and account is not None else None
+        )
+        app.state.queue_updates = (
+            QueueUpdatesService(account.engine, account.trusted_origins)
+            if queue_updates_enabled and account is not None else None
+        )
+        app.state.provider_catalog = None
+        if provider_discovery_enabled and app.state.clinic_directory is not None:
+            try:
+                aliases = approved_aliases(os.getenv("PROVIDER_DISCOVERY_APPROVED_ALIASES", ""))
+                live_availability = provider_availability
+                if live_availability is None and app.state.doctor_inventory is not None:
+                    live_availability = LiveScheduleAvailability(account.engine)
+                app.state.provider_catalog = Catalog(
+                    DirectoryProjection(account.engine), approved_aliases=aliases, availability=live_availability,
+                )
+            except (OSError, ValueError):
+                logger.error("Provider discovery started without approved alias configuration")
         yield
         if app.state.checkpoint_connection is not None:
             closer = app.state.checkpoint_connection
@@ -153,6 +357,10 @@ def create_app() -> FastAPI:
                 closer()
         if app.state.patient_engine is not None:
             app.state.patient_engine.dispose()
+        if app.state.workplace_directory is not None:
+            app.state.workplace_directory.engine.dispose()
+        if app.state.account_lifecycle is not None:
+            app.state.account_lifecycle.close()
 
     api = FastAPI(title="Clinic AI Customer Service", lifespan=lifespan)
     api.state.invoke_lock = threading.Lock()
@@ -220,7 +428,36 @@ def create_app() -> FastAPI:
         }
 
     api.include_router(patient_router)
+    api.include_router(chat_router)
     api.include_router(staff_router)
+    if workplace_enabled:
+        api.include_router(workplace_router)
+    if account_lifecycle_enabled:
+        api.include_router(account_lifecycle_router)
+    if workplace_grants_enabled:
+        api.include_router(grants_router)
+    if clinic_directory_enabled:
+        api.include_router(clinic_directory_router)
+    if provider_discovery_enabled:
+        api.include_router(catalog_router)
+    if doctor_inventory_enabled:
+        api.include_router(schedule_router)
+    if booking_authority_enabled:
+        api.include_router(booking_router)
+    if patient_portal_enabled:
+        api.include_router(patient_portal_router)
+    if privacy_rights_enabled:
+        api.include_router(privacy_rights_router)
+    if clinic_shift_enabled:
+        api.include_router(clinic_shift_router)
+    if sandbox_payments_enabled:
+        api.include_router(billing_router)
+    if support_governance_enabled:
+        api.include_router(support_governance_router)
+    if ai_receptionist_enabled:
+        api.include_router(assistant_router)
+    if queue_updates_enabled:
+        api.include_router(queue_updates_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
@@ -244,7 +481,12 @@ def create_app() -> FastAPI:
         config = {"recursion_limit": 20, "configurable": {"thread_id": thread_id}}
 
         try:
-            with request.app.state.invoke_lock:
+            with request.app.state.invoke_lock, (db_session(request) if requires_patient_auth else nullcontext()) as db:
+                # Recheck after waiting for an in-flight turn or account deletion.
+                if db is not None:
+                    account = account_for_token(db, bearer_token(request), lock=True)
+                    if account is None or account.id != authenticated_patient.id:
+                        return error_response(request, 401, "unauthorized_patient", "A valid patient login is required.")
                 response = execute_chat_turn(
                     graph=request.app.state.graph,
                     config=config,
@@ -254,10 +496,12 @@ def create_app() -> FastAPI:
                     request_id=request.state.request_id,
                     perform_action=_perform_pending_action,
                 )
-            messages = [
-                {"type": getattr(message, "type", "message"), "content": message.content}
-                for message in response.get("messages", [])
-            ]
+                messages = [
+                    {"type": getattr(message, "type", "message"), "content": message.content}
+                    for message in response.get("messages", [])
+                ]
+                if db is not None:
+                    save_turn(db, account.id, session_id, user_input.messages, messages)
         except GraphUnavailableError:
             return error_response(request, 503, "service_unavailable", "Service dependencies are unavailable.")
         except Exception:

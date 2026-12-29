@@ -15,23 +15,116 @@ concurrency:
 
 jobs:
   test:
-    name: Tests (Python 3.12 / Ubuntu)
-    runs-on: ubuntu-latest
+    name: ${{ matrix.suite.name }} (Python 3.12 / PostgreSQL 16)
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - id: baseline
+            fixture: baseline
+            name: Python baseline
+            database: caredesk_ci
+            path: tests
+          - id: '001'
+            fixture: '001'
+            name: Tenant isolation and directory migrations
+            database: caredesk_001_test
+            path: tests/tenancy
+          - id: '002'
+            fixture: '002'
+            name: Legacy migration and rollback
+            database: caredesk_002_test
+            path: tests/migrate_legacy_stores
+          - id: '003'
+            fixture: '003'
+            name: Account lifecycle and identity migrations
+            database: caredesk_003_test
+            path: tests/secure_account_lifecycle
+          - id: 004-grants
+            fixture: '003'
+            name: Workplace grants and races
+            database: caredesk_003_test
+            path: tests/manage_workplace_grants
+          - id: 004-compat
+            fixture: '001'
+            name: Workplace grants directory compatibility
+            database: caredesk_001_test
+            path: tests/manage_workplace_grants/test_identity_compatibility.py
+          - id: '006'
+            fixture: '003'
+            name: Clinic directory verification and X31/X32 controls
+            database: caredesk_003_test
+            path: tests/verify_clinic_directory
+          - id: '007'
+            fixture: '003'
+            name: Verified provider discovery and relevance
+            database: caredesk_003_test
+            path: tests/discover_providers
+          - id: '008'
+            fixture: '003'
+            name: Doctor inventory and closure continuity
+            database: caredesk_003_test
+            path: tests/publish_doctor_inventory
+          - id: '009'
+            fixture: '003'
+            name: Booking authority, atomic moves, holds and X30 lookup
+            database: caredesk_003_test
+            path: tests/reserve_and_move_visits
+          - id: '010'
+            fixture: '003'
+            name: Patient visits self-service, account switch isolation and direct support
+            database: caredesk_003_test
+            path: tests/manage_patient_visits
+          - id: '011'
+            fixture: '003'
+            name: Privacy rights, single-use export race, legal holds and T17 restore replay
+            database: caredesk_003_test
+            path: tests/fulfil_privacy_rights
+          - id: '012'
+            fixture: '003'
+            name: Clinic shift operations, queue numbering, cash drawer and variance close
+            database: caredesk_003_test
+            path: tests/run_clinic_shift
+          - id: '013'
+            fixture: '003'
+            name: Support case governance, temporary MFA grants and minimum pilot oversight
+            database: caredesk_003_test
+            path: tests/govern_support_cases
+          - id: '014'
+            fixture: '003'
+            name: Grounded clinic reception, knowledge governance, bound decisions and E01-E18 gates
+            database: caredesk_003_test
+            path: tests/ground_clinic_reception
+          - id: '015'
+            fixture: '003'
+            name: Queue updates, waitlist matching, private live turns and simulated delivery
+            database: caredesk_003_test
+            path: tests/deliver_queue_updates
+          - id: '016'
+            fixture: '003'
+            name: Sandbox checkout, refund and daily reconciliation
+            database: caredesk_003_test
+            path: tests/reconcile_clinic_payments
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: caredesk_ci
-          POSTGRES_USER: caredesk_ci
-          POSTGRES_PASSWORD: ci-only-test-password
+          POSTGRES_DB: ${{ matrix.suite.database }}
+          POSTGRES_USER: caredesk_${{ matrix.suite.fixture }}_harness
+          # Public bootstrap value for the disposable CI service. Rotated before tests.
+          POSTGRES_PASSWORD: ${{ github.sha }}
         ports:
-          - 5432/tcp
+          - '127.0.0.1:5432:5432'
         options: >-
-          --health-cmd "pg_isready -U caredesk_ci -d caredesk_ci"
+          --health-cmd "pg_isready -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 12
     env:
       GEMINI_API_KEY: ci-test-placeholder
       API_ACCESS_TOKEN: ci-test-api-token
@@ -50,9 +143,6 @@ jobs:
             requirements-runtime.txt
             requirements-test.txt
 
-      - name: Upgrade pip
-        run: python -m pip install --upgrade pip
-
       - name: Install pinned runtime and test dependencies
         run: python -m pip install --prefer-binary -r requirements-test.txt
 
@@ -60,22 +150,114 @@ jobs:
         run: python -m pip check
 
       - name: Compile application modules
-        run: python -m compileall -q agent.py main.py streamlit_ui.py ui_helpers.py toolkit data_models utils knowledge_base.py patient_accounts.py security_controls.py support
+        if: matrix.suite.id == 'baseline'
+        run: python -m compileall -q agent.py main.py streamlit_ui.py ui_helpers.py toolkit data_models utils knowledge_base.py patient_accounts.py security_controls.py support clinic_platform
 
-      - name: Run test suite
+      - name: Prepare and check the disposable PostgreSQL service
         env:
+          FIXTURE_ID: ${{ matrix.suite.fixture }}
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGDATABASE: ${{ matrix.suite.database }}
+          PGUSER: caredesk_${{ matrix.suite.fixture }}_harness
+          PGPASSWORD: ${{ github.sha }}
+          PGCONNECT_TIMEOUT: '5'
+        run: |
+          target="$(psql -X -At -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int / 10000, current_database(), current_user")"
+          test "$target" = "16|$PGDATABASE|$PGUSER"
+
+          password="$(openssl rand -hex 16)"
+          printf '::add-mask::%s\n' "$password"
+          psql -X -v ON_ERROR_STOP=1 -v password="$password" -v role="$PGUSER" <<'SQL'
+          ALTER ROLE :"role" PASSWORD :'password';
+          SQL
+          export PGPASSWORD="$password"
+
+          case "$FIXTURE_ID" in
+            002) psql -X -v ON_ERROR_STOP=1 -c "ALTER DATABASE caredesk_002_test SET caredesk.rehearsal TO 'synthetic-002'" ;;
+            003) psql -X -v ON_ERROR_STOP=1 -c "ALTER DATABASE caredesk_003_test SET caredesk.env TO 'synthetic-003'" ;;
+          esac
+
+          if [[ "$FIXTURE_ID" == baseline ]]; then
+            psql -X -v ON_ERROR_STOP=1 -c 'SELECT 1'
+            printf 'CAREDESK_TEST_POSTGRES_URL=postgresql+psycopg://%s:%s@%s:%s/%s\n' \
+              "$PGUSER" "$password" "$PGHOST" "$PGPORT" "$PGDATABASE" >> "$GITHUB_ENV"
+          else
+            # Preserve the existing fixtures' fixed test hostnames and password files.
+            host="caredesk-${FIXTURE_ID}-pg"
+            printf '127.0.0.1 %s\n' "$host" | sudo tee -a /etc/hosts > /dev/null
+            PGHOST="$host" psql -X -v ON_ERROR_STOP=1 -c 'SELECT 1'
+            umask 077
+            mkdir -p ".pytest-tmp-${FIXTURE_ID}-db"
+            printf '%s\n' "$password" > ".pytest-tmp-${FIXTURE_ID}-db/password"
+          fi
+
+      - name: Prepare the restricted synthetic legacy source
+        if: matrix.suite.id == '002'
+        env:
+          PGHOST: caredesk-002-pg
+          PGDATABASE: caredesk_002_test
+          PGUSER: caredesk_002_harness
+          PGCONNECT_TIMEOUT: '5'
+        run: |
+          export PGPASSWORD="$(< .pytest-tmp-002-db/password)"
+          reader_password="$(openssl rand -hex 16)"
+          printf '::add-mask::%s\n' "$reader_password"
+          references=dev/test-artifacts/pytest/ci-002-reference
+          python tests/migrate_legacy_stores/fixtures/reference_snapshots.py "$references"
+
+          psql -X -v ON_ERROR_STOP=1 -v reader_password="$reader_password" <<'SQL'
+          CREATE ROLE rehearsal_legacy_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+              NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'reader_password';
+          CREATE DATABASE caredesk_002_legacy;
+          ALTER DATABASE caredesk_002_legacy SET caredesk.rehearsal TO 'synthetic-002';
+          REVOKE ALL ON DATABASE caredesk_002_legacy FROM PUBLIC;
+          GRANT CONNECT ON DATABASE caredesk_002_legacy TO rehearsal_legacy_reader;
+          SQL
+
+          export PGDATABASE=caredesk_002_legacy
+          psql -X -v ON_ERROR_STOP=1 -f "$references/reference-postgres.sql"
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          GRANT USAGE ON SCHEMA public TO rehearsal_legacy_reader;
+          GRANT SELECT ON TABLE public.appointment_slots TO rehearsal_legacy_reader;
+          SQL
+
+          umask 077
+          printf '%s\n' "$reader_password" > .pytest-tmp-002-db/legacy-reader
+
+      - name: Run the selected test suite
+        env:
+          SUITE_ID: ${{ matrix.suite.id }}
+          SUITE_PATH: ${{ matrix.suite.path }}
           CHECKPOINT_DB_PATH: ${{ runner.temp }}/clinic-ci-conversations.sqlite3
           HANDOFF_DB_PATH: ${{ runner.temp }}/clinic-ci-handoffs.sqlite3
-          CAREDESK_TEST_POSTGRES_URL: postgresql+psycopg://caredesk_ci:ci-only-test-password@127.0.0.1:${{ job.services.postgres.ports[5432] }}/caredesk_ci
-        run: python -m pytest -q -p no:cacheprovider
+        run: |
+          args=("$SUITE_PATH")
+          if [[ "$SUITE_ID" == baseline ]]; then
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016)
+          elif [[ "$SUITE_ID" == 004-grants ]]; then
+            args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
+          elif [[ "$SUITE_ID" == 010 ]]; then
+            args+=(tests/integration_009_010)
+          elif [[ "$SUITE_ID" == 012 ]]; then
+            args+=(tests/integration_011_012)
+          elif [[ "$SUITE_ID" == 014 ]]; then
+            args+=(tests/integration_013_014)
+          elif [[ "$SUITE_ID" == 016 ]]; then
+            args+=(tests/integration_015_016)
+          fi
+          # The feature suites include the Alembic upgrade, downgrade and re-upgrade tests.
+          python -m pytest -q -p no:cacheprovider "${args[@]}"
 
       - name: Build production container
+        if: matrix.suite.id == 'baseline'
         run: docker build --pull -t clinic-ai-customer-service:${{ github.sha }} .
 
 
   frontend:
     name: Frontend build and browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
@@ -88,9 +270,40 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - name: Type-check and build the production frontend
+        run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:ui
+      - name: Run Playwright application tests
+        run: npm run test:ui -- --forbid-only
+      - name: Run Playwright workplace grants tests
+        run: npx playwright test --config=playwright.workplace.config.ts --forbid-only
+      - name: Run Playwright clinic directory verification tests
+        run: npx playwright test --config=playwright.directory.config.ts --forbid-only
+      - name: Run Playwright provider discovery tests
+        run: npx playwright test --config=playwright.discovery.config.ts --forbid-only
+      - name: Run Playwright doctor inventory tests
+        run: npx playwright test --config=playwright.scheduling.config.ts --forbid-only
+      - name: Run Playwright booking authority tests
+        run: npx playwright test --config=playwright.booking.config.ts --forbid-only
+      - name: Run Playwright patient visits self-service tests
+        run: npx playwright test --config=playwright.patient-portal.config.ts --forbid-only
+      - name: Run Playwright privacy rights tests
+        run: npx playwright test --config=playwright.privacy.config.ts --forbid-only
+      - name: Run Playwright clinic shift operations tests
+        run: npx playwright test --config=playwright.shift.config.ts --forbid-only
+      - name: Run Playwright support governance tests
+        run: npx playwright test --config=playwright.support.config.ts --forbid-only
+      - name: Run Playwright grounded clinic reception tests
+        run: npx playwright test --config=playwright.assistant.config.ts --forbid-only
+      - name: Run Playwright queue updates tests
+        run: npx playwright test --config=playwright.queue.config.ts --forbid-only
+      - name: Run Playwright sandbox checkout, refund and daily reconciliation tests
+        run: npx playwright test --config=playwright.finance.config.ts --forbid-only
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: application-browser-failures
+          path: frontend/test-results/
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -105,6 +318,71 @@ jobs:
       - name: Build frontend container
         run: docker build -t caredesk-frontend:ci .
 
+  bilingual-shell:
+    name: Synthetic bilingual shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify non-empty disjoint test discovery
+        run: |
+          node -e '
+            const { execSync } = require("node:child_process");
+            const files = (cmd) => new Set(
+              execSync(cmd, { encoding: "utf8" })
+                .split(/\r?\n/)
+                .map((line) => line.match(/([^\s:[\]]+\.spec\.ts):\d+:\d+/)?.[1]?.replace(/\\/g, "/"))
+                .filter(Boolean)
+            );
+            const ui = files("npm run test:ui -- --list");
+            const shell = files("npm run test:shell -- --list");
+            const perf = files("npm run test:shell:perf -- --list");
+            const workplace = files("npx playwright test --config=playwright.workplace.config.ts --list");
+            const directory = files("npx playwright test --config=playwright.directory.config.ts --list");
+            const discovery = files("npx playwright test --config=playwright.discovery.config.ts --list");
+            const schedule = files("npx playwright test --config=playwright.scheduling.config.ts --list");
+            const booking = files("npx playwright test --config=playwright.booking.config.ts --list");
+            const portal = files("npx playwright test --config=playwright.patient-portal.config.ts --list");
+            const privacy = files("npx playwright test --config=playwright.privacy.config.ts --list");
+            const shift = files("npx playwright test --config=playwright.shift.config.ts --list");
+            const support = files("npx playwright test --config=playwright.support.config.ts --list");
+            const assistant = files("npx playwright test --config=playwright.assistant.config.ts --list");
+            const queue = files("npx playwright test --config=playwright.queue.config.ts --list");
+            const finance = files("npx playwright test --config=playwright.finance.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance };
+            const seen = new Set();
+            for (const [name, cases] of Object.entries(suites)) {
+              if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);
+              for (const item of cases) {
+                if (seen.has(item)) throw new Error(`Overlapping spec: ${item}`);
+                seen.add(item);
+              }
+            }
+            console.log(Object.fromEntries(Object.entries(suites).map(([name, cases]) => [name, cases.size])));
+          '
+      - name: Check bilingual gallery, accessibility and visual baselines
+        env:
+          CAREDESK_SHELL_STRICT_SNAPSHOTS: ${{ hashFiles('frontend/shell-tests/snapshots/chromium/**/*.png') != '' && '1' || '0' }}
+        run: npm run test:shell -- --forbid-only --update-snapshots=none
+      - name: Measure cold mobile gallery performance
+        run: npm run test:shell:perf -- --forbid-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilingual-shell-browser-evidence
+          path: |
+            frontend/test-results/shell/
+            frontend/test-results/shell-perf/
 
   staging:
     name: Isolated synthetic staging and recovery

@@ -1,0 +1,656 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Grounded Clinic Reception API (Feature 014 · AI-01 + AI-02)
+  version: 0.1.0
+  description: >-
+    Default-off (AI_RECEPTIONIST_ENABLED=true) clinic-scoped AI receptionist governance,
+    approved knowledge publication/withdrawal, grounded bilingual patient conversations,
+    bound booking/cancel/reschedule proposal decisions delegating to Feature 009 BookingService,
+    and durable staffed handoffs delegating to Feature 013 / canonical support_tickets.
+servers:
+  - url: /api/v1
+paths:
+  /clinics/{clinic_id}/receptionist:
+    get:
+      summary: Read active and versioned clinic receptionist settings (C07)
+      operationId: getReceptionistConfig
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - name: branch_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Active receptionist configuration and revision history
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+    put:
+      summary: Save a new approved version of clinic receptionist settings (C07)
+      operationId: updateReceptionistConfig
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: If-Match
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReceptionistConfigRequest'
+      responses:
+        '200':
+          description: Approved receptionist configuration saved
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '409':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '412':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/receptionist/preview:
+    post:
+      summary: Run a private staff test query against approved clinic knowledge without creating patient records (C07)
+      operationId: previewReceptionistReply
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                locale:
+                  type: string
+                  enum: [ar-EG, en-EG]
+                branch_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+      responses:
+        '200':
+          description: Grounded preview result with citations and live fee/slot read-back
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/knowledge:
+    get:
+      summary: List clinic knowledge bases and versioned documents (C08)
+      operationId: listKnowledgeDocuments
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - name: branch_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, withdrawn, rejected]
+        - name: locale
+          in: query
+          schema:
+            type: string
+            enum: [ar-EG, en-EG]
+      responses:
+        '200':
+          description: Knowledge bases, documents, scan findings and chunk indexing state
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+    post:
+      summary: Draft a clinic knowledge document for independent approval (C08)
+      operationId: draftKnowledgeDocument
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftKnowledgeDocumentRequest'
+      responses:
+        '201':
+          description: Draft knowledge document stored with automated safety scan findings
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/knowledge/{document_id}/publish:
+    post:
+      summary: Independently approve, index and atomically publish a knowledge revision (C08)
+      operationId: publishKnowledgeDocument
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [review_note]
+              properties:
+                review_note:
+                  type: string
+                  minLength: 3
+                  maxLength: 300
+      responses:
+        '200':
+          description: Document published, chunks indexed, active revision flipped atomically
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '409':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '412':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/knowledge/{document_id}/withdraw:
+    post:
+      summary: Immediately withdraw a published knowledge document and purge derived chunks (C08)
+      operationId: withdrawKnowledgeDocument
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 300
+      responses:
+        '200':
+          description: Document withdrawn and all derived chunks purged
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '412':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /me/conversations:
+    get:
+      summary: List authenticated patient conversations across clinics with explicit clinic scope (P10)
+      operationId: listMyConversations
+      parameters:
+        - name: clinic_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Scoped list of own conversations
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/conversations:
+    get:
+      summary: List own conversations for a specific clinic (P10)
+      operationId: listClinicConversations
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Clinic-scoped list of own conversations
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+    post:
+      summary: Start a fresh clinic-bound conversation and invalidate any prior clinic pending actions (P09/P10)
+      operationId: createConversation
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                branch_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                locale:
+                  type: string
+                  enum: [ar-EG, en-EG]
+                title:
+                  type: string
+                  maxLength: 160
+      responses:
+        '201':
+          description: Fresh clinic-bound conversation created; prior clinic proposals invalidated
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/conversations/{conversation_id}:
+    get:
+      summary: Retrieve own clinic-bound conversation transcript and active pending proposal (P09)
+      operationId: getConversation
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Conversation details, messages, active pending action and fallback links
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+    delete:
+      summary: Delete own conversation history and purge derived messages/pending actions (P10)
+      operationId: deleteConversation
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '204':
+          description: Own conversation permanently deleted
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/conversations/{conversation_id}/messages:
+    post:
+      summary: Send a patient message through the deterministic grounded supervisor (P09)
+      operationId: sendConversationMessage
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Verified grounded response, citations, optional staged pending proposal or handoff receipt
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '409':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '412':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/branches/{branch_id}/actions/{action_id}/decision:
+    post:
+      summary: Explicitly confirm or decline a displayed bound pending action via Feature 009 BookingService (P09)
+      operationId: decidePendingAction
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: action_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, conversation_version]
+              properties:
+                decision:
+                  type: string
+                  enum: [confirm, decline]
+                conversation_version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Action confirmed (with real Feature 009 booking receipt) or declined
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '409':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '410':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '412':
+          $ref: '#/components/responses/ErrorEnvelope'
+  /clinics/{clinic_id}/conversations/{conversation_id}/handoff:
+    post:
+      summary: Create a durable clinic-scoped staff handoff ticket and invalidate pending proposals (P09)
+      operationId: requestConversationHandoff
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [summary]
+              properties:
+                summary:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                branch_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                trigger:
+                  type: string
+                  enum: [human_requested, complaint_requested, urgent_safety, unresolved_question]
+      responses:
+        '201':
+          description: Durable support ticket persisted and conversation handed off
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '409':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '503':
+          description: Durable persistence failed; zero case number returned, approved clinic fallback contact supplied
+  /clinics/{clinic_id}/handoffs:
+    get:
+      summary: List clinic-scoped staff handoff cases (R05)
+      operationId: listClinicHandoffs
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - name: branch_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, acknowledged, resolved, cancelled]
+      responses:
+        '200':
+          description: Scoped clinic handoff queue
+        '401':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/ErrorEnvelope'
+components:
+  parameters:
+    ClinicId:
+      name: clinic_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BranchId:
+      name: branch_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,128}$'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+  schemas:
+    UpdateReceptionistConfigRequest:
+      type: object
+      additionalProperties: false
+      required: [languages, handoff_target, enabled]
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        languages:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [ar-EG, en-EG]
+        policy:
+          type: object
+          additionalProperties: false
+          properties:
+            greeting_ar:
+              type: string
+              maxLength: 300
+            greeting_en:
+              type: string
+              maxLength: 300
+            support_hours:
+              type: string
+              maxLength: 160
+            tone:
+              type: string
+              enum: [warm_formal, concise_neutral]
+            fallback_phone:
+              type: string
+              maxLength: 40
+            proposals_enabled:
+              type: boolean
+            spend_ceiling_micros:
+              type: integer
+              minimum: 0
+              maximum: 1000000000
+        model_key:
+          type: string
+          enum: [deterministic-only, gemini-2.5-flash-lite, gemini-3.5-flash-lite]
+        handoff_target:
+          type: string
+          minLength: 2
+          maxLength: 120
+        enabled:
+          type: boolean
+    DraftKnowledgeDocumentRequest:
+      type: object
+      additionalProperties: false
+      required: [source_key, title, locale, content]
+      properties:
+        source_key:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9._-]{1,63}$'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 160
+        locale:
+          type: string
+          enum: [ar-EG, en-EG]
+        content:
+          type: string
+          minLength: 10
+          maxLength: 8000
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        audience:
+          type: string
+          enum: [patient, public]
+        valid_from:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        file_id:
+          type: string
+          format: uuid
+          nullable: true
+    SendMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [body, client_ref]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        client_ref:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{1,64}$'
+        locale:
+          type: string
+          enum: [ar-EG, en-EG]
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        selected_doctor_id:
+          type: string
+          format: uuid
+          nullable: true
+        selected_slot_id:
+          type: string
+          format: uuid
+          nullable: true
+        selected_appointment_id:
+          type: string
+          format: uuid
+          nullable: true
+        sort_preference:
+          type: string
+          enum: [relevance, price, earliest]
+        bound_action_id:
+          type: string
+          format: uuid
+          nullable: true
+  responses:
+    ErrorEnvelope:
+      description: Safe localized error envelope with request_id
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, request_id]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              request_id:
+                type: string

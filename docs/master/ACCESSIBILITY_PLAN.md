@@ -1,0 +1,24 @@
+# WCAG 2.2 AA delivery and verification
+
+Target [WCAG 2.2](https://www.w3.org/TR/WCAG22/) levels A and AA across complete journeys and third-party steps. This checklist prioritizes known risks. Maintain an applicability record for every criterion per release. It is not a conformance claim.
+
+| Concern and example criteria | Required implementation behavior | Proof |
+|---|---|---|
+| Structure, labels and alternatives 1.1.1, 1.3.1–5, 2.4.1–2, 2.4.6 | Skip to content, unique title, one clear page heading, ordered landmarks and lists. Decorative icons hidden, meaningful name for every action. Table header associations and alternative list for maps. | Navigate by headings and regions. Confirm every doctor, branch and fee reads together. |
+| Contrast and resizing 1.4.1, 1.4.3–4, 1.4.10–13 | Normal text ≥4.5:1, qualifying large text ≥3:1, meaningful graphics and active boundaries ≥3:1. Avoid color-only signals. Support 200% text and 320px reflow, custom spacing and forced colors. | Sample computed colors in each state. Test 400% zoom at 1280px. Provide a linear agenda for two-dimensional calendars. |
+| Input and focus 2.1.1–2, 2.1.4, 2.4.3, 2.4.7, 2.4.11, 2.5.3, 2.5.7–8 | Logical DOM order and visible focus above sticky bars. No drag-only changes or global letter shortcuts. Use visible label in accessible name. Minimum product target 44×44 CSS px for touch, desktop 36px for compact controls, check WCAG 24px minimum or valid exceptions independently. | Keyboard only through every path, pointer cancellation, touch and speech-input activation. Menus close with Escape, background inert in modals, focus returns. |
+| Forms and authentication 3.3.1–4, 3.3.7–8 | Persistent labels, autocomplete, paste and password managers. No memory puzzle. Describe each error, focus linked summary, retain safe fields and provide review/correction before commitment. | Try repeated invalid contact, missing verification, changed quote, invalid code and revoked family consent. Verify no duplicate entry or hidden failure. |
+| Time, motion and live updates 2.2.1–2, 2.3.1, 4.1.3 | Warn before session/hold expiry and support time adjustment where possible. For fixed scarce-inventory limits document necessity and provide untimed browsing, revalidation and assisted booking. Pause live display with explicit freshness warning. No flashing. Honor reduced motion. | Test expiry on review and stale reconnect. Announce important changes once, avoid per-second speech, do not move selection. |
+| Language, consistency and semantics 3.1.1–2, 3.2.1–4, 3.2.6, 4.1.2 | Correct language tags and direction, stable Help location, keyboard state mirrored in names and values. No submission on focus or unannounced route change. | Switch languages mid-flow. Check orientation changes, busy status, route heading focus and predictable back behavior. |
+
+## High-risk patterns
+
+- Offer chronological date buttons plus slot radio groups as a baseline. If using a month grid, follow the [WAI date picker example](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/) and test with actual assistive technology. One tabbable day, arrows by visual day and week, Home/End within week, Page Up/Down by month, Enter selects and Escape restores. Announce month once, today, selected date, unavailability and branch zone. Never replace a chosen slot without confirmation.
+- Chat uses a named log with sender, language and new-turn announcements. Preserve reading position, provide “Jump to latest” and “Book directly”. Queue uses short status updates and manual refresh. Destructive dialogs focus Cancel first. Give reasons when actions are unavailable.
+- Charts include text summaries and scoped data tables with units. Receipts provide accessible HTML alongside downloads. Future voice input must offer text equivalents, explicit recording state, transcript correction and independent text completion.
+
+## Release process
+
+Design annotates focus order, heading hierarchy, error placement and announcements before build. Engineering tests component states plus automated rule scans in both languages on every changed route. QA completes manual keyboard, zoom, reduced-motion, forced-colors and screen-reader runs on NVDA with Firefox or Chrome, iOS VoiceOver with Safari and Android TalkBack with Chrome. Include disabled users in patient and receptionist trials.
+
+Record build, locale, viewport, browser/AT versions, scenario, expected and observed speech, criterion, severity, owner and retest evidence with synthetic records. Block release on unresolved A/AA failures in scope or any inaccessible booking, cancellation, sign-in or check-in path. Zero automated serious or critical findings is necessary and insufficient alone. Recheck third-party payment, map and challenge widgets before enabling each one.

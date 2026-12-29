@@ -1,0 +1,63 @@
+# CareDesk session handoff
+
+**2026-12-30 · local synthetic verification**
+
+## Integration 015 and 016
+
+`chore/integrate-015-016` starts at `chore/integrate-013-014` (`df9c40c`). It completes Feature `015` task `T014` (`7142332` on `feature/015-deliver-queue-updates`), merges Feature `015` (`db58f5a`) and Feature `016` (`852a9d6`), deterministically pins `014_reconcile_clinic_payments.down_revision = "013_deliver_queue_updates"`, and adds the combined PostgreSQL 16 integration suite under `tests/integration_015_016/`.
+
+- **Single linear Alembic head:** `014_reconcile_clinic_payments → 013_deliver_queue_updates → 012_ground_clinic_reception`. Empty disposable databases complete `014 → 013 → 012 → 014` cleanly; guarded downgrades refuse execution when committed `015` or `016` evidence exists.
+- **Feature 015 (`T014` completed):** `QueueEventWorker` (`clinic_platform/messaging/worker.py`) leases ready/expired-lease `outbox_events` via `FOR UPDATE SKIP LOCKED` under the restricted runtime role, automatically matches released slots on `appointment.cancelled` / `expired` / `rescheduled`, suppresses obsolete queued reminders, records deduplicated outcomes in forced-RLS `inbox_events` (rejecting digest mismatches with `409`), supports staff-scoped outbox replay (`POST B/queue-outbox/{event_id}/replay`), and adds opaque scoped stream cursors (`GET B/queue/events?cursor=...` returning `snapshot`, `delta`, `snapshot_reload` on retention gap, `422` on malformed cursor, and `404` on foreign-branch cursor).
+- **Feature 016 integrated alongside 015:** Sandbox hosted checkout (`SANDBOX_PAYMENTS_ENABLED=true`, >=32-char `SANDBOX_PAYMENTS_SIGNING_SECRET`), HMAC-verified callbacks, durable `billing_inbox_events` deduplication, bounded electronic refunds with independent fresh-MFA approval, and daily EGP electronic settlement run cleanly alongside Feature 015 waitlists, queue updates, and outbox processing.
+- **Default-off isolation preserved:** Backend flags (`QUEUE_UPDATES_ENABLED`, `SANDBOX_PAYMENTS_ENABLED`) and frontend flags (`VITE_QUEUE_UPDATES_ENABLED`, `VITE_SANDBOX_PAYMENTS_ENABLED`) remain default-off. Disabling either flag isolates its routes (`404`) and omits its lazy chunks (`0` chunks) without affecting booking, shift, support, or the peer feature.
+
+### Verification (`chore/integrate-015-016`)
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL 16 Features `012`–`016` + `integration_013_014` + `integration_015_016` | **62 passed, 0 failed, 0 skipped** (`015`: 11/11 incl. `T014`; `016`: 13/13; `integration_015_016`: 3/3; `012`–`014` + `integration_013_014`: 35/35). |
+| Migration & rollback | Single head `014_reconcile_clinic_payments`, forced RLS & denied direct runtime reads across all 015 (`6` tables) and 016 (`4` tables), clean `014 → 013 → 012 → 014` round-trip, and guarded downgrade refusal on non-empty evidence. |
+| Compile & YAML validation | `compileall` (`main.py`, `clinic_platform`, `migrations`) passed; `.github/workflows/ci.yml` (`17` suites) and `queue-updates.openapi.yml` (`13` paths) valid YAML. |
+| Frontend TypeScript & Vite builds | Default-off build: `0` `QueueUpdates-*` and `0` `Finance-*` chunks. Opt-in build: both lazy bundles emitted cleanly (`0` TS errors). |
+| Disjoint Playwright discovery | `DISJOINT_15_OK` across all 15 suites (`ui`, `shell`, `perf`, `workplace`, `directory`, `discovery`, `schedule`, `booking`, `portal`, `privacy`, `shift`, `support`, `assistant`, `queue`, `finance`). |
+| Playwright on Microsoft Edge | **19 passed, 0 failed** (`queue`: 4/4, `finance`: 3/3, `shift`: 3/3, `support`: 3/3, `assistant`: 3/3, `patient-portal`: 3/3). |
+
+### Open human & release gates
+
+Human acceptance, independent two-reviewer walkthroughs, native Egyptian Arabic review, Risk Register decisions (`D03`/`D04`/`D05`/`D07`), staffed rehearsals, and the Feature 024 pilot gate remain explicitly **OPEN** in [015 review](specs/015-deliver-queue-updates/review.md) and [016 review](specs/016-reconcile-clinic-payments/review.md). Features `017`–`024` remain unstarted.
+
+---
+
+## Integration 013 and 014
+
+`chore/integrate-013-014` starts at `chore/integrate-011-012` (`59b972c`). It fast-forwards to 013 (`2d7b782`) and merges 014 (`09d0826`) in `848c4d1`. The integration branch contains `16640f1` for the published clinic picker and direct fallback fixes and `bde6d40` for regression coverage.
+
+- Alembic has one head at `012_ground_clinic_reception`. Revision 012 explicitly depends on `011_govern_support_cases`. A downgrade to 011 preserves support evidence. Empty databases complete `012 → 011 → 010 → 012`. The downgrade guard refuses removal of committed receptionist evidence.
+- The receptionist reads the published bilingual clinic directory. It offers direct booking and support links and preserves the active conversation on language switch. With both features enabled, `/work/handoffs` belongs to support governance and `/work/assistant/handoffs` opens the assistant queue.
+- Backend switches remain default-off. Set `SUPPORT_GOVERNANCE_ENABLED=true` or `AI_RECEPTIONIST_ENABLED=true` only in an authorized test environment with their existing booking or patient-portal prerequisites. The receptionist clinic picker uses the provider directory when `PROVIDER_DISCOVERY_ENABLED` and `VITE_PROVIDER_DISCOVERY_ENABLED` are enabled. The separate frontend switches are `VITE_SUPPORT_GOVERNANCE_ENABLED` and `VITE_AI_RECEPTIONIST_ENABLED`.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL 16 Features 006–014 plus integration 009/010, 011/012 and 013/014 | 95 passed, 0 failed, 0 skipped. Two existing Starlette/Pydantic warnings. |
+| Migration and rollback, included in the PostgreSQL suite | Single head, forced RLS and denied direct runtime reads, clean round trip, retained support audit and guarded downgrade. |
+| Frontend TypeScript and Vite | Both builds passed. The default-off build contained zero 013/014 feature chunks. Both lazy bundles appeared in the opt-in build. |
+| Playwright on Edge | 18 UI regression tests and one live browser-to-PostgreSQL journey passed. |
+
+The live journey uses a synthetic patient session and the deterministic receptionist adapter. It selects a published clinic, discovers a doctor and available time, confirms a booking through the booking authority, and records a support case. A separate staff session acknowledges the case. The API journey also verifies that Feature 013 can read the durable case.
+
+Run the live browser journey from the repository root with `& .\tests\integration_013_014\run-browser.ps1` under PowerShell 5.1. It uses the existing disposable `caredesk-003-tests` network and `caredesk-001-test-runner:latest` image, Microsoft Edge, and the frontend's installed dependencies. The fixture creates a unique schema and restricted runtime role and removes its synthetic session on exit.
+
+The live screenshots are saved locally under `frontend/test-results/reception-integration`.
+
+- [Doctor and availability](frontend/test-results/reception-integration/reception-journey-publishe-3d909-receipt-and-staffed-handoff/01-doctor-availability-en.png)
+- [Booking receipt](frontend/test-results/reception-integration/reception-journey-publishe-3d909-receipt-and-staffed-handoff/02-booking-receipt-en.png)
+- [Support receipt in Arabic RTL](frontend/test-results/reception-integration/reception-journey-publishe-3d909-receipt-and-staffed-handoff/03-persisted-handoff-ar.png)
+- [Staff acknowledgment](frontend/test-results/reception-integration/reception-journey-publishe-3d909-receipt-and-staffed-handoff/04-staff-acknowledgement-en.png)
+
+### Rollback and acceptance
+
+Disable the relevant backend switches and rebuild with the corresponding frontend switches disabled. Preserve committed visits, cases and audits. Use the guarded schema downgrade only on a validated empty disposable target.
+
+The human review requirements remain open in [013 review](specs/013-govern-support-cases/review.md) and [014 review](specs/014-ground-clinic-reception/review.md). This includes independent reviewers, native Egyptian Arabic review, clinical wording sign-off, the sealed provider evaluation and staffed rehearsal.

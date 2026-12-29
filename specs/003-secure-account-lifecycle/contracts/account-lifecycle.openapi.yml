@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Secure Account Lifecycle API
+  version: 1.0.0-draft
+  description: >-
+    Default-off Feature 003 (IAM-01) AUTH and ME operations behind
+    ACCOUNT_LIFECYCLE_ENABLED. Audience-bound HttpOnly cookie sessions with CSRF
+    and Origin protection, single-use recovery, optional patient MFA and mandatory
+    privileged step-up.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/v1/auth/register:
+    post:
+      operationId: registerPatient
+      summary: Self-register a patient account immediately without staff review
+      responses:
+        "201": { description: Active patient account and rotated session created }
+        "409": { description: Normalized email already exists }
+        "422": { description: Validation error or forbidden privilege field }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/login:
+    post:
+      operationId: loginAccount
+      summary: Authenticate an account and establish a rotated audience-bound session or MFA challenge
+      responses:
+        "200": { description: Authenticated session established }
+        "202": { description: Second-factor verification challenge issued }
+        "401": { description: Invalid credentials }
+        "403": { description: Unresolved legacy account awaiting review or suspended }
+        "422": { description: Validation error }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/logout:
+    post:
+      operationId: logoutSession
+      summary: Revoke current audience-bound session
+      responses:
+        "204": { description: Current session revoked and cookie cleared }
+        "401": { description: Missing, expired or revoked session }
+        "403": { description: CSRF or Origin verification failed }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/reset/request:
+    post:
+      operationId: requestPasswordReset
+      summary: Issue neutral recovery acknowledgement for known and unknown emails
+      responses:
+        "202": { description: Neutral acknowledgement accepted }
+        "422": { description: Validation error }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Delivery provider or required audit unavailable }
+  /api/v1/auth/reset/confirm:
+    post:
+      operationId: confirmPasswordReset
+      summary: Consume single-use recovery token atomically, bump auth_version and revoke all sessions
+      responses:
+        "200": { description: Password reset and prior sessions revoked }
+        "401": { description: Invalid recovery proof }
+        "410": { description: Recovery proof already used, expired or attempt-exhausted }
+        "422": { description: Validation error }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/mfa/enrol:
+    post:
+      operationId: enrolMfaFactor
+      summary: Start MFA factor enrolment (requires verification before activation)
+      responses:
+        "201": { description: Pending MFA factor and one-time recovery codes provisioned }
+        "401": { description: Unauthenticated session }
+        "403": { description: CSRF/Origin failure or denied operation }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/mfa/verify:
+    post:
+      operationId: verifyMfaChallenge
+      summary: Confirm enrolment or complete audience-bound MFA step-up with session rotation
+      responses:
+        "200": { description: MFA verified and rotated session issued with fresh mfa_at }
+        "401": { description: Invalid code or challenge }
+        "403": { description: Cross-audience mismatch or CSRF/Origin failure }
+        "410": { description: Expired, used or exhausted challenge }
+        "422": { description: Validation error }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/mfa/recover:
+    post:
+      operationId: recoverMfaFactor
+      summary: Recover lost second factor with single-use enrolled recovery code under matching audience
+      responses:
+        "200": { description: Recovery code consumed and rotated elevated session issued }
+        "401": { description: Invalid credentials or recovery code }
+        "403": { description: Audience mismatch or CSRF/Origin failure }
+        "410": { description: Recovery code already used or expired }
+        "429": { description: Shared throttle limit reached }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/auth/elevated/verify:
+    post:
+      operationId: verifyElevatedAction
+      summary: Verify privileged audience and recent MFA step-up for elevated operations
+      responses:
+        "200": { description: Privileged elevated authority verified }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "403": { description: Patient session forbidden or privileged second factor required }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/me:
+    get:
+      operationId: getMyProfile
+      summary: Read own authenticated identity and patient profile
+      responses:
+        "200": { description: Own safe profile projection with ETag and no-store }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "503": { description: Service or required audit unavailable }
+    patch:
+      operationId: updateMyProfile
+      summary: Update own allowlisted profile fields with If-Match optimistic concurrency
+      responses:
+        "200": { description: Own profile updated }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "403": { description: CSRF or Origin failure }
+        "412": { description: Stale If-Match revision }
+        "422": { description: Invalid field or forbidden role/status/audience field }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/me/password:
+    post:
+      operationId: changeMyPassword
+      summary: Change own password, rotate current session and revoke other devices
+      responses:
+        "200": { description: Password updated and sibling device sessions revoked }
+        "401": { description: Unauthenticated or incorrect current password }
+        "403": { description: CSRF or Origin failure }
+        "422": { description: Invalid password }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/me/sessions:
+    get:
+      operationId: listMySessions
+      summary: List own masked device sessions
+      responses:
+        "200": { description: Masked own device session list }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/me/sessions/{session_id}:
+    delete:
+      operationId: revokeMySession
+      summary: Revoke a single own device session
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Own device session revoked }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "403": { description: CSRF or Origin failure }
+        "404": { description: Missing or foreign session (indistinguishable) }
+        "503": { description: Service or required audit unavailable }
+  /api/v1/me/factors/{factor_id}:
+    delete:
+      operationId: removeMyFactor
+      summary: Revoke an enrolled MFA factor and destroy its secret material
+      parameters:
+        - name: factor_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Factor revoked and secret destroyed }
+        "401": { description: Unauthenticated, expired or revoked session }
+        "403": { description: CSRF/Origin failure or privileged step-up required }
+        "404": { description: Missing or foreign factor (indistinguishable) }
+        "503": { description: Service or required audit unavailable }
+components:
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error, request_id]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+        request_id: { type: string }
