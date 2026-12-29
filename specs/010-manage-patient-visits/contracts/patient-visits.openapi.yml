@@ -1,0 +1,107 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Patient Self-Service Visits & Support API (Feature 010 — PAT-01)
+  version: 0.1.0
+  description: Default-off patient self-service endpoints for scoped visit history/dashboard and direct P13 support intake (013 fixture boundary), composing Feature 003 (/me, /auth/*) and Feature 009 (booking authority, /visits/{id}, /operations/lookup).
+paths:
+  /api/v1/me/appointments:
+    get:
+      summary: List authenticated patient's own upcoming and past appointments across verified clinics
+      parameters:
+        - name: bucket
+          in: query
+          schema: { type: string, enum: [upcoming, past, all], default: upcoming }
+        - name: clinic_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [held, confirmed, checked_in, in_service, completed, cancelled, expired, no_show, rescheduled]
+        - name: from_date
+          in: query
+          schema: { type: string, format: date }
+        - name: to_date
+          in: query
+          schema: { type: string, format: date }
+        - name: cursor
+          in: query
+          schema: { type: string, maxLength: 512 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Scoped verified self visit summaries with opaque cursor }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience denied }
+        '422': { description: Invalid filter or cursor }
+        '503': { description: Service unavailable }
+  /api/v1/tickets:
+    get:
+      summary: List authenticated patient's own support tickets (P13 / 013 fixture boundary)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, acknowledged, resolved, cancelled] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Authenticated patient's support tickets }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience denied }
+    post:
+      summary: Open a direct patient support ticket (works without AI assistant)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Ticket created with explicit system acknowledgment }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '403': { description: Non-patient audience or CSRF denied }
+        '404': { description: Referenced clinic/branch/appointment missing or foreign }
+        '409': { description: Idempotency key reused with mismatched payload }
+        '422': { description: Validation error }
+  /api/v1/tickets/{ticket_id}:
+    get:
+      summary: Read authenticated patient's own support ticket and append-only timeline
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+      responses:
+        '200': { description: Support ticket with ETag revision and replies }
+        '401': { description: Unauthorized }
+        '404': { description: Missing or owned by another user }
+  /api/v1/tickets/{ticket_id}/replies:
+    post:
+      summary: Append a patient reply to an open support ticket
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Reply appended and ticket version incremented }
+        '200': { description: Authorized idempotent replay }
+        '401': { description: Unauthorized }
+        '404': { description: Missing or foreign ticket }
+        '409': { description: Ticket already closed or idempotency mismatch }
+        '412': { description: Stale revision }
+        '422': { description: Validation error }
+  /api/v1/tickets/{ticket_id}/close:
+    post:
+      summary: Cancel/close an open support ticket before resolution
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Ticket cancelled and closed }
+        '401': { description: Unauthorized }
+        '404': { description: Missing or foreign ticket }
+        '409': { description: Ticket already closed or idempotency mismatch }
+        '412': { description: Stale revision }
+components:
+  parameters:
+    TicketId: { name: ticket_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' } }
+    IfMatch: { name: If-Match, in: header, required: true, schema: { type: string } }

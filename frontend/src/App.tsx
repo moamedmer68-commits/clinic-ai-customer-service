@@ -43,9 +43,16 @@ const DoctorInventory = import.meta.env.VITE_DOCTOR_INVENTORY_ENABLED === "1"
   ? lazy(() => import("./features/scheduling/Scheduling")) : undefined;
 const BookingAuthority = import.meta.env.VITE_BOOKING_AUTHORITY_ENABLED === "1"
   ? lazy(() => import("./features/booking/Booking")) : undefined;
+const PatientPortal = import.meta.env.VITE_PATIENT_PORTAL_ENABLED === "1"
+  ? lazy(() => import("./features/patient-portal/PatientPortal")) : undefined;
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (PatientPortal && (["/me", "/me/visits", "/me/profile", "/me/help", "/me/sign-in", "/book/review"].includes(window.location.pathname)
+    || /^\/book\/[^/]+$/.test(window.location.pathname)
+    || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><PatientPortal /></Suspense>;
+  }
   if (BookingAuthority && (window.location.pathname === "/book/review"
     || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
     return <Suspense fallback={null}><BookingAuthority /></Suspense>;

@@ -133,6 +133,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     booking_authority_enabled = doctor_inventory_enabled and (
         os.getenv("BOOKING_AUTHORITY_ENABLED", "").strip().lower() == "true"
     )
+    patient_portal_enabled = booking_authority_enabled and (
+        os.getenv("PATIENT_PORTAL_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -175,6 +178,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.booking.service import BookingService
 
         redact_booking_access_logs()
+    if patient_portal_enabled:
+        from clinic_platform.patient_portal.routes import (
+            redact_patient_portal_access_logs,
+            router as patient_portal_router,
+        )
+        from clinic_platform.patient_portal.service import PatientPortalService
+
+        redact_patient_portal_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -229,6 +240,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.booking_authority = (
             BookingService(account.engine, account.trusted_origins)
             if booking_authority_enabled and account is not None else None
+        )
+        app.state.patient_portal = (
+            PatientPortalService(account.engine, account.trusted_origins)
+            if patient_portal_enabled and account is not None else None
         )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
@@ -338,6 +353,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(schedule_router)
     if booking_authority_enabled:
         api.include_router(booking_router)
+    if patient_portal_enabled:
+        api.include_router(patient_portal_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

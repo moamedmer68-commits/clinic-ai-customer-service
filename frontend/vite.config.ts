@@ -5,6 +5,7 @@ const patientPath = /^\/api\/(patients\/(register|login|me|me\/export|me\/sessio
 const publicDirectoryPath = /^\/api\/v1\/directory\/(?:(?:doctors|clinics)(?:\/[a-z0-9-]{1,80})?|specializations|areas|governorates)$/;
 const schedulingPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me\/workplaces|clinics\/[^/]+\/branches\/[^/]+\/(?:hours|slots|exceptions(?:\/(?:preview|[^/]+(?:\/reopen)?))?))$/;
 const bookingPath = /^\/api\/v1\/(?:operations\/lookup|visits\/[^/]+|clinics\/[^/]+\/branches\/[^/]+\/(?:patients|holds|slots|appointments(?:\/[^/]+(?:\/(?:confirm|cancel|reschedule))?)?))$/;
+const patientPortalPath = /^\/api\/v1\/(?:auth\/(?:register|login|logout)|me(?:\/appointments)?|tickets(?:\/[^/]+(?:\/(?:replies|close))?)?|operations\/lookup|visits\/[^/]+|clinics\/[^/]+\/branches\/[^/]+\/(?:holds|slots|appointments(?:\/[^/]+(?:\/(?:confirm|cancel|reschedule))?)?))$/;
 
 export default defineConfig(({ mode }) => {
   const gallery = mode === "shell" || process.env.VITE_CAREDESK_SHELL_GALLERY === "1";
@@ -13,6 +14,7 @@ export default defineConfig(({ mode }) => {
   const discovery = env.VITE_PROVIDER_DISCOVERY_ENABLED === "1";
   const scheduling = env.VITE_DOCTOR_INVENTORY_ENABLED === "1";
   const booking = env.VITE_BOOKING_AUTHORITY_ENABLED === "1";
+  const patientPortal = env.VITE_PATIENT_PORTAL_ENABLED === "1";
   return {
   plugins: [react()],
   define: gallery ? { "import.meta.env.VITE_CAREDESK_SHELL_GALLERY": JSON.stringify("1") } : undefined,
@@ -27,7 +29,8 @@ export default defineConfig(({ mode }) => {
           const directory = discovery && publicDirectoryPath.test(path);
           const allowedV1 = (workplace && /^\/api\/v1(?:\/|$)/.test(path))
             || (scheduling && schedulingPath.test(path))
-            || (booking && bookingPath.test(path));
+            || (booking && bookingPath.test(path))
+            || (patientPortal && patientPortalPath.test(path));
           if (!directory && !allowedV1 && !patientPath.test(path)) return false;
           delete request.headers["x-api-key"];
           delete request.headers["x-staff-review-key"];
@@ -43,7 +46,8 @@ export default defineConfig(({ mode }) => {
           if ((workplace && /^\/api\/v1(?:\/|$)/.test(path)) ||
               (discovery && publicDirectoryPath.test(clean)) ||
               (scheduling && schedulingPath.test(clean)) ||
-              (booking && bookingPath.test(clean))) return path;
+              (booking && bookingPath.test(clean)) ||
+              (patientPortal && patientPortalPath.test(clean))) return path;
           return path.replace(/^\/api/, "");
         },
       },
