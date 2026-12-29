@@ -136,6 +136,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     patient_portal_enabled = booking_authority_enabled and (
         os.getenv("PATIENT_PORTAL_ENABLED", "").strip().lower() == "true"
     )
+    privacy_rights_enabled = account_lifecycle_enabled and (
+        os.getenv("PRIVACY_RIGHTS_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -186,6 +189,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.patient_portal.service import PatientPortalService
 
         redact_patient_portal_access_logs()
+    if privacy_rights_enabled:
+        from clinic_platform.privacy.routes import (
+            redact_privacy_access_logs,
+            router as privacy_rights_router,
+        )
+        from clinic_platform.privacy.service import PrivacyService
+
+        redact_privacy_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -244,6 +255,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.patient_portal = (
             PatientPortalService(account.engine, account.trusted_origins)
             if patient_portal_enabled and account is not None else None
+        )
+        app.state.privacy_rights = (
+            PrivacyService(account.engine, account.trusted_origins)
+            if privacy_rights_enabled and account is not None else None
         )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
@@ -355,6 +370,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(booking_router)
     if patient_portal_enabled:
         api.include_router(patient_portal_router)
+    if privacy_rights_enabled:
+        api.include_router(privacy_rights_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
