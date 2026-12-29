@@ -1,0 +1,260 @@
+openapi: 3.1.0
+info:
+  title: CareDesk Feature 017 Local Discovery API
+  version: 1.0.0
+  description: >
+    Default-off local discovery extension (CAT-02) providing consent-gated ephemeral nearby
+    proximity search, manual governorate/area fallback, effective branch insurance directory,
+    conditional 021 published doctor reviews, and authorized branch management endpoints.
+servers:
+  - url: /api/v1
+paths:
+  /directory/nearby:
+    post:
+      summary: Ephemeral proximity search or manual governorate/area fallback
+      description: >
+        Accepts coordinates only when location_consent is true, computes Haversine distance
+        against approved published branch coordinates only, and discards coordinates immediately
+        without persistence in database, audit, cache, or logs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NearbyRequest'
+      responses:
+        '200':
+          description: Eligible verified practice cards with mode indicator and location_retained=false
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDiscoveryResponse'
+        '422':
+          description: Validation error, consent_required, or ratings_unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /directory/insurers:
+    get:
+      summary: List active approved insurance providers
+      responses:
+        '200':
+          description: Active approved insurers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Insurer'
+  /directory/local-doctors:
+    get:
+      summary: Filter verified doctors/branches by governorate, area, effective insurer, visit date, and conditional rating
+      parameters:
+        - name: governorate
+          in: query
+          schema: { type: string }
+        - name: area
+          in: query
+          schema: { type: string }
+        - name: insurance_code
+          in: query
+          schema: { type: string }
+        - name: visit_date
+          in: query
+          schema: { type: string, format: date }
+        - name: min_rating
+          in: query
+          schema: { type: number, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: Eligible verified practice cards
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDiscoveryResponse'
+        '422':
+          description: Validation error or ratings_unavailable when zero verified published reviews exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /directory/doctors/{doctor_id}/reviews:
+    get:
+      summary: Conditional 021 published reviews read for a published verified doctor
+      parameters:
+        - name: doctor_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Published reviews and verified aggregate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorReviewsResponse'
+        '404':
+          description: Missing or unpublished doctor (indistinguishable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /clinics/{clinic_id}/branches/{branch_id}/insurance:
+    post:
+      summary: Create or end a branch insurance acceptance period (requires directory.manage)
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-Match
+          in: header
+          required: false
+          description: Required quoted integer revision when ending an existing branch_insurance period
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchInsuranceRequest'
+      responses:
+        '200':
+          description: Existing period ended
+        '201':
+          description: Non-overlapping period created
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Missing directory.manage authority or non-staff audience
+        '404':
+          description: Missing or foreign clinic/branch
+        '409':
+          description: Overlapping branch/provider date period rejected
+        '412':
+          description: Stale If-Match revision
+        '422':
+          description: Validation error
+  /clinics/{clinic_id}/branches/{branch_id}/coordinates:
+    post:
+      summary: Update approved branch coordinates (requires directory.manage and If-Match)
+      parameters:
+        - name: clinic_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchCoordinatesRequest'
+      responses:
+        '200':
+          description: Approved branch coordinates updated
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Missing directory.manage authority
+        '404':
+          description: Missing or foreign clinic/branch
+        '412':
+          description: Stale If-Match revision
+        '422':
+          description: Paired null/range validation error
+components:
+  schemas:
+    NearbyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        location_consent: { type: boolean, default: false }
+        lat: { type: [number, 'null'], minimum: -90, maximum: 90 }
+        lon: { type: [number, 'null'], minimum: -180, maximum: 180 }
+        radius_km: { type: number, minimum: 0.5, maximum: 100, default: 10 }
+        governorate: { type: string }
+        area: { type: string }
+        insurance_code: { type: string }
+        visit_date: { type: [string, 'null'], format: date }
+        min_rating: { type: [number, 'null'], minimum: 1, maximum: 5 }
+    Insurer:
+      type: object
+      required: [code, name_ar, name_en]
+      properties:
+        code: { type: string }
+        name_ar: { type: string }
+        name_en: { type: string }
+    LocalDiscoveryResponse:
+      type: object
+      required: [mode, location_retained, ratings_available, visit_date, coverage_disclaimer, items]
+      properties:
+        mode: { type: string, enum: [nearby, manual_area] }
+        location_retained: { type: boolean, const: false }
+        ratings_available: { type: boolean }
+        visit_date: { type: string, format: date }
+        coverage_disclaimer: { type: string }
+        items:
+          type: array
+          items: { type: object }
+    DoctorReviewsResponse:
+      type: object
+      required: [doctor_id, ratings_available, published_count, average_stars, items]
+      properties:
+        doctor_id: { type: string, format: uuid }
+        ratings_available: { type: boolean }
+        published_count: { type: integer }
+        average_stars: { type: [number, 'null'] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, branch_id, stars, body, published_at]
+            properties:
+              id: { type: string, format: uuid }
+              branch_id: { type: string, format: uuid }
+              stars: { type: integer, minimum: 1, maximum: 5 }
+              body: { type: string }
+              published_at: { type: string, format: date-time }
+    BranchInsuranceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        branch_insurance_id: { type: [string, 'null'], format: uuid }
+        provider_code: { type: [string, 'null'] }
+        valid_from: { type: [string, 'null'], format: date }
+        valid_until: { type: [string, 'null'], format: date }
+        terms: { type: [string, 'null'] }
+    BranchCoordinatesRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        lat: { type: [number, string, 'null'] }
+        lon: { type: [number, string, 'null'] }
+    ErrorResponse:
+      type: object
+      required: [error, request_id]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+        request_id: { type: string }

@@ -2,7 +2,7 @@ import type { Locale } from "../../ui/locale/messages";
 
 const en = {
   skip: "Skip to content", navigation: "Find care", home: "Find a doctor", specialties: "Specialties",
-  clinics: "Clinics", language: "العربية", search: "Search", searchHeading: "Find verified doctors",
+  clinics: "Clinics", nearby: "Nearby", language: "العربية", search: "Search", searchHeading: "Find verified doctors",
   intro: "Search by doctor, clinic or specialty and compare visits at different practices.",
   query: "Doctor or clinic name", governorate: "Governorate", area: "Area", specialty: "Specialty",
   gender: "Doctor gender", female: "Woman", male: "Man", min: "Minimum fee (EGP)", max: "Maximum fee (EGP)",
@@ -31,7 +31,7 @@ const en = {
 
 const ar: typeof en = {
   skip: "انتقل للمحتوى", navigation: "البحث عن الرعاية", home: "ابحث عن دكتور", specialties: "التخصصات",
-  clinics: "العيادات", language: "English", search: "ابحث", searchHeading: "ابحث عن دكاترة موثّقين",
+  clinics: "العيادات", nearby: "القريب منك", language: "English", search: "ابحث", searchHeading: "ابحث عن دكاترة موثّقين",
   intro: "ابحث باسم الدكتور أو العيادة أو التخصص، وقارن بين الكشوفات في العيادات المختلفة.",
   query: "اسم الدكتور أو العيادة", governorate: "المحافظة", area: "المنطقة", specialty: "التخصص",
   gender: "النوع", female: "دكتورة", male: "دكتور", min: "أقل سعر للكشف (جنيه)", max: "أعلى سعر للكشف (جنيه)",
