@@ -8,6 +8,14 @@ const BRANCH_A1 = "33333333-3333-4333-8333-333333333333";
 const BRANCH_A2 = "44444444-4444-4444-8444-444444444444";
 const SHOTS_DIR = path.resolve("test-results", "grounded-reception");
 
+const clinicPage = {
+  items: [
+    { id: CLINIC_A, name: { ar: "عيادة النيل التخصصية", en: "Nile Specialty Clinic" } },
+    { id: CLINIC_B, name: { ar: "عيادة المعادي التخصصية", en: "Maadi Specialty Clinic" } },
+  ],
+  next_cursor: null,
+};
+
 async function assertWcagAA(page: Page) {
   await page.addScriptTag({ content: axe.source });
   const results = await page.evaluate(async () => {
@@ -29,6 +37,11 @@ test("US1 & US2 ar-EG RTL 320px: P09 grounded fee citation, live proposal card, 
     const req = route.request();
     const url = new URL(req.url());
     const p = url.pathname;
+
+    if (p === "/api/v1/directory/clinics") {
+      await route.fulfill({ json: clinicPage });
+      return;
+    }
 
     if (p === `/api/v1/clinics/${CLINIC_A}/conversations` && req.method() === "POST") {
       await route.fulfill({
@@ -179,6 +192,11 @@ test("US3 en-EG LTR 1280px: P09 clinic-switch isolation, durable handoff ref, P1
     const req = route.request();
     const url = new URL(req.url());
     const p = url.pathname;
+
+    if (p === "/api/v1/directory/clinics") {
+      await route.fulfill({ json: clinicPage });
+      return;
+    }
 
     if (p === `/api/v1/clinics/${CLINIC_A}/conversations` && req.method() === "POST") {
       await route.fulfill({

@@ -4,11 +4,12 @@ import { Brand } from "../../ui/brand/Brand";
 import { Button } from "../../ui/controls/Inputs";
 import { initialLocale, LocaleProvider, useLocale } from "../../ui/locale/LocaleProvider";
 import type { Locale } from "../../ui/locale/messages";
+import { readDirectory, type Clinic, type Page } from "../search/api";
 import { ConversationHistory } from "./ConversationHistory";
 import { HandoffQueue } from "./HandoffQueue";
 import { KnowledgeManager } from "./KnowledgeManager";
 import { assistantCopy } from "./messages";
-import { PatientAssistant, type ClinicOption } from "./PatientAssistant";
+import { PatientAssistant } from "./PatientAssistant";
 import { ReceptionistSettings } from "./ReceptionistSettings";
 import "../../ui/tokens.css";
 import "../../ui/typography.css";
@@ -36,17 +37,18 @@ function parseRoute(pathname: string, search: string): AssistantRoute {
   };
 }
 
-function readClinicsAndScope(): { clinics: ClinicOption[]; defaultClinicId: string; csrf: string } {
-  const params = new URLSearchParams(location.search);
-  const clinicA = params.get("clinic") || sessionStorage.getItem("caredesk_assistant_clinic") || "11111111-1111-4111-8111-111111111111";
-  const clinicB = params.get("clinic_b") || "22222222-2222-4222-8222-222222222222";
-  const csrf = sessionStorage.getItem("caredesk_csrf") || "";
-  if (params.get("clinic")) sessionStorage.setItem("caredesk_assistant_clinic", clinicA);
-  const clinics: ClinicOption[] = [
-    { id: clinicA, name_ar: "عيادة النيل التخصصية", name_en: "Nile Specialty Clinic" },
-    { id: clinicB, name_ar: "عيادة المعادي التخصصية", name_en: "Maadi Specialty Clinic" },
-  ];
-  return { clinics, defaultClinicId: clinicA, csrf };
+async function listClinics(signal: AbortSignal): Promise<Clinic[]> {
+  const clinics: Clinic[] = [];
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    // Each page contains both labels. Keep the cursor locale stable during a language switch.
+    const page: Page<Clinic> = await readDirectory(`clinics?${params}`, "en-EG", signal);
+    clinics.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return clinics;
 }
 
 export default function GroundedReception() {
@@ -67,17 +69,35 @@ export default function GroundedReception() {
 function ReceptionShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => void }) {
   const { locale } = useLocale();
   const copy = assistantCopy(locale);
-  const [{ clinics, defaultClinicId, csrf }] = useState(readClinicsAndScope);
+  const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [clinicStatus, setClinicStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [staffClinicId] = useState(() => new URLSearchParams(location.search).get("clinic") || "");
+  const csrf = sessionStorage.getItem("caredesk_csrf") || "";
   const [route, setRoute] = useState<AssistantRoute>(() => parseRoute(location.pathname, location.search));
   const mainRef = useRef<HTMLElement>(null);
 
   const isStaffSurface = route.kind === "settings" || route.kind === "knowledge" || route.kind === "handoffs";
+  const isChat = route.kind === "chat";
+
+  useEffect(() => {
+    if (!isChat) return;
+    const abort = new AbortController();
+    listClinics(abort.signal).then(
+      (items) => {
+        if (abort.signal.aborted) return;
+        setClinics(items);
+        setClinicStatus("ready");
+      },
+      () => { if (!abort.signal.aborted) setClinicStatus("error"); },
+    );
+    return () => abort.abort();
+  }, [isChat]);
 
   const navigate = useCallback(
     (nextPath: string, query: Record<string, string> = {}) => {
       const target = new URL(nextPath, location.origin);
       target.searchParams.set("lang", locale);
-      if (defaultClinicId) target.searchParams.set("clinic", defaultClinicId);
+      if (staffClinicId && nextPath.startsWith("/work/")) target.searchParams.set("clinic", staffClinicId);
       for (const [k, v] of Object.entries(query)) {
         if (v) target.searchParams.set(k, v);
       }
@@ -85,7 +105,7 @@ function ReceptionShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => 
       setRoute(parseRoute(target.pathname, target.search));
       queueMicrotask(() => mainRef.current?.focus());
     },
-    [defaultClinicId, locale],
+    [staffClinicId, locale],
   );
 
   useEffect(() => {
@@ -147,11 +167,12 @@ function ReceptionShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => 
       <main id="assistant-main" ref={mainRef} tabIndex={-1} className="gr-main">
         {route.kind === "chat" && (
           <PatientAssistant
+            key={`${route.clinicId ?? ""}:${route.conversationId ?? ""}`}
             clinics={clinics}
-            initialClinicId={route.clinicId || defaultClinicId}
+            clinicStatus={clinicStatus}
+            initialClinicId={route.clinicId ?? ""}
             initialConversationId={route.conversationId}
             csrf={csrf}
-            onNavigate={(path) => navigate(path)}
           />
         )}
         {route.kind === "chats" && (
@@ -163,16 +184,16 @@ function ReceptionShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => 
         )}
         {route.kind === "settings" && (
           <ReceptionistSettings
-            clinicId={defaultClinicId}
+            clinicId={staffClinicId}
             csrf={csrf}
             onOpenKnowledge={() => navigate("/work/knowledge")}
           />
         )}
         {route.kind === "knowledge" && (
-          <KnowledgeManager clinicId={defaultClinicId} csrf={csrf} />
+          <KnowledgeManager clinicId={staffClinicId} csrf={csrf} />
         )}
         {route.kind === "handoffs" && (
-          <HandoffQueue clinicId={defaultClinicId} csrf={csrf} />
+          <HandoffQueue clinicId={staffClinicId} csrf={csrf} />
         )}
       </main>
     </div>

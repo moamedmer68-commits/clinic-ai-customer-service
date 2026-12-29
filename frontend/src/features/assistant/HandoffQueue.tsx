@@ -40,8 +40,8 @@ export function HandoffQueue({ clinicId, csrf }: { clinicId: string; csrf: strin
       );
       setNotice(
         copy.ar
-          ? `تم تحديث الحالة ${ticket.public_reference} (${status}).`
-          : `Updated case ${ticket.public_reference} (${status}).`,
+          ? `تم تحديث الحالة ${ticket.public_reference} (${copy.r05.status[status]}).`
+          : `Updated case ${ticket.public_reference} (${copy.r05.status[status]}).`,
       );
       await load();
     } catch (err) {
@@ -96,10 +96,10 @@ export function HandoffQueue({ clinicId, csrf }: { clinicId: string; csrf: strin
                   </div>
                 </div>
                 <span className={`gr-status gr-status--${t.status === "resolved" ? "published" : "draft"}`}>
-                  {t.status}
+                  {copy.r05.status[t.status]}
                 </span>
               </div>
-              <p style={{ margin: 0 }}>{t.summary}</p>
+              <p dir="auto" style={{ margin: 0 }}>{t.summary}</p>
               <div className="gr-actions-row">
                 {t.status === "pending" && (
                   <Button

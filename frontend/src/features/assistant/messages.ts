@@ -46,6 +46,9 @@ export function assistantCopy(locale: Locale) {
         ? "المساعد لا يقدم تشخيصاً أو وصفات أدوية أو فرزاً طبياً. للطوارئ اتصل فوراً على 123."
         : "This assistant does not diagnose symptoms, prescribe medicine, or provide medical triage. For emergencies call 123 immediately.",
       clinicPicker: ar ? "اختر العيادة" : "Select clinic",
+      currentClinic: ar ? "العيادة الحالية" : "Current clinic",
+      clinicsUnavailable: ar ? "تعذر تحميل دليل العيادات." : "Could not load the clinic directory.",
+      noClinics: ar ? "لا توجد عيادات منشورة في الدليل حالياً." : "The directory has no published clinics right now.",
       branchPicker: ar ? "الفرع" : "Branch",
       allBranches: ar ? "كل الفروع النشطة" : "All active branches",
       sortLabel: ar ? "ترتيب الخيارات (X09)" : "Sort preference (X09)",
@@ -54,6 +57,7 @@ export function assistantCopy(locale: Locale) {
       sortEarliest: ar ? "أقرب موعد متاح" : "Earliest live slot",
       manualBook: ar ? "الحجز اليدوي المباشر" : "Direct manual booking",
       requestStaff: ar ? "تحدث مع موظف الاستقبال" : "Request clinic staff",
+      directSupport: ar ? "افتح الدعم المباشر" : "Open direct support",
       clinicSwitched: ar
         ? "تم تغيير العيادة وبدء محادثة مستقلة جديدة. تم إلغاء أي مقترحات سابقة ولا تنتقل أي تفاصيل من العيادة الأخرى."
         : "Clinic changed — started a fresh isolated thread. Any prior clinic proposals were invalidated and zero prior turns carry over.",
@@ -159,6 +163,12 @@ export function assistantCopy(locale: Locale) {
         : "Durable cases escalated from reception. Acknowledgment records ownership without claiming patient notification.",
       acknowledge: ar ? "استلام الحالة" : "Acknowledge",
       resolve: ar ? "إغلاق كمحلولة" : "Mark resolved",
+      status: {
+        pending: ar ? "بانتظار الاستلام" : "Pending",
+        acknowledged: ar ? "تم الاستلام" : "Acknowledged",
+        resolved: ar ? "تم الحل" : "Resolved",
+        cancelled: ar ? "ملغاة" : "Cancelled",
+      },
       empty: ar ? "لا توجد حالات تحويل معلقة حالياً." : "No pending handoff cases right now.",
       notNotifiedNote: ar
         ? "ملاحظة: تسجيل الاستلام لا يعني إخطار المريض تلقائياً — تواصل مع المريض عبر القناة المعتمدة."

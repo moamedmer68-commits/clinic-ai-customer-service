@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../ui/controls/Inputs";
 import { useLocale } from "../../ui/locale/LocaleProvider";
+import type { Clinic } from "../search/api";
 import {
   assistantApi,
   AssistantApiError,
@@ -22,24 +23,18 @@ import {
 } from "./api";
 import { assistantCopy, formatCairoDateTime, formatEgp } from "./messages";
 
-export interface ClinicOption {
-  id: string;
-  name_ar: string;
-  name_en: string;
-}
-
 export function PatientAssistant({
   clinics,
+  clinicStatus,
   initialClinicId,
   initialConversationId,
   csrf,
-  onNavigate,
 }: {
-  clinics: ClinicOption[];
+  clinics: Clinic[];
+  clinicStatus: "loading" | "ready" | "error";
   initialClinicId: string;
   initialConversationId?: string;
   csrf: string;
-  onNavigate: (path: string) => void;
 }) {
   const { locale } = useLocale();
   const copy = assistantCopy(locale);
@@ -64,9 +59,12 @@ export function PatientAssistant({
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
+  const currentLocale = useRef(locale);
+  currentLocale.current = locale;
 
   const openOrCreateThread = useCallback(
     async (clinicId: string, existingConvId?: string, switched = false) => {
+      const locale = currentLocale.current;
       setBusy(true);
       setErrorMsg("");
       setStatusMsg("");
@@ -74,9 +72,13 @@ export function PatientAssistant({
       if (switched) {
         // Immediately wipe prior clinic thread, proposals and candidates from UI state (E04 / US3)
         setMessages([]);
+        setConversation(null);
         setPendingAction(null);
         setCandidates([]);
+        setBranches([]);
         setSelectedBranchId("");
+        setFallbackContact(null);
+        setDraft("");
       }
       try {
         const res = existingConvId
@@ -91,24 +93,24 @@ export function PatientAssistant({
         setSwitchedBanner(switched || (res.invalidated_prior_proposals ?? 0) > 0);
       } catch (err) {
         const e = err instanceof AssistantApiError ? err : null;
-        setErrorMsg(e?.message || (copy.ar ? "تعذر تحميل المحادثة." : "Could not load conversation."));
+        setErrorMsg(e?.message || (locale === "ar-EG" ? "تعذر تحميل المحادثة." : "Could not load conversation."));
         if (e?.fallbackContact) setFallbackContact(e.fallbackContact);
         queueMicrotask(() => errorRef.current?.focus());
       } finally {
         setBusy(false);
       }
     },
-    [copy.ar, csrf, locale],
+    [csrf],
   );
 
   useEffect(() => {
-    void openOrCreateThread(initialClinicId, initialConversationId, false);
+    if (initialClinicId) void openOrCreateThread(initialClinicId, initialConversationId, false);
   }, [initialClinicId, initialConversationId, openOrCreateThread]);
 
   async function handleClinicSwitch(nextClinicId: string) {
     if (!nextClinicId || nextClinicId === selectedClinicId) return;
     setSelectedClinicId(nextClinicId);
-    await openOrCreateThread(nextClinicId, undefined, true);
+    await openOrCreateThread(nextClinicId, undefined, Boolean(selectedClinicId));
   }
 
   async function sendTurn(
@@ -307,11 +309,15 @@ export function PatientAssistant({
               className="gr-select"
               value={selectedClinicId}
               onChange={(e) => void handleClinicSwitch(e.target.value)}
-              disabled={busy}
+              disabled={busy || clinics.length === 0}
             >
+              <option value="" disabled>{copy.p09.clinicPicker}</option>
+              {selectedClinicId && !clinics.some((c) => c.id === selectedClinicId) && (
+                <option value={selectedClinicId}>{copy.p09.currentClinic}</option>
+              )}
               {clinics.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {copy.ar ? c.name_ar : c.name_en}
+                  {(copy.ar ? c.name.ar || c.name.en : c.name.en || c.name.ar) ?? c.slug}
                 </option>
               ))}
             </select>
@@ -350,19 +356,14 @@ export function PatientAssistant({
             </select>
           </div>
         </div>
+        {clinicStatus === "error" && <p role="status">{copy.p09.clinicsUnavailable}</p>}
+        {clinicStatus === "ready" && clinics.length === 0 && <p role="status">{copy.p09.noClinics}</p>}
       </div>
 
       {/* Always-visible direct manual booking & direct human support fallback */}
       <div className="gr-direct-rail">
         <div className="gr-direct-actions">
-          <a
-            href={`/search?lang=${locale}`}
-            className="gr-link-btn"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate("/me/chats");
-            }}
-          >
+          <a href={`/search?lang=${locale}`} className="gr-link-btn">
             <CalendarCheck2 size={18} aria-hidden="true" />
             <span>{copy.p09.manualBook}</span>
           </a>
@@ -375,6 +376,9 @@ export function PatientAssistant({
             <Headphones size={18} aria-hidden="true" />
             <span>{copy.p09.requestStaff}</span>
           </button>
+          {!conversation && !busy && (
+            <a href={`/me/help?lang=${locale}`} className="gr-link-btn">{copy.p09.directSupport}</a>
+          )}
         </div>
         {fallbackContact?.phone && (
           <span className="gr-chip">
@@ -407,7 +411,7 @@ export function PatientAssistant({
                 key={m.id}
                 className={`gr-msg ${m.role === "user" ? "gr-msg--user" : "gr-msg--assistant"}`}
               >
-                <div>{m.body}</div>
+                <div dir="auto">{m.body}</div>
                 {m.source_refs && m.source_refs.length > 0 && (
                   <div className="gr-citations">
                     {m.source_refs.map((c) => (
