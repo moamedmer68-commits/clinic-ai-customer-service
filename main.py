@@ -142,6 +142,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     clinic_shift_enabled = booking_authority_enabled and (
         os.getenv("CLINIC_SHIFT_ENABLED", "").strip().lower() == "true"
     )
+    sandbox_payments_enabled = clinic_shift_enabled and (
+        os.getenv("SANDBOX_PAYMENTS_ENABLED", "").strip().lower() == "true"
+    )
+    sandbox_signing_secret = os.getenv("SANDBOX_PAYMENTS_SIGNING_SECRET", "").strip() if sandbox_payments_enabled else ""
     support_governance_enabled = booking_authority_enabled and (
         os.getenv("SUPPORT_GOVERNANCE_ENABLED", "").strip().lower() == "true"
     )
@@ -214,6 +218,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.operations.service import ClinicShiftService
 
         redact_clinic_shift_access_logs()
+    if sandbox_payments_enabled:
+        from clinic_platform.billing.routes import redact_billing_access_logs, router as billing_router
+        from clinic_platform.billing.sandbox import SandboxAdapter
+        from clinic_platform.billing.service import BillingService
+
+        redact_billing_access_logs()
     if support_governance_enabled:
         from clinic_platform.support_governance.routes import (
             redact_support_governance_access_logs,
@@ -296,6 +306,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.clinic_shift = (
             ClinicShiftService(account.engine, account.trusted_origins)
             if clinic_shift_enabled and account is not None else None
+        )
+        app.state.sandbox_billing = (
+            BillingService(account.engine, account.trusted_origins, SandboxAdapter(sandbox_signing_secret))
+            if sandbox_payments_enabled and account is not None and len(sandbox_signing_secret) >= 32 else None
         )
         app.state.support_governance = (
             SupportGovernanceService(account.engine, account.trusted_origins)
@@ -424,6 +438,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(privacy_rights_router)
     if clinic_shift_enabled:
         api.include_router(clinic_shift_router)
+    if sandbox_payments_enabled:
+        api.include_router(billing_router)
     if support_governance_enabled:
         api.include_router(support_governance_router)
     if ai_receptionist_enabled:
