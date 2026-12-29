@@ -5,8 +5,8 @@ from importlib import import_module
 from sqlalchemy import text
 
 
-revision = "005_publish_doctor_inventory"
-down_revision = "004_verify_clinic_directory"
+revision = "006_publish_doctor_inventory"
+down_revision = "005_discover_providers"
 branch_labels = None
 depends_on = None
 
@@ -20,6 +20,7 @@ OPERATIONS = (
     "schedule_context(uuid, uuid, uuid, text, jsonb, text)",
     "schedule_commit(uuid, uuid, uuid, text, jsonb, jsonb, text)",
     "schedule_public_slots(uuid, uuid, uuid, date, date)",
+    "schedule_live_next_times(uuid[], date, date)",
     "schedule_record_denial(text, text, text)",
 )
 

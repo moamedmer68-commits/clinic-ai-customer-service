@@ -20,8 +20,8 @@ def test_default_off_keeps_directory_routes_mounted(monkeypatch):
 
 def test_008_migration_forces_rls_and_reverses_only_when_empty(identity_postgres):
     target = identity_postgres
-    revision = "005_publish_doctor_inventory"
-    predecessor = "004_verify_clinic_directory"
+    revision = "006_publish_doctor_inventory"
+    predecessor = "005_discover_providers"
     migrate(target, "upgrade", revision)
     tables = import_module(f"migrations.versions.{revision}").TABLES
     with target.writer.connect() as db:

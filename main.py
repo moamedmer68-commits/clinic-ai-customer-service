@@ -156,6 +156,7 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
 
         redact_clinic_directory_access_logs()
     if provider_discovery_enabled:
+        from clinic_platform.catalog.availability import LiveScheduleAvailability
         from clinic_platform.catalog.projection import DirectoryProjection, approved_aliases
         from clinic_platform.catalog.routes import redact_catalog_access_logs, router as catalog_router
         from clinic_platform.catalog.search import Catalog
@@ -221,8 +222,11 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         if provider_discovery_enabled and app.state.clinic_directory is not None:
             try:
                 aliases = approved_aliases(os.getenv("PROVIDER_DISCOVERY_APPROVED_ALIASES", ""))
+                live_availability = provider_availability
+                if live_availability is None and app.state.doctor_inventory is not None:
+                    live_availability = LiveScheduleAvailability(account.engine)
                 app.state.provider_catalog = Catalog(
-                    DirectoryProjection(account.engine), approved_aliases=aliases, availability=provider_availability,
+                    DirectoryProjection(account.engine), approved_aliases=aliases, availability=live_availability,
                 )
             except (OSError, ValueError):
                 logger.error("Provider discovery started without approved alias configuration")

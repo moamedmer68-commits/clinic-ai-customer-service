@@ -13,7 +13,7 @@ from tests.verify_clinic_directory.test_offerings_preview import _setup_approved
 def schedule_env(monkeypatch, request):
     monkeypatch.setenv("DOCTOR_INVENTORY_ENABLED", "true")
     env = request.getfixturevalue("directory_env")
-    migrate(env.db, "upgrade", "005_publish_doctor_inventory")
+    migrate(env.db, "upgrade", "006_publish_doctor_inventory")
     now = datetime.now(timezone.utc)
     today = now.astimezone(ZoneInfo("Africa/Cairo")).date()
     clinic_a, branch_a = _setup_approved_clinic(env, "founder", "inventory-alpha", "عيادة ألفا", "Alpha Clinic", "alpha")

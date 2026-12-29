@@ -1,9 +1,17 @@
-"""Approved synthetic input for exercising the read-only SCH port on fixtures."""
+"""Approved synthetic and live Feature 008 read-only SCH availability adapters."""
 
 from datetime import date, datetime
 from pathlib import Path
 import json
+from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+
+
+CAIRO = ZoneInfo("Africa/Cairo")
 
 
 class FixtureAvailability:
@@ -32,3 +40,38 @@ class FixtureAvailability:
                     result[service] = instant.isoformat()
                     break
         return result
+
+
+class LiveScheduleAvailability:
+    """Read-only live Feature 008 adapter using the restricted PostgreSQL 16 SCH function."""
+
+    live = True
+
+    def __init__(self, engine: Engine, zone: ZoneInfo = CAIRO):
+        self.engine = engine
+        self.zone = zone
+
+    def next_times(self, service_ids: tuple[str, ...], start: date | None, end: date | None) -> dict[str, str]:
+        uuids: list[str] = []
+        for raw in service_ids:
+            try:
+                uuids.append(str(UUID(str(raw))))
+            except ValueError:
+                continue
+        if not uuids:
+            return {}
+        try:
+            with self.engine.begin() as db:
+                raw_times = db.scalar(
+                    text("SELECT schedule_live_next_times(CAST(:services AS uuid[]), :start, :end)"),
+                    {"services": uuids, "start": start, "end": end},
+                )
+        except SQLAlchemyError:
+            raise RuntimeError("Schedule availability unavailable") from None
+        if not isinstance(raw_times, dict):
+            return {}
+        return {
+            service: datetime.fromisoformat(instant.replace("Z", "+00:00")).astimezone(self.zone).isoformat()
+            for service, instant in raw_times.items()
+            if isinstance(instant, str)
+        }

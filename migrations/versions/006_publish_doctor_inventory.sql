@@ -519,9 +519,72 @@ BEGIN
 END
 $$;
 
+CREATE FUNCTION schedule_live_next_times(p_services uuid[],p_start date,p_end date)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,@schema@,pg_temp AS $$
+DECLARE
+    now_at timestamptz := clock_timestamp();
+    horizon_end date := (now_at AT TIME ZONE 'Africa/Cairo')::date + 60;
+    result jsonb;
+BEGIN
+    IF p_services IS NULL OR coalesce(array_length(p_services,1),0)=0 THEN
+        RETURN '{}'::jsonb;
+    END IF;
+    IF p_start IS NOT NULL AND p_end IS NOT NULL AND (p_end<=p_start OR p_end-p_start>60) THEN
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    WITH eligible AS (
+        SELECT
+            (preview->>'clinic_id')::uuid AS clinic_id,
+            (branch->>'id')::uuid AS branch_id,
+            (svc->>'service_id')::uuid AS service_id
+        FROM catalog_current_previews() preview
+        CROSS JOIN LATERAL jsonb_array_elements(preview->'branches') branch
+        CROSS JOIN LATERAL jsonb_array_elements(branch->'doctors') doc
+        CROSS JOIN LATERAL jsonb_array_elements(doc->'services') svc
+        WHERE (svc->>'service_id')::uuid = ANY(p_services)
+    ),
+    next_open AS (
+        SELECT s.service_id, min(s.starts_at) AS earliest
+        FROM eligible e
+        JOIN appointment_slots s
+          ON (s.clinic_id,s.branch_id,s.service_id)=(e.clinic_id,e.branch_id,e.service_id)
+        JOIN doctor_branches a ON a.id=s.doctor_branch_id AND a.status='active'
+        JOIN pricing pr
+          ON pr.service_id=s.service_id AND (pr.clinic_id,pr.branch_id)=(s.clinic_id,s.branch_id)
+         AND pr.valid_from<=s.starts_at AND (pr.valid_until IS NULL OR pr.valid_until>s.starts_at)
+        WHERE s.status='open'
+          AND s.starts_at>now_at
+          AND (s.starts_at AT TIME ZONE 'Africa/Cairo')::date<horizon_end
+          AND (p_start IS NULL OR s.starts_at>=p_start::timestamp AT TIME ZONE 'Africa/Cairo')
+          AND (p_end IS NULL OR s.starts_at<p_end::timestamp AT TIME ZONE 'Africa/Cairo')
+          AND (s.starts_at AT TIME ZONE 'Africa/Cairo')::date>=a.active_from
+          AND (a.active_until IS NULL OR (s.starts_at AT TIME ZONE 'Africa/Cairo')::date<a.active_until)
+          AND NOT EXISTS (
+            SELECT FROM schedule_exceptions ex
+            WHERE ex.branch_id=s.branch_id AND ex.kind IN ('closure','emergency')
+              AND ex.reopened_at IS NULL AND (ex.doctor_branch_id IS NULL OR ex.doctor_branch_id=a.id)
+              AND tstzrange(ex.starts_at,ex.ends_at,'[)') && tstzrange(s.busy_from,s.busy_until,'[)')
+          )
+          AND NOT EXISTS (
+            SELECT FROM schedule_fixture_commitments f JOIN doctor_branches fa ON fa.id=f.assignment_id
+            WHERE fa.doctor_id=s.doctor_id AND f.status IN ('held','confirmed','checked_in','in_service')
+              AND tstzrange(f.busy_from,f.busy_until,'[)') && tstzrange(s.busy_from,s.busy_until,'[)')
+          )
+        GROUP BY s.service_id
+    )
+    SELECT coalesce(
+        jsonb_object_agg(service_id::text, to_char(earliest AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+        '{}'::jsonb
+    ) INTO result FROM next_open;
+    RETURN result;
+END
+$$;
+
 REVOKE ALL ON FUNCTION
     schedule_actor(uuid,uuid,uuid,boolean,boolean),schedule_impact(uuid,uuid,uuid,tstzrange),schedule_cases(uuid),
     schedule_rules_conflict(uuid,jsonb),
     schedule_audit_allow(uuid,uuid,uuid,text,text),schedule_record_denial(text,text,text),
     schedule_context(uuid,uuid,uuid,text,jsonb,text),schedule_commit(uuid,uuid,uuid,text,jsonb,jsonb,text),
-    schedule_public_slots(uuid,uuid,uuid,date,date) FROM PUBLIC;
+    schedule_public_slots(uuid,uuid,uuid,date,date),
+    schedule_live_next_times(uuid[],date,date) FROM PUBLIC;
