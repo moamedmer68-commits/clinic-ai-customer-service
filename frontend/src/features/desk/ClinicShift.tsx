@@ -205,6 +205,14 @@ function ShiftShell({ onChangeLocale }: { onChangeLocale: (next: Locale) => void
               </a>
             );
           })}
+          {import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1" && (
+            <a className="cs-nav-link" href={`/work/settlements?${new URLSearchParams({
+              clinic: clinicId, branch: branchId, lang: locale,
+            })}`}>
+              <Banknote size={18} aria-hidden="true" />
+              <span>{copy.ar ? "تسوية الدفع الإلكتروني" : "Online settlement"}</span>
+            </a>
+          )}
         </nav>
 
         <main id="shift-main" ref={mainRef} tabIndex={-1} className="cs-main">

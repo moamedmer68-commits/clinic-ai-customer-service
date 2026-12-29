@@ -49,6 +49,8 @@ const PrivacyRights = import.meta.env.VITE_PRIVACY_RIGHTS_ENABLED === "1"
   ? lazy(() => import("./features/privacy/PrivacyRights")) : undefined;
 const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
   ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const SandboxFinance = import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1"
+  ? lazy(() => import("./features/finance/Finance")) : undefined;
 const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
   ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
 const SUPPORT_PATHS = [
@@ -68,6 +70,12 @@ export default function App() {
   if (QueueUpdates && (["/me/waiting", "/me/notifications", "/work/queue/updates"].includes(currentPath)
     || /^\/visits\/[A-Za-z0-9_-]+\/queue$/.test(currentPath))) {
     return <Suspense fallback={null}><QueueUpdates /></Suspense>;
+  }
+  if (SandboxFinance && (
+    ["/me/payments", "/work/settlements", "/admin/payments"].includes(currentPath) ||
+    /^\/(?:visits\/[a-f0-9-]{36}\/pay|payments\/sandbox\/[a-f0-9-]{36})$/i.test(currentPath)
+  )) {
+    return <Suspense fallback={null}><SandboxFinance /></Suspense>;
   }
   if (SupportGovernance && SUPPORT_PATHS.includes(window.location.pathname)) {
     return <Suspense fallback={null}><SupportGovernance /></Suspense>;

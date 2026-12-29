@@ -1,4 +1,4 @@
-import { CalendarDays, Globe2, HelpCircle, Home, LogOut, UserRound } from "lucide-react";
+import { Banknote, CalendarDays, Globe2, HelpCircle, Home, LogOut, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Brand } from "../../ui/brand/Brand";
 import { Button } from "../../ui/controls/Inputs";
@@ -302,6 +302,12 @@ function PortalWorkspace({ onChangeLocale }: { onChangeLocale: (next: Locale) =>
                   <span>{label}</span>
                 </a>
               ))}
+              {import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1" && (
+                <a href={`/me/payments?lang=${locale}`}>
+                  <Banknote size={17} aria-hidden="true" />
+                  <span>{locale === "ar-EG" ? "المدفوعات" : "Payments"}</span>
+                </a>
+              )}
             </nav>
           )}
           <div className="pp-topbar-actions">

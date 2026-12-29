@@ -9,6 +9,7 @@ const patientPortalPath = /^\/api\/v1\/(?:auth\/(?:register|login|logout)|me(?:\
 const privacyRightsPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me(?:\/(?:consents|contact-correction|privacy-requests(?:\/[^/]+(?:\/reissue)?)?))?|files\/[^/]+|admin\/privacy\/(?:requests|holds(?:\/[^/]+\/release)?|retention-rules|tombstones\/replay|audit|[^/]+\/decision))$/;
 const clinicShiftPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me(?:\/workplaces)?|clinics\/[^/]+\/branches\/[^/]+\/(?:slots|patients|appointments(?:\/[^/]+(?:\/(?:transition|confirm|cancel|reschedule))?)?|queue(?:\/[^/]+\/call)?|invoices|cash|receipts\/[^/]+|payments\/[^/]+\/refund|expenses|close(?:\/[^/]+\/approve)?))$/;
 const supportGovernancePath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|support\/(?:cases(?:\/(?:escalate-overdue|[^/]+(?:\/(?:replies|access))?))?|grants\/[^/]+\/revoke|notifications\/[^/]+\/retry)|clinics\/[^/]+\/(?:audit|branches\/[^/]+\/(?:handoffs|support-routing|alerts(?:\/[^/]+\/ack)?))|admin\/(?:overview|health|settings\/flags|audit|users))$/;
+const sandboxPaymentPath = /^\/api\/v1\/(?:me\/(?:payment-quotes\/[^/]+|payments(?:\/[^/]+(?:\/(?:confirm|simulate))?)?)|callbacks\/payments\/sandbox|admin\/payments|clinics\/[^/]+\/branches\/[^/]+\/(?:checkout|settlements|refunds(?:\/[^/]+\/approve)?))$/;
 const aiReceptionistPath = /^\/api\/v1\/(?:me\/conversations|clinics\/[^/]+\/(?:receptionist(?:\/preview)?|knowledge(?:\/[^/]+\/(?:publish|withdraw))?|conversations(?:\/[^/]+(?:\/(?:messages|handoff))?)?|handoffs(?:\/[^/]+\/acknowledge)?|branches\/[^/]+\/actions\/[^/]+\/decision))$/;
 
 const queueUpdatesPath = /^\/api\/v1\/(?:me\/(?:queue\/[A-Za-z0-9_-]+|notification-preferences|notifications(?:\/[^/]+\/read)?)|clinics\/[^/]+\/branches\/[^/]+\/(?:waitlist(?:\/(?:match|[^/]+\/(?:accept|decline|leave)))?|queue\/events|delay-notices|queue-reminders|queue-notifications(?:\/[^/]+\/simulate)?|queue-outbox\/[^/]+\/replay))$/;
@@ -24,6 +25,7 @@ export default defineConfig(({ mode }) => {
   const privacyRights = env.VITE_PRIVACY_RIGHTS_ENABLED === "1";
   const clinicShift = env.VITE_CLINIC_SHIFT_ENABLED === "1";
   const supportGovernance = env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1";
+  const sandboxPayments = env.VITE_SANDBOX_PAYMENTS_ENABLED === "1";
   const aiReceptionist = env.VITE_AI_RECEPTIONIST_ENABLED === "1";
   const queueUpdates = env.VITE_QUEUE_UPDATES_ENABLED === "1";
   return {
@@ -45,6 +47,7 @@ export default defineConfig(({ mode }) => {
             || (privacyRights && privacyRightsPath.test(path))
             || (clinicShift && clinicShiftPath.test(path))
             || (supportGovernance && supportGovernancePath.test(path))
+            || (sandboxPayments && sandboxPaymentPath.test(path))
             || (aiReceptionist && aiReceptionistPath.test(path))
             || (queueUpdates && queueUpdatesPath.test(path));
           if (!directory && !allowedV1 && !patientPath.test(path)) return false;
@@ -67,6 +70,7 @@ export default defineConfig(({ mode }) => {
               (privacyRights && privacyRightsPath.test(clean)) ||
               (clinicShift && clinicShiftPath.test(clean)) ||
               (supportGovernance && supportGovernancePath.test(clean)) ||
+              (sandboxPayments && sandboxPaymentPath.test(clean)) ||
               (aiReceptionist && aiReceptionistPath.test(clean)) ||
               (queueUpdates && queueUpdatesPath.test(clean))) return path;
           return path.replace(/^\/api/, "");

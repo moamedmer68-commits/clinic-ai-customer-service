@@ -60,6 +60,7 @@ export function PatientReview({
   const [phase, setPhase] = useState<"idle" | "error" | "timeout">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [holdKey, setHoldKey] = useState(() => crypto.randomUUID());
 
   // Always re-fetch live availability & fee for the authenticated subject on mount or locale switch!
   useEffect(() => {
@@ -104,6 +105,7 @@ export function PatientReview({
           setAgreed(false);
           setTouched(false);
           setIdempotencyKey(crypto.randomUUID());
+          setHoldKey(crypto.randomUUID());
           queueMicrotask(() => changedAlertRef.current?.focus());
         }
         liveSlotRef.current = found;
@@ -148,6 +150,7 @@ export function PatientReview({
     setAgreed(false);
     setTouched(false);
     setIdempotencyKey(crypto.randomUUID());
+    setHoldKey(crypto.randomUUID());
     queueMicrotask(() => changedAlertRef.current?.focus());
   }
 
@@ -231,6 +234,34 @@ export function PatientReview({
     } catch (caught) {
       if (caught instanceof BookingApiError && caught.status === 404) {
         setPhase("timeout");
+      } else {
+        setErrorMsg(caught instanceof BookingApiError ? caught.message : copy.unavailable);
+        setPhase("error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeposit() {
+    if (!selection || !liveSlot || busy) return;
+    setTouched(true);
+    if (!agreed) {
+      checkboxRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setPhase("idle");
+    setErrorMsg("");
+    try {
+      const result = await bookingApi.hold(
+        selection.clinicId, selection.branchId, termsBodyFromSlot(liveSlot, selection.serviceId, "online"),
+        locale, csrf, holdKey,
+      );
+      location.assign(`/visits/${encodeURIComponent(result.receipt.id)}/pay?lang=${locale}`);
+    } catch (caught) {
+      if (caught instanceof BookingApiError && caught.code === "terms_changed") {
+        applyServerTermsUpdate(caught.currentTerms);
       } else {
         setErrorMsg(caught instanceof BookingApiError ? caught.message : copy.unavailable);
         setPhase("error");
@@ -394,6 +425,11 @@ export function PatientReview({
             <Button type="submit" disabled={busy || checkingLive}>
               {busy ? copy.confirming : copy.confirmBooking}
             </Button>
+            {import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1" && liveSlot.amount_minor > 0 && (
+              <Button type="button" variant="secondary" disabled={busy || checkingLive} onClick={() => void handleDeposit()}>
+                {locale === "ar-EG" ? "ادفع عربون تجريبي" : "Pay a sandbox deposit"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="secondary"
