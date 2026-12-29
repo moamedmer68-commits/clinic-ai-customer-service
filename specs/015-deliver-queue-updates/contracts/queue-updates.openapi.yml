@@ -105,15 +105,20 @@ paths:
 
   /clinics/{clinic_id}/branches/{branch_id}/queue/events:
     get:
-      summary: Staff-scoped pseudonymous daily branch queue snapshot (R04)
+      summary: Staff-scoped pseudonymous daily branch queue snapshot or cursor delta (R04)
       parameters:
         - $ref: '#/components/parameters/ClinicId'
         - $ref: '#/components/parameters/BranchId'
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,512}$' }
       responses:
         '200':
-          description: Opaque queue token list without patient names
+          description: Opaque queue token list (`snapshot`, `delta`, or `snapshot_reload`) with opaque scoped `cursor` and zero patient names
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /me/notification-preferences:
     get:
@@ -233,6 +238,23 @@ paths:
           description: Updated simulated delivery status (`delivered`, `failed`, `skipped`, `exhausted`, or `queued`)
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /clinics/{clinic_id}/branches/{branch_id}/queue-outbox/{event_id}/replay:
+    post:
+      summary: Re-queue a branch-scoped outbox event for deduplicated worker replay (R07)
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - $ref: '#/components/parameters/BranchId'
+        - name: event_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Outbox event re-queued as `ready` for deduplicated worker processing
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
 components:
   parameters:

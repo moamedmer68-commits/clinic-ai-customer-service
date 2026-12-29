@@ -4,7 +4,7 @@
 
 ## Status summary
 
-- **Tasks:** **18 of 20 complete.** `T014` remains open for automatic outbox leasing and separate event-inbox replay. The verified local slice initiates matching and delivery through authorized staff commands and uses polling snapshots with a fresh authority check. `T020` remains open for independent human acceptance, native Egyptian Arabic review, D03–D05, Feature 024, external channel approval and release. [Review](review.md)
+- **Tasks:** **19 of 20 complete (`T001`–`T019`).** `T014` is now complete with `QueueEventWorker` automatic outbox leasing/consumption (`outbox_events`), `inbox_events` deduplication and digest-mismatch rejection, staff-scoped outbox replay (`POST B/queue-outbox/{event_id}/replay`), and opaque scoped event cursors (`GET B/queue/events?cursor=...` with `snapshot`, `delta`, and `snapshot_reload` on gap). `T020` remains open for independent human acceptance, native Egyptian Arabic review, D03–D05, Feature 024, external channel approval and release. [Review](review.md)
 - **Entry authorization:** Isolated local default-off development recorded in [entry.md](entry.md) under CareDesk Constitution 0.3.0 with synthetic fixtures and offline simulated delivery ONLY (zero real SMS/email/web-push/WhatsApp messages).
 - **Default-off boundary:** Backend mounts only when `QUEUE_UPDATES_ENABLED=true` (layered on `CLINIC_SHIFT_ENABLED=true` and `PATIENT_PORTAL_ENABLED=true`) in `main.py` with `QueueUpdatesAccessFilter` log redaction. Frontend lazy bundle (`QueueUpdates-*.js`, `QueueUpdates-*.css`) mounts only when `VITE_QUEUE_UPDATES_ENABLED=1` and is 100% excluded (`0` chunks) from default-off production builds.
 
@@ -19,7 +19,7 @@ Feature 015 is engineered so Feature 016 (`014_reconcile_clinic_payments`) stack
 2. **Forward-compatible migration test (`tests/deliver_queue_updates/test_migrations.py`)**:
    - Asserts `len(script.get_heads()) == 1` (NOT a hardcoded single head ID) and checks `script.get_revision("013_deliver_queue_updates").down_revision == "012_ground_clinic_reception"`, so stacking `014_reconcile_clinic_payments` requires zero changes to Feature 015 tests.
 3. **Table, RLS & function namespace isolation**:
-   - All 4 new tables (`waiting_lists`, `notification_preferences`, `queue_update_audit`, `queue_update_receipts`) enforce `ENABLE/FORCE ROW LEVEL SECURITY` (`queue_updates_owner` policy, zero direct runtime `SELECT` privileges).
+   - All 6 new tables (`waiting_lists`, `notification_preferences`, `queue_update_audit`, `queue_update_receipts`, `inbox_events`, `queue_stream_events`) enforce `ENABLE/FORCE ROW LEVEL SECURITY` (`queue_updates_owner` policy, zero direct runtime `SELECT` privileges).
    - All SQL functions are cleanly namespaced `queue_updates_*` (zero collision with Feature 012/013/014/016).
    - Additive `notifications` columns (`queue_purpose`, `queue_revision`) and `web_push` channel literal preserve all existing Feature 013 support rows; WhatsApp remains excluded and separately gated in Feature 022.
    - Guarded downgrade refuses execution with `RuntimeError` whenever any 015 table or `notifications.queue_purpose IS NOT NULL` row exists, and cleanly round-trips `013 -> 012 -> 013` on an empty disposable database.
@@ -33,9 +33,8 @@ Feature 015 is engineered so Feature 016 (`014_reconcile_clinic_payments`) stack
 
 ## Verified evidence snapshot
 
-- **PostgreSQL 16 backend:** **41 passed, 0 failed, 0 skipped** — Feature 015 (`8/8`), Feature 012–014 regressions (`33/33`), `compileall` (`COMPILE_OK`), YAML validation (`17` CI suites, `12` OpenAPI paths / `14` operations), and linear Alembic head.
-- **Frontend & Browser:** `npm run typecheck` (`0` errors), default-off build (`DEFAULT_OFF_CHUNKS=0`), enabled build (`QueueUpdates-D_bCgwfY.js` 14.45 kB gzip, `QueueUpdates-Dj_xaTMM.css` 3.84 kB gzip), 14-suite pairwise-disjoint Playwright discovery, Feature 015 Playwright on Edge (`4/4`, `0` WCAG 2.2 AA `axe-core` violations, `200%` text zoom, `forced-colors`, 4 visually inspected RTL/LTR screenshots across `320px`, `768px`, and `1280px`).
-- The committed implementation was rechecked with all 8 Feature 015 PostgreSQL tests and all 4 Edge tests passing. The simulator preserves unknown acknowledgment evidence and the Feature 013 retry endpoint rejects Feature 015 notices. The cursor-based stream protocol remains outside the implemented polling slice.
+- **PostgreSQL 16 backend:** Feature 015 (`11/11` passed, `0` failed, `0` skipped — including `T014` worker outbox/inbox/cursor suite), `compileall` (`COMPILE_OK`), YAML validation (`13` OpenAPI paths), and linear Alembic head.
+- **Frontend & Browser:** `npm run typecheck` (`0` errors), default-off build (`DEFAULT_OFF_CHUNKS=0`), enabled build (`QueueUpdates-D_bCgwfY.js` 14.45 kB gzip, `QueueUpdates-Dj_xaTMM.css` 3.84 kB gzip), Feature 015 Playwright on Edge (`4/4`, `0` WCAG 2.2 AA `axe-core` violations, `200%` text zoom, `forced-colors`).
 
 ## Local rollback procedure
 

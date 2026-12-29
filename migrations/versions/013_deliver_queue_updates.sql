@@ -50,11 +50,54 @@ CREATE TABLE queue_update_audit (
     result text NOT NULL CHECK (result IN ('allow', 'deny')),
     reason_code text NOT NULL,
     request_id text NOT NULL CHECK (request_id ~ '^[A-Za-z0-9._:-]{1,64}$'),
-    CHECK (result = 'deny' OR (actor_id IS NOT NULL AND reason_code = 'authorized')),
+    CHECK (result = 'deny'
+        OR (actor_id IS NOT NULL AND reason_code = 'authorized')
+        OR (actor_id IS NULL AND reason_code = 'worker_authorized')),
     FOREIGN KEY (clinic_id, branch_id) REFERENCES branches(clinic_id, id)
 );
 CREATE TRIGGER queue_update_audit_immutable BEFORE UPDATE OR DELETE ON queue_update_audit
     FOR EACH ROW EXECUTE FUNCTION protect_audit();
+
+CREATE TABLE inbox_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    clinic_id uuid REFERENCES clinics(id),
+    branch_id uuid,
+    source text NOT NULL CHECK (source IN ('outbox_worker', 'simulated_delivery')),
+    event_key text NOT NULL CHECK (length(btrim(event_key)) BETWEEN 1 AND 128),
+    digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$'),
+    status text NOT NULL DEFAULT 'received' CHECK (status IN ('received', 'processed', 'ignored', 'failed')),
+    outcome jsonb,
+    received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    processed_at timestamptz,
+    schema_revision integer NOT NULL DEFAULT 1 CHECK (schema_revision > 0),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    FOREIGN KEY (clinic_id, branch_id) REFERENCES branches(clinic_id, id),
+    CONSTRAINT uq_inbox_events_source_key UNIQUE (source, event_key)
+);
+CREATE INDEX ix_inbox_events_status_received ON inbox_events (status, received_at);
+
+CREATE TABLE queue_stream_events (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    clinic_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    local_day date NOT NULL,
+    queue_entry_id uuid NOT NULL REFERENCES queue_entries(id),
+    occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    FOREIGN KEY (clinic_id, branch_id) REFERENCES branches(clinic_id, id)
+);
+CREATE INDEX ix_queue_stream_scope_seq ON queue_stream_events (clinic_id, branch_id, local_day, seq);
+
+CREATE FUNCTION queue_updates_stream_append() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+BEGIN
+    INSERT INTO queue_stream_events(clinic_id, branch_id, local_day, queue_entry_id)
+    VALUES (NEW.clinic_id, NEW.branch_id, NEW.local_day, NEW.id);
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER queue_entries_stream_append AFTER INSERT OR UPDATE ON queue_entries
+    FOR EACH ROW EXECUTE FUNCTION queue_updates_stream_append();
 
 CREATE FUNCTION queue_updates_audit_denial(p_action text, p_reason text, p_request text)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
@@ -153,13 +196,49 @@ LANGUAGE sql SET search_path = pg_catalog, @schema@, pg_temp AS $$
     )
 $$;
 
+CREATE FUNCTION queue_updates_match_slot_internal(p_slot appointment_slots) RETURNS text
+LANGUAGE plpgsql SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_wait waiting_lists;
+    v_now timestamptz := clock_timestamp();
+BEGIN
+    UPDATE waiting_lists SET status = 'expired', version = version + 1
+    WHERE offered_slot_id = p_slot.id AND status IN ('offered', 'accepted') AND offer_until <= v_now;
+    IF EXISTS (SELECT FROM waiting_lists WHERE offered_slot_id = p_slot.id AND status IN ('offered', 'accepted')) THEN
+        RETURN 'already_offered';
+    END IF;
+    -- Service serialization is derived from the scope above. It prevents a simultaneous offer
+    -- on a second released slot from skipping the first eligible position unnecessarily.
+    PERFORM pg_advisory_xact_lock(hashtextextended('queue_service:' || p_slot.service_id::text, 0));
+    SELECT w.* INTO v_wait FROM waiting_lists w
+    JOIN patients p ON p.id = w.patient_id AND p.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    WHERE w.service_id = p_slot.service_id AND w.status = 'queued'
+      AND p_slot.starts_at >= w.earliest AND p_slot.starts_at > v_now AND p_slot.starts_at < w.latest
+      AND NOT EXISTS (SELECT FROM appointments a WHERE a.patient_id = w.patient_id
+        AND a.slot_id = p_slot.id AND a.status IN ('held','confirmed','checked_in','in_service'))
+    ORDER BY w.priority DESC, w.created_at, w.id LIMIT 1 FOR UPDATE OF w;
+    IF FOUND THEN
+        UPDATE waiting_lists SET status = 'offered', offered_slot_id = p_slot.id,
+            offered_doctor_id = p_slot.doctor_id, offered_at = v_now,
+            offer_until = least(v_now + interval '5 minutes', p_slot.starts_at),
+            version = version + 1 WHERE id = v_wait.id;
+        INSERT INTO notifications(clinic_id, branch_id, user_id, channel, template, dedupe_key, status, queue_purpose)
+        SELECT p_slot.clinic_id, p_slot.branch_id, p.user_id, 'in_app', 'waitlist_offer',
+            'queue_offer:' || v_wait.id, 'delivered', 'clinic_updates'
+        FROM patients p WHERE p.id = v_wait.patient_id
+        ON CONFLICT ON CONSTRAINT uq_notifications_clinic_dedupe DO NOTHING;
+        RETURN 'offered';
+    END IF;
+    RETURN 'none';
+END
+$$;
+
 CREATE FUNCTION queue_updates_match(p_clinic uuid, p_branch uuid, p_slot uuid, p_request text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
 DECLARE
     v_staff record;
     v_slot appointment_slots;
-    v_wait waiting_lists;
-    v_now timestamptz;
     v_outcome text := 'none';
 BEGIN
     SELECT * INTO v_staff FROM shift_resolve_staff(p_clinic, p_branch);
@@ -168,38 +247,9 @@ BEGIN
     WHERE (clinic_id, branch_id, id) = (p_clinic, p_branch, p_slot)
     FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
-    v_now := clock_timestamp();
     IF NOT EXISTS (SELECT FROM appointments WHERE slot_id = p_slot AND status IN ('cancelled', 'expired', 'rescheduled'))
        OR NOT queue_updates_capacity_open(v_slot) THEN RAISE EXCEPTION 'conflict'; END IF;
-    UPDATE waiting_lists SET status = 'expired', version = version + 1
-    WHERE offered_slot_id = p_slot AND status IN ('offered', 'accepted') AND offer_until <= v_now;
-    IF EXISTS (SELECT FROM waiting_lists WHERE offered_slot_id = p_slot AND status IN ('offered', 'accepted')) THEN
-        v_outcome := 'already_offered';
-    ELSE
-        -- Service serialization is derived from the scope above. It prevents a simultaneous offer
-        -- on a second released slot from skipping the first eligible position unnecessarily.
-        PERFORM pg_advisory_xact_lock(hashtextextended('queue_service:' || v_slot.service_id::text, 0));
-        SELECT w.* INTO v_wait FROM waiting_lists w
-        JOIN patients p ON p.id = w.patient_id AND p.status = 'active'
-        JOIN users u ON u.id = p.user_id AND u.status = 'active'
-        WHERE w.service_id = v_slot.service_id AND w.status = 'queued'
-          AND v_slot.starts_at >= w.earliest AND v_slot.starts_at > v_now AND v_slot.starts_at < w.latest
-          AND NOT EXISTS (SELECT FROM appointments a WHERE a.patient_id = w.patient_id
-            AND a.slot_id = p_slot AND a.status IN ('held','confirmed','checked_in','in_service'))
-        ORDER BY w.priority DESC, w.created_at, w.id LIMIT 1 FOR UPDATE OF w;
-        IF FOUND THEN
-            UPDATE waiting_lists SET status = 'offered', offered_slot_id = p_slot,
-                offered_doctor_id = v_slot.doctor_id, offered_at = v_now,
-                offer_until = least(v_now + interval '5 minutes', v_slot.starts_at),
-                version = version + 1 WHERE id = v_wait.id;
-            INSERT INTO notifications(clinic_id, branch_id, user_id, channel, template, dedupe_key, status, queue_purpose)
-            SELECT p_clinic, p_branch, p.user_id, 'in_app', 'waitlist_offer',
-                'queue_offer:' || v_wait.id, 'delivered', 'clinic_updates'
-            FROM patients p WHERE p.id = v_wait.patient_id
-            ON CONFLICT ON CONSTRAINT uq_notifications_clinic_dedupe DO NOTHING;
-            v_outcome := 'offered';
-        END IF;
-    END IF;
+    v_outcome := queue_updates_match_slot_internal(v_slot);
     INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
     VALUES (v_staff.actor_id, p_clinic, p_branch, 'match', 'allow', 'authorized', p_request);
     RETURN jsonb_build_object('outcome', v_outcome);
@@ -281,26 +331,114 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION queue_updates_branch(p_clinic uuid, p_branch uuid, p_request text) RETURNS jsonb
+CREATE FUNCTION queue_updates_encode_cursor(p_clinic uuid, p_branch uuid, p_day date, p_seq bigint) RETURNS text
+LANGUAGE sql SET search_path = pg_catalog, @schema@, pg_temp AS $$
+    SELECT regexp_replace(
+        translate(
+            encode(
+                convert_to(
+                    jsonb_build_object('c', p_clinic, 'b', p_branch, 'd', p_day, 's', p_seq)::text,
+                    'UTF8'
+                ),
+                'base64'
+            ),
+            '+/=', '-_ '
+        ),
+        '[\r\n ]+', '', 'g'
+    )
+$$;
+
+CREATE FUNCTION queue_updates_branch(p_clinic uuid, p_branch uuid, p_cursor text, p_request text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
 DECLARE
     v_staff record;
+    v_day date := (clock_timestamp() AT TIME ZONE 'Africa/Cairo')::date;
+    v_min_seq bigint;
+    v_head_seq bigint;
+    v_decoded jsonb;
+    v_cursor_seq bigint;
+    v_cursor_day date;
+    v_mode text := 'snapshot';
     v_items jsonb;
 BEGIN
     SELECT * INTO v_staff FROM shift_resolve_staff(p_clinic, p_branch);
     IF NOT (v_staff.can_desk OR v_staff.can_doctor) THEN RAISE EXCEPTION 'forbidden'; END IF;
-    SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'number', q.number,
-                   'status', q.status, 'version', q.version, 'delay_minutes', q.delay_minutes)
-                   ORDER BY q.number, q.id), '[]'::jsonb) INTO v_items
-    FROM (
-        SELECT x.* FROM queue_entries x WHERE (x.clinic_id, x.branch_id) = (p_clinic, p_branch)
-          AND x.local_day = (clock_timestamp() AT TIME ZONE 'Africa/Cairo')::date
-          AND (v_staff.can_desk OR x.doctor_id = v_staff.doctor_id)
-        ORDER BY x.number, x.id LIMIT 100
-    ) q;
+    SELECT min(seq), coalesce(max(seq), 0) INTO v_min_seq, v_head_seq
+    FROM queue_stream_events
+    WHERE (clinic_id, branch_id, local_day) = (p_clinic, p_branch, v_day);
+
+    IF p_cursor IS NOT NULL THEN
+        IF length(p_cursor) NOT BETWEEN 8 AND 512 OR p_cursor !~ '^[A-Za-z0-9_-]+$' THEN
+            RAISE EXCEPTION 'validation_error';
+        END IF;
+        BEGIN
+            v_decoded := convert_from(
+                decode(
+                    replace(replace(rpad(p_cursor, ((length(p_cursor) + 3) / 4) * 4, '='), '-', '+'), '_', '/'),
+                    'base64'
+                ),
+                'UTF8'
+            )::jsonb;
+        EXCEPTION WHEN OTHERS THEN
+            RAISE EXCEPTION 'validation_error';
+        END;
+        IF jsonb_typeof(v_decoded) <> 'object'
+           OR NOT (v_decoded ?& ARRAY['c', 'b', 'd', 's']) THEN
+            RAISE EXCEPTION 'validation_error';
+        END IF;
+        IF (v_decoded->>'c') IS DISTINCT FROM p_clinic::text
+           OR (v_decoded->>'b') IS DISTINCT FROM p_branch::text THEN
+            RAISE EXCEPTION 'not_found';
+        END IF;
+        BEGIN
+            v_cursor_day := (v_decoded->>'d')::date;
+            v_cursor_seq := (v_decoded->>'s')::bigint;
+        EXCEPTION WHEN OTHERS THEN
+            RAISE EXCEPTION 'validation_error';
+        END;
+        IF v_cursor_seq < 0 THEN RAISE EXCEPTION 'validation_error'; END IF;
+        IF v_cursor_day <> v_day
+           OR v_cursor_seq > v_head_seq
+           OR (v_min_seq IS NOT NULL AND v_cursor_seq > 0 AND v_cursor_seq < v_min_seq - 1)
+           OR (v_min_seq IS NOT NULL AND v_cursor_seq = 0 AND v_min_seq > 1) THEN
+            v_mode := 'snapshot_reload';
+        ELSE
+            v_mode := 'delta';
+        END IF;
+    END IF;
+
+    IF v_mode = 'delta' THEN
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'number', q.number,
+                       'status', q.status, 'version', q.version, 'delay_minutes', q.delay_minutes)
+                       ORDER BY q.number, q.id), '[]'::jsonb) INTO v_items
+        FROM (
+            SELECT DISTINCT ON (x.id) x.*
+            FROM queue_stream_events e
+            JOIN queue_entries x ON x.id = e.queue_entry_id
+            WHERE (e.clinic_id, e.branch_id, e.local_day) = (p_clinic, p_branch, v_day)
+              AND e.seq > v_cursor_seq
+              AND (v_staff.can_desk OR x.doctor_id = v_staff.doctor_id)
+            ORDER BY x.id, e.seq DESC LIMIT 100
+        ) q;
+    ELSE
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'number', q.number,
+                       'status', q.status, 'version', q.version, 'delay_minutes', q.delay_minutes)
+                       ORDER BY q.number, q.id), '[]'::jsonb) INTO v_items
+        FROM (
+            SELECT x.* FROM queue_entries x WHERE (x.clinic_id, x.branch_id) = (p_clinic, p_branch)
+              AND x.local_day = v_day
+              AND (v_staff.can_desk OR x.doctor_id = v_staff.doctor_id)
+            ORDER BY x.number, x.id LIMIT 100
+        ) q;
+    END IF;
     INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
     VALUES (v_staff.actor_id, p_clinic, p_branch, 'branch', 'allow', 'authorized', p_request);
-    RETURN jsonb_build_object('items', v_items, 'as_of', statement_timestamp());
+    RETURN jsonb_build_object(
+        'items', v_items,
+        'mode', v_mode,
+        'cursor', queue_updates_encode_cursor(p_clinic, p_branch, v_day, v_head_seq),
+        'as_of', statement_timestamp()
+    );
 END
 $$;
 
@@ -638,5 +776,367 @@ BEGIN
         RAISE EXCEPTION 'not_found';
     END IF;
     RETURN queue_updates_support_retry_original(p_notification_id, p_body, p_request);
+END
+$$;
+
+-- T014: Versioned outbox leasing/consumption and inbox deduplication under restricted runtime role.
+CREATE FUNCTION queue_updates_outbox_lease(p_worker uuid, p_limit integer, p_lease_seconds integer, p_request text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_now timestamptz := clock_timestamp();
+    v_limit integer := least(greatest(coalesce(p_limit, 10), 1), 25);
+    v_lease interval := make_interval(secs => least(greatest(coalesce(p_lease_seconds, 30), 5), 300));
+    v_items jsonb;
+BEGIN
+    IF p_worker IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,64}$' THEN
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    -- Recover expired leases: dead-letter after 3 attempts, otherwise re-ready.
+    UPDATE outbox_events
+    SET status = CASE WHEN attempts >= 3 THEN 'dead' ELSE 'ready' END,
+        lease_until = NULL,
+        lease_owner = NULL
+    WHERE status = 'leased' AND lease_until <= v_now;
+
+    WITH picked AS (
+        SELECT o.id FROM outbox_events o
+        WHERE o.status = 'ready' AND o.available_at <= v_now
+        ORDER BY o.available_at, o.created_at, o.id
+        LIMIT v_limit
+        FOR UPDATE SKIP LOCKED
+    ),
+    leased AS (
+        UPDATE outbox_events o
+        SET status = 'leased',
+            attempts = o.attempts + 1,
+            lease_owner = p_worker,
+            lease_until = v_now + v_lease
+        FROM picked
+        WHERE o.id = picked.id
+        RETURNING o.*
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', l.id,
+        'clinic_id', l.clinic_id,
+        'branch_id', l.branch_id,
+        'kind', l.kind,
+        'aggregate_id', l.aggregate_id,
+        'aggregate_version', l.aggregate_version,
+        'event_key', l.event_key,
+        'schema_revision', l.schema_revision,
+        'attempts', l.attempts,
+        'request_id', l.request_id
+    ) ORDER BY l.available_at, l.created_at, l.id), '[]'::jsonb) INTO v_items
+    FROM leased l;
+
+    INSERT INTO queue_update_audit(actor_id, action, result, reason_code, request_id)
+    VALUES (NULL, 'outbox_lease', 'allow', 'worker_authorized', p_request);
+    RETURN jsonb_build_object('events', v_items);
+END
+$$;
+
+CREATE FUNCTION queue_updates_outbox_complete(p_event_id uuid, p_worker uuid, p_request text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_now timestamptz := clock_timestamp();
+    v_event outbox_events;
+    v_digest text;
+    v_inbox inbox_events;
+    v_appt appointments;
+    v_slot appointment_slots;
+    v_prev_id uuid;
+    v_outcome jsonb;
+    v_suppressed integer := 0;
+BEGIN
+    IF p_event_id IS NULL OR p_worker IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,64}$' THEN
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    SELECT * INTO v_event FROM outbox_events WHERE id = p_event_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    IF v_event.status <> 'leased' OR v_event.lease_owner IS DISTINCT FROM p_worker
+       OR v_event.lease_until IS NULL OR v_event.lease_until <= v_now THEN
+        RAISE EXCEPTION 'conflict';
+    END IF;
+    IF v_event.schema_revision <> 1 THEN
+        UPDATE outbox_events SET status = 'dead', lease_until = NULL, lease_owner = NULL WHERE id = p_event_id;
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+
+    v_digest := encode(
+        pg_catalog.sha256(
+            convert_to(
+                jsonb_build_object(
+                    'kind', v_event.kind,
+                    'aggregate_id', v_event.aggregate_id,
+                    'aggregate_version', v_event.aggregate_version,
+                    'event_key', v_event.event_key,
+                    'schema_revision', v_event.schema_revision
+                )::text,
+                'UTF8'
+            )
+        ),
+        'hex'
+    );
+
+    SELECT * INTO v_inbox FROM inbox_events
+    WHERE source = 'outbox_worker' AND event_key = v_event.event_key
+    FOR UPDATE;
+    IF FOUND THEN
+        IF v_inbox.digest <> v_digest THEN
+            UPDATE outbox_events SET status = 'dead', lease_until = NULL, lease_owner = NULL WHERE id = p_event_id;
+            RAISE EXCEPTION 'conflict';
+        END IF;
+        UPDATE outbox_events SET status = 'published', lease_until = NULL, lease_owner = NULL WHERE id = p_event_id;
+        INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
+        VALUES (NULL, v_event.clinic_id, v_event.branch_id, 'outbox_replay_dedup', 'allow', 'worker_authorized', p_request);
+        RETURN jsonb_build_object('event_id', v_event.id, 'status', 'published', 'replayed', true, 'outcome', v_inbox.outcome);
+    END IF;
+
+    INSERT INTO inbox_events(clinic_id, branch_id, source, event_key, digest, status, schema_revision)
+    VALUES (v_event.clinic_id, v_event.branch_id, 'outbox_worker', v_event.event_key, v_digest, 'received', v_event.schema_revision)
+    RETURNING * INTO v_inbox;
+
+    IF v_event.kind IN ('appointment.cancelled', 'appointment.expired') THEN
+        SELECT * INTO v_appt FROM appointments WHERE id = v_event.aggregate_id;
+        IF FOUND THEN
+            IF v_event.kind = 'appointment.cancelled' THEN
+                UPDATE notifications SET status = 'skipped', error_code = 'authorization_or_visit_changed',
+                    updated_at = v_now, version = version + 1
+                WHERE appointment_id = v_appt.id AND queue_purpose IS NOT NULL AND status = 'queued';
+                GET DIAGNOSTICS v_suppressed = ROW_COUNT;
+            END IF;
+            SELECT * INTO v_slot FROM appointment_slots
+            WHERE (clinic_id, branch_id, id) = (v_appt.clinic_id, v_appt.branch_id, v_appt.slot_id)
+            FOR UPDATE;
+            IF FOUND AND queue_updates_capacity_open(v_slot) THEN
+                v_outcome := jsonb_build_object(
+                    'action', 'waitlist_match',
+                    'match_outcome', queue_updates_match_slot_internal(v_slot),
+                    'suppressed_reminders', v_suppressed
+                );
+            ELSE
+                v_outcome := jsonb_build_object(
+                    'action', 'waitlist_match',
+                    'match_outcome', 'capacity_closed',
+                    'suppressed_reminders', v_suppressed
+                );
+            END IF;
+        ELSE
+            v_outcome := jsonb_build_object('action', 'ignored', 'reason', 'missing_aggregate');
+        END IF;
+    ELSIF v_event.kind = 'appointment.rescheduled' THEN
+        IF v_event.payload ? 'previous_id' THEN
+            v_prev_id := (v_event.payload->>'previous_id')::uuid;
+            SELECT * INTO v_appt FROM appointments WHERE id = v_prev_id;
+            IF FOUND THEN
+                UPDATE notifications SET status = 'skipped', error_code = 'authorization_or_visit_changed',
+                    updated_at = v_now, version = version + 1
+                WHERE appointment_id = v_appt.id AND queue_purpose IS NOT NULL AND status = 'queued';
+                GET DIAGNOSTICS v_suppressed = ROW_COUNT;
+                SELECT * INTO v_slot FROM appointment_slots
+                WHERE (clinic_id, branch_id, id) = (v_appt.clinic_id, v_appt.branch_id, v_appt.slot_id)
+                FOR UPDATE;
+                IF FOUND AND queue_updates_capacity_open(v_slot) THEN
+                    v_outcome := jsonb_build_object(
+                        'action', 'waitlist_match',
+                        'match_outcome', queue_updates_match_slot_internal(v_slot),
+                        'suppressed_reminders', v_suppressed
+                    );
+                ELSE
+                    v_outcome := jsonb_build_object(
+                        'action', 'waitlist_match',
+                        'match_outcome', 'capacity_closed',
+                        'suppressed_reminders', v_suppressed
+                    );
+                END IF;
+            ELSE
+                v_outcome := jsonb_build_object('action', 'ignored', 'reason', 'missing_previous');
+            END IF;
+        ELSE
+            v_outcome := jsonb_build_object('action', 'ignored', 'reason', 'missing_previous');
+        END IF;
+    ELSE
+        v_outcome := jsonb_build_object('action', 'no_op', 'kind', v_event.kind);
+    END IF;
+
+    UPDATE inbox_events
+    SET status = CASE WHEN v_outcome->>'action' = 'ignored' THEN 'ignored' ELSE 'processed' END,
+        outcome = v_outcome,
+        processed_at = v_now,
+        version = version + 1
+    WHERE id = v_inbox.id;
+
+    UPDATE outbox_events SET status = 'published', lease_until = NULL, lease_owner = NULL WHERE id = p_event_id;
+
+    INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
+    VALUES (NULL, v_event.clinic_id, v_event.branch_id, 'outbox_complete', 'allow', 'worker_authorized', p_request);
+    RETURN jsonb_build_object('event_id', v_event.id, 'status', 'published', 'replayed', false, 'outcome', v_outcome);
+END
+$$;
+
+CREATE FUNCTION queue_updates_outbox_fail(p_event_id uuid, p_worker uuid, p_request text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_now timestamptz := clock_timestamp();
+    v_event outbox_events;
+    v_next text;
+BEGIN
+    IF p_event_id IS NULL OR p_worker IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,64}$' THEN
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    SELECT * INTO v_event FROM outbox_events WHERE id = p_event_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    IF v_event.status <> 'leased' OR v_event.lease_owner IS DISTINCT FROM p_worker THEN
+        RAISE EXCEPTION 'conflict';
+    END IF;
+    v_next := CASE WHEN v_event.attempts >= 3 THEN 'dead' ELSE 'ready' END;
+    UPDATE outbox_events
+    SET status = v_next,
+        available_at = CASE WHEN v_next = 'ready' THEN v_now + interval '30 seconds' ELSE available_at END,
+        lease_until = NULL,
+        lease_owner = NULL
+    WHERE id = p_event_id;
+    INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
+    VALUES (NULL, v_event.clinic_id, v_event.branch_id, 'outbox_fail', 'allow', 'worker_authorized', p_request);
+    RETURN jsonb_build_object('event_id', v_event.id, 'status', v_next, 'attempts', v_event.attempts);
+END
+$$;
+
+CREATE FUNCTION queue_updates_outbox_replay(p_clinic uuid, p_branch uuid, p_event_id uuid, p_request text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_staff record;
+    v_event outbox_events;
+BEGIN
+    SELECT * INTO v_staff FROM shift_resolve_staff(p_clinic, p_branch);
+    IF NOT v_staff.can_desk THEN RAISE EXCEPTION 'forbidden'; END IF;
+    SELECT * INTO v_event FROM outbox_events
+    WHERE id = p_event_id AND clinic_id = p_clinic AND branch_id = p_branch
+    FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    IF v_event.status = 'leased' AND v_event.lease_until > clock_timestamp() THEN
+        RAISE EXCEPTION 'conflict';
+    END IF;
+    UPDATE outbox_events
+    SET status = 'ready',
+        attempts = 0,
+        available_at = clock_timestamp(),
+        lease_until = NULL,
+        lease_owner = NULL
+    WHERE id = p_event_id
+    RETURNING * INTO v_event;
+    INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
+    VALUES (v_staff.actor_id, p_clinic, p_branch, 'outbox_replay', 'allow', 'authorized', p_request);
+    RETURN jsonb_build_object('event_id', v_event.id, 'status', v_event.status, 'attempts', v_event.attempts);
+END
+$$;
+
+CREATE FUNCTION queue_updates_inbox_ingest(
+    p_clinic uuid, p_branch uuid, p_source text, p_event_key text, p_digest text,
+    p_schema_revision integer, p_notice_id uuid, p_mode text, p_request text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    v_now timestamptz := clock_timestamp();
+    v_inbox inbox_events;
+    v_notice notifications;
+    v_appt appointments;
+    v_pref notification_preferences;
+    v_allowed boolean;
+    v_attempt integer;
+    v_result jsonb;
+BEGIN
+    IF p_source NOT IN ('simulated_delivery', 'outbox_worker')
+       OR p_event_key IS NULL OR length(btrim(p_event_key)) NOT BETWEEN 1 AND 128
+       OR p_digest IS NULL OR p_digest !~ '^[0-9a-f]{64}$'
+       OR p_schema_revision IS NULL OR p_schema_revision <> 1
+       OR p_mode NOT IN ('delivered', 'rejected', 'uncertain', 'reconciled', 'unresolved')
+       OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,64}$' THEN
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    IF p_clinic IS NULL OR p_branch IS NULL
+       OR NOT EXISTS (SELECT FROM branches WHERE (clinic_id, id) = (p_clinic, p_branch) AND status = 'active') THEN
+        RAISE EXCEPTION 'not_found';
+    END IF;
+
+    SELECT * INTO v_inbox FROM inbox_events
+    WHERE source = p_source AND event_key = p_event_key
+    FOR UPDATE;
+    IF FOUND THEN
+        IF v_inbox.digest <> p_digest THEN RAISE EXCEPTION 'conflict'; END IF;
+        IF v_inbox.clinic_id IS DISTINCT FROM p_clinic OR v_inbox.branch_id IS DISTINCT FROM p_branch THEN
+            RAISE EXCEPTION 'not_found';
+        END IF;
+        RETURN jsonb_build_object(
+            'id', v_inbox.id, 'source', v_inbox.source, 'event_key', v_inbox.event_key,
+            'status', v_inbox.status, 'outcome', v_inbox.outcome, 'replayed', true
+        );
+    END IF;
+
+    IF p_notice_id IS NOT NULL THEN
+        SELECT * INTO v_notice FROM notifications
+        WHERE (clinic_id, branch_id, id) = (p_clinic, p_branch, p_notice_id)
+          AND queue_purpose IN ('reminders', 'clinic_updates')
+          AND channel IN ('sms', 'email', 'web_push')
+        FOR UPDATE;
+        IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    END IF;
+
+    INSERT INTO inbox_events(clinic_id, branch_id, source, event_key, digest, status, schema_revision)
+    VALUES (p_clinic, p_branch, p_source, p_event_key, p_digest, 'received', p_schema_revision)
+    RETURNING * INTO v_inbox;
+
+    IF p_notice_id IS NOT NULL THEN
+        IF v_notice.error_code = 'ack_unknown' THEN
+            UPDATE notifications SET
+                status = CASE WHEN p_mode = 'reconciled' THEN 'delivered' ELSE 'exhausted' END,
+                error_code = CASE WHEN p_mode = 'reconciled' THEN NULL ELSE 'unconfirmed_delivery' END,
+                updated_at = v_now, version = version + 1
+            WHERE id = p_notice_id RETURNING * INTO v_notice;
+        ELSIF v_notice.status IN ('queued', 'failed') THEN
+            SELECT * INTO v_appt FROM appointments WHERE id = v_notice.appointment_id;
+            SELECT * INTO v_pref FROM notification_preferences f WHERE f.user_id = v_notice.user_id
+              AND f.clinic_id IS NULL AND (f.purpose, f.channel) = (v_notice.queue_purpose, v_notice.channel)
+            FOR UPDATE;
+            v_allowed := v_pref.enabled IS TRUE AND v_pref.verified_at IS NOT NULL
+                AND v_appt.status IN ('confirmed', 'checked_in')
+                AND EXISTS (SELECT FROM patients p WHERE p.id = v_appt.patient_id AND p.user_id = v_notice.user_id)
+                AND coalesce(privacy_check_send_permitted(v_appt.patient_id, v_notice.queue_purpose)->>'permitted', 'false') = 'true'
+                AND NOT EXISTS (SELECT FROM notification_preferences f
+                  WHERE (f.user_id, f.clinic_id, f.purpose, f.channel) =
+                        (v_notice.user_id, p_clinic, v_notice.queue_purpose, v_notice.channel)
+                    AND NOT f.enabled);
+            IF NOT coalesce(v_allowed, false) THEN
+                UPDATE notifications SET status = 'skipped', error_code = 'authorization_or_visit_changed',
+                    updated_at = v_now, version = version + 1
+                WHERE id = p_notice_id RETURNING * INTO v_notice;
+            ELSE
+                v_attempt := v_notice.attempts + 1;
+                UPDATE notifications SET attempts = v_attempt, updated_at = v_now, version = version + 1,
+                    provider_ref = 'simulated-' || p_notice_id::text,
+                    status = CASE WHEN p_mode = 'delivered' THEN 'delivered'
+                                  WHEN p_mode = 'uncertain' OR v_attempt < 3 THEN 'failed' ELSE 'exhausted' END,
+                    error_code = CASE WHEN p_mode = 'delivered' THEN NULL WHEN p_mode = 'uncertain' THEN 'ack_unknown'
+                                      ELSE 'simulated_rejection' END,
+                    deliver_at = CASE WHEN p_mode IN ('rejected', 'uncertain') THEN v_now + interval '30 seconds'
+                                      ELSE v_notice.deliver_at END
+                WHERE id = p_notice_id RETURNING * INTO v_notice;
+            END IF;
+        END IF;
+        v_result := queue_updates_notice_json(v_notice);
+    ELSE
+        v_result := jsonb_build_object('mode', p_mode, 'recorded', true);
+    END IF;
+
+    UPDATE inbox_events
+    SET status = 'processed', outcome = v_result, processed_at = v_now, version = version + 1
+    WHERE id = v_inbox.id
+    RETURNING * INTO v_inbox;
+
+    INSERT INTO queue_update_audit(actor_id, clinic_id, branch_id, action, result, reason_code, request_id)
+    VALUES (NULL, p_clinic, p_branch, 'inbox_ingest', 'allow', 'worker_authorized', p_request);
+    RETURN jsonb_build_object(
+        'id', v_inbox.id, 'source', v_inbox.source, 'event_key', v_inbox.event_key,
+        'status', v_inbox.status, 'outcome', v_inbox.outcome, 'replayed', false
+    );
 END
 $$;

@@ -11,7 +11,7 @@ const clinicShiftPath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|me(?:
 const supportGovernancePath = /^\/api\/v1\/(?:auth\/(?:login|logout|mfa\/verify)|support\/(?:cases(?:\/(?:escalate-overdue|[^/]+(?:\/(?:replies|access))?))?|grants\/[^/]+\/revoke|notifications\/[^/]+\/retry)|clinics\/[^/]+\/(?:audit|branches\/[^/]+\/(?:handoffs|support-routing|alerts(?:\/[^/]+\/ack)?))|admin\/(?:overview|health|settings\/flags|audit|users))$/;
 const aiReceptionistPath = /^\/api\/v1\/(?:me\/conversations|clinics\/[^/]+\/(?:receptionist(?:\/preview)?|knowledge(?:\/[^/]+\/(?:publish|withdraw))?|conversations(?:\/[^/]+(?:\/(?:messages|handoff))?)?|handoffs(?:\/[^/]+\/acknowledge)?|branches\/[^/]+\/actions\/[^/]+\/decision))$/;
 
-const queueUpdatesPath = /^\/api\/v1\/(?:me\/(?:queue\/[A-Za-z0-9_-]+|notification-preferences|notifications(?:\/[^/]+\/read)?)|clinics\/[^/]+\/branches\/[^/]+\/(?:waitlist(?:\/(?:match|[^/]+\/(?:accept|decline|leave)))?|queue\/events|delay-notices|queue-reminders|queue-notifications(?:\/[^/]+\/simulate)?))$/;
+const queueUpdatesPath = /^\/api\/v1\/(?:me\/(?:queue\/[A-Za-z0-9_-]+|notification-preferences|notifications(?:\/[^/]+\/read)?)|clinics\/[^/]+\/branches\/[^/]+\/(?:waitlist(?:\/(?:match|[^/]+\/(?:accept|decline|leave)))?|queue\/events|delay-notices|queue-reminders|queue-notifications(?:\/[^/]+\/simulate)?|queue-outbox\/[^/]+\/replay))$/;
 
 export default defineConfig(({ mode }) => {
   const gallery = mode === "shell" || process.env.VITE_CAREDESK_SHELL_GALLERY === "1";

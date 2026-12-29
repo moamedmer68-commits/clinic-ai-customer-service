@@ -29,10 +29,14 @@ def test_queue_tables_are_forced_and_disposable_rollback_is_linear(identity_post
             SELECT relname, relrowsecurity, relforcerowsecurity, has_table_privilege(oid, 'SELECT')
             FROM pg_class
             WHERE relnamespace = current_schema()::regnamespace
-              AND relname IN ('waiting_lists', 'notification_preferences', 'queue_update_audit', 'queue_update_receipts')
+              AND relname IN (
+                  'waiting_lists', 'notification_preferences', 'queue_update_audit',
+                  'queue_update_receipts', 'inbox_events', 'queue_stream_events'
+              )
             ORDER BY relname
         """)).all() == [(name, True, True, False) for name in (
-            "notification_preferences", "queue_update_audit", "queue_update_receipts", "waiting_lists"
+            "inbox_events", "notification_preferences", "queue_stream_events",
+            "queue_update_audit", "queue_update_receipts", "waiting_lists",
         )]
     migrate(pg, "downgrade", "012_ground_clinic_reception")
     with pg.writer.begin() as db:
@@ -40,6 +44,8 @@ def test_queue_tables_are_forced_and_disposable_rollback_is_linear(identity_post
         assert db.scalar(text("SELECT to_regclass('notification_preferences')")) is None
         assert db.scalar(text("SELECT to_regclass('queue_update_audit')")) is None
         assert db.scalar(text("SELECT to_regclass('queue_update_receipts')")) is None
+        assert db.scalar(text("SELECT to_regclass('inbox_events')")) is None
+        assert db.scalar(text("SELECT to_regclass('queue_stream_events')")) is None
         assert db.scalar(text("SELECT to_regclass('queue_entries') IS NOT NULL"))
         assert db.scalar(text("SELECT to_regclass('notifications') IS NOT NULL"))
     migrate(pg, "upgrade", "013_deliver_queue_updates")

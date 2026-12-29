@@ -18,7 +18,7 @@ _ARGUMENTS = {
     "match": ("clinic", "branch", "slot"),
     "decide": ("clinic", "branch", "entry", "decision", "version"),
     "turn": ("visit",),
-    "branch": ("clinic", "branch"),
+    "branch": ("clinic", "branch", "cursor"),
     "preferences": (),
     "set_preference": ("purpose", "channel", "enabled", "locale", "start", "end", "version"),
     "inbox": (),
@@ -26,6 +26,7 @@ _ARGUMENTS = {
     "delay": ("clinic", "branch", "entry", "version"),
     "reminders": ("clinic", "branch"),
     "delivery": ("clinic", "branch", "notice", "mode"),
+    "outbox_replay": ("clinic", "branch", "event_id"),
 }
 _COMMANDS = {
     name: text(f"SELECT queue_updates_{name}(" + ", ".join(f":{arg}" for arg in (*args, "request_id")) + ")")

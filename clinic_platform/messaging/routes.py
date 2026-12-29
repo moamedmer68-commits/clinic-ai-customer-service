@@ -133,8 +133,8 @@ def turn(request: Request, visit: str):
 
 
 @router.get(BRANCH + "/queue/events")
-def branch(request: Request, clinic_id: UUID, branch_id: UUID):
-    return _response(request, "branch", clinic=clinic_id, branch=branch_id)
+def branch(request: Request, clinic_id: UUID, branch_id: UUID, cursor: str | None = None):
+    return _response(request, "branch", clinic=clinic_id, branch=branch_id, cursor=cursor)
 
 
 @router.get("/me/notification-preferences")
@@ -180,13 +180,18 @@ def simulate_delivery(request: Request, clinic_id: UUID, branch_id: UUID, notice
     return _response(request, "delivery", clinic=clinic_id, branch=branch_id, notice=notice_id)
 
 
+@router.post(BRANCH + "/queue-outbox/{event_id}/replay")
+def replay_outbox_event(request: Request, clinic_id: UUID, branch_id: UUID, event_id: UUID):
+    return _response(request, "outbox_replay", status=202, clinic=clinic_id, branch=branch_id, event_id=event_id)
+
+
 class QueueUpdatesAccessFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if record.name != "uvicorn.access" or not isinstance(record.args, tuple) or len(record.args) != 5:
             return True
         peer, method, target, protocol, status = record.args
         if isinstance(target, str) and re.search(
-            r"/(?:waitlist|me/queue|queue/events|me/notification-preferences|me/notifications|delay-notices|queue-reminders|queue-notifications)(?:[/?]|$)",
+            r"/(?:waitlist|me/queue|queue/events|me/notification-preferences|me/notifications|delay-notices|queue-reminders|queue-notifications|queue-outbox)(?:[/?]|$)",
             target,
         ):
             record.args = (peer, method, "/api/v1/[queue-update]", protocol, status)

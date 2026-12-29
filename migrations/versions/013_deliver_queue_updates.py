@@ -16,6 +16,8 @@ TABLES = (
     "notification_preferences",
     "queue_update_audit",
     "queue_update_receipts",
+    "inbox_events",
+    "queue_stream_events",
 )
 
 OPERATIONS = (
@@ -25,7 +27,7 @@ OPERATIONS = (
     "queue_updates_match(uuid, uuid, uuid, text)",
     "queue_updates_decide(uuid, uuid, uuid, text, integer, text)",
     "queue_updates_turn(text, text)",
-    "queue_updates_branch(uuid, uuid, text)",
+    "queue_updates_branch(uuid, uuid, text, text)",
     "queue_updates_preferences(text)",
     "queue_updates_set_preference(text, text, boolean, text, time, time, integer, text)",
     "queue_updates_inbox(text)",
@@ -33,6 +35,11 @@ OPERATIONS = (
     "queue_updates_delay(uuid, uuid, uuid, integer, text)",
     "queue_updates_reminders(uuid, uuid, text)",
     "queue_updates_delivery(uuid, uuid, uuid, text, text)",
+    "queue_updates_outbox_lease(uuid, integer, integer, text)",
+    "queue_updates_outbox_complete(uuid, uuid, text)",
+    "queue_updates_outbox_fail(uuid, uuid, text)",
+    "queue_updates_outbox_replay(uuid, uuid, uuid, text)",
+    "queue_updates_inbox_ingest(uuid, uuid, text, text, text, integer, uuid, text, text)",
 )
 
 SUPPORT_RETRY = "support_gov_process_notification_retry"
