@@ -53,3 +53,7 @@ Feature 013 (`011_govern_support_cases`) is being developed concurrently in `wt-
 
 1. Unset `AI_RECEPTIONIST_ENABLED` on the API process and rebuild frontend without `VITE_AI_RECEPTIONIST_ENABLED=1` (all 014 routes return `404`, `GroundedReception-*` chunks omitted, manual discovery/booking/visits/support remain 100% operational).
 2. Preserve all committed appointments, support tickets, knowledge revisions, usage aggregates, and audit logs. Guarded downgrade `alembic downgrade 010_run_clinic_shift` is verified on empty disposable databases and refuses execution when 014 evidence exists.
+
+## Integrated follow-up
+
+On `chore/integrate-013-014`, migration 012 has the fixed parent `011_govern_support_cases`. The local integration handoff records the verified regression totals, rollback with preservation of Feature 013 evidence, and the live Edge journey from published clinic selection through staff acknowledgment. The Feature 014 human acceptance checklist remains open. [Integration handoff](../../SESSION_HANDOFF.md)
