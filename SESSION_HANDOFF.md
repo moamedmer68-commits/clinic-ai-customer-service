@@ -1,6 +1,32 @@
 # CareDesk session handoff
 
-**2026-12-29 · local synthetic verification**
+**2026-12-30 · local synthetic verification**
+
+## Integration 015 and 016
+
+`chore/integrate-015-016` starts at `chore/integrate-013-014` (`df9c40c`). It completes Feature `015` task `T014` (`7142332` on `feature/015-deliver-queue-updates`), merges Feature `015` (`db58f5a`) and Feature `016` (`852a9d6`), deterministically pins `014_reconcile_clinic_payments.down_revision = "013_deliver_queue_updates"`, and adds the combined PostgreSQL 16 integration suite under `tests/integration_015_016/`.
+
+- **Single linear Alembic head:** `014_reconcile_clinic_payments → 013_deliver_queue_updates → 012_ground_clinic_reception`. Empty disposable databases complete `014 → 013 → 012 → 014` cleanly; guarded downgrades refuse execution when committed `015` or `016` evidence exists.
+- **Feature 015 (`T014` completed):** `QueueEventWorker` (`clinic_platform/messaging/worker.py`) leases ready/expired-lease `outbox_events` via `FOR UPDATE SKIP LOCKED` under the restricted runtime role, automatically matches released slots on `appointment.cancelled` / `expired` / `rescheduled`, suppresses obsolete queued reminders, records deduplicated outcomes in forced-RLS `inbox_events` (rejecting digest mismatches with `409`), supports staff-scoped outbox replay (`POST B/queue-outbox/{event_id}/replay`), and adds opaque scoped stream cursors (`GET B/queue/events?cursor=...` returning `snapshot`, `delta`, `snapshot_reload` on retention gap, `422` on malformed cursor, and `404` on foreign-branch cursor).
+- **Feature 016 integrated alongside 015:** Sandbox hosted checkout (`SANDBOX_PAYMENTS_ENABLED=true`, >=32-char `SANDBOX_PAYMENTS_SIGNING_SECRET`), HMAC-verified callbacks, durable `billing_inbox_events` deduplication, bounded electronic refunds with independent fresh-MFA approval, and daily EGP electronic settlement run cleanly alongside Feature 015 waitlists, queue updates, and outbox processing.
+- **Default-off isolation preserved:** Backend flags (`QUEUE_UPDATES_ENABLED`, `SANDBOX_PAYMENTS_ENABLED`) and frontend flags (`VITE_QUEUE_UPDATES_ENABLED`, `VITE_SANDBOX_PAYMENTS_ENABLED`) remain default-off. Disabling either flag isolates its routes (`404`) and omits its lazy chunks (`0` chunks) without affecting booking, shift, support, or the peer feature.
+
+### Verification (`chore/integrate-015-016`)
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL 16 Features `012`–`016` + `integration_013_014` + `integration_015_016` | **62 passed, 0 failed, 0 skipped** (`015`: 11/11 incl. `T014`; `016`: 13/13; `integration_015_016`: 3/3; `012`–`014` + `integration_013_014`: 35/35). |
+| Migration & rollback | Single head `014_reconcile_clinic_payments`, forced RLS & denied direct runtime reads across all 015 (`6` tables) and 016 (`4` tables), clean `014 → 013 → 012 → 014` round-trip, and guarded downgrade refusal on non-empty evidence. |
+| Compile & YAML validation | `compileall` (`main.py`, `clinic_platform`, `migrations`) passed; `.github/workflows/ci.yml` (`17` suites) and `queue-updates.openapi.yml` (`13` paths) valid YAML. |
+| Frontend TypeScript & Vite builds | Default-off build: `0` `QueueUpdates-*` and `0` `Finance-*` chunks. Opt-in build: both lazy bundles emitted cleanly (`0` TS errors). |
+| Disjoint Playwright discovery | `DISJOINT_15_OK` across all 15 suites (`ui`, `shell`, `perf`, `workplace`, `directory`, `discovery`, `schedule`, `booking`, `portal`, `privacy`, `shift`, `support`, `assistant`, `queue`, `finance`). |
+| Playwright on Microsoft Edge | **19 passed, 0 failed** (`queue`: 4/4, `finance`: 3/3, `shift`: 3/3, `support`: 3/3, `assistant`: 3/3, `patient-portal`: 3/3). |
+
+### Open human & release gates
+
+Human acceptance, independent two-reviewer walkthroughs, native Egyptian Arabic review, Risk Register decisions (`D03`/`D04`/`D05`/`D07`), staffed rehearsals, and the Feature 024 pilot gate remain explicitly **OPEN** in [015 review](specs/015-deliver-queue-updates/review.md) and [016 review](specs/016-reconcile-clinic-payments/review.md). Features `017`–`024` remain unstarted.
+
+---
 
 ## Integration 013 and 014
 
@@ -34,13 +60,4 @@ The live screenshots are saved locally under `frontend/test-results/reception-in
 
 Disable the relevant backend switches and rebuild with the corresponding frontend switches disabled. Preserve committed visits, cases and audits. Use the guarded schema downgrade only on a validated empty disposable target.
 
-The human review requirements remain open in [013 review](specs/013-govern-support-cases/review.md) and [014 review](specs/014-ground-clinic-reception/review.md). This includes independent reviewers, native Egyptian Arabic review, clinical wording sign-off, the sealed provider evaluation and staffed rehearsal. Feature 017 remains unstarted.
-
-## Parallel feature worktrees
-
-| Feature and branch | Implementation checkpoint | Verified locally |
-| --- | --- | --- |
-| 015 · `feature/015-deliver-queue-updates` · `.worktrees/015` | `f20ed5c` | 8 PostgreSQL 16 tests, 4 Edge tests, default-off and opt-in builds. Waitlist matching, private queue polling, preferences, simulated delivery and consent withdrawal. |
-| 016 · `feature/016-reconcile-clinic-payments` · `.worktrees/016` | `d26c854` | 13 PostgreSQL 16 tests, 3 Edge tests, default-off and opt-in builds. Sandbox deposits, verified booking evidence, bounded refunds, and electronic settlement alongside the cash drawer. |
-
-Both worktrees use the 013/014 merge as their base and have a single Alembic head when checked independently. Feature 015 automatic outbox processing and event-inbox replay remain open alongside the cursor-based stream. The Feature 016 parent needs to be pinned explicitly in a future combined integration. [015 handoff](.worktrees/015/specs/015-deliver-queue-updates/SESSION_HANDOFF.md) · [016 handoff](.worktrees/016/specs/016-reconcile-clinic-payments/SESSION_HANDOFF.md)
+The human review requirements remain open in [013 review](specs/013-govern-support-cases/review.md) and [014 review](specs/014-ground-clinic-reception/review.md). This includes independent reviewers, native Egyptian Arabic review, clinical wording sign-off, the sealed provider evaluation and staffed rehearsal.

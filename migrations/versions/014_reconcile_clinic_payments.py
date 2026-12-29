@@ -7,11 +7,7 @@ from sqlalchemy import text
 
 
 revision = "014_reconcile_clinic_payments"
-down_revision = (
-    "013_deliver_queue_updates"
-    if Path(__file__).with_name("013_deliver_queue_updates.py").exists()
-    else "012_ground_clinic_reception"
-)
+down_revision = "013_deliver_queue_updates"
 branch_labels = None
 depends_on = None
 

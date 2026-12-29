@@ -12,11 +12,7 @@ from tests.reconcile_clinic_payments.conftest import migrate
 
 
 HEAD = "014_reconcile_clinic_payments"
-PREVIOUS = (
-    "013_deliver_queue_updates"
-    if Path("migrations/versions/013_deliver_queue_updates.py").exists()
-    else "012_ground_clinic_reception"
-)
+PREVIOUS = "013_deliver_queue_updates"
 
 
 def test_linear_head():
