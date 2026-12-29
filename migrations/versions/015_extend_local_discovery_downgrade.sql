@@ -1,0 +1,13 @@
+DROP FUNCTION local_discovery_update_branch_coordinates(uuid, uuid, numeric, numeric, integer, text);
+DROP FUNCTION local_discovery_upsert_branch_insurance(uuid, uuid, jsonb, integer, text);
+DROP FUNCTION local_discovery_doctor_reviews(uuid, text);
+DROP FUNCTION local_discovery_published_snapshot(date, text, text);
+DROP FUNCTION local_discovery_list_insurers(text);
+DROP FUNCTION local_discovery_record_denial(text, text, text);
+DROP FUNCTION local_discovery_resolve_manager(uuid, uuid);
+DROP FUNCTION local_discovery_audit_append(uuid, uuid, uuid, text, text, text, text);
+DROP TRIGGER local_discovery_audit_no_truncate ON local_discovery_audit;
+DROP TRIGGER local_discovery_audit_immutable ON local_discovery_audit;
+DROP TRIGGER local_discovery_branch_insurance_no_overlap ON branch_insurance;
+DROP FUNCTION local_discovery_check_branch_insurance_overlap();
+DROP TABLE local_discovery_audit, reviews, branch_insurance, insurance_providers;

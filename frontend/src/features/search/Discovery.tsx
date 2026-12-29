@@ -131,6 +131,9 @@ export default function Discovery() {
             </DiscoveryLink>
             <DiscoveryLink href="/specialties" aria-current={active === "/specialties" ? "page" : undefined}>{copy.specialties}</DiscoveryLink>
             <DiscoveryLink href="/clinics" aria-current={active === "/clinics" ? "page" : undefined}>{copy.clinics}</DiscoveryLink>
+            {import.meta.env.VITE_LOCAL_DISCOVERY_ENABLED === "1" && (
+              <a href={browserHref("/nearby", locale)}>{copy.nearby}</a>
+            )}
           </nav>
           <Button className="cat-language" variant="quiet" onClick={() => setLocale(locale === "ar-EG" ? "en-EG" : "ar-EG")}
             lang={locale === "ar-EG" ? "en" : "ar"}>{copy.language}</Button>

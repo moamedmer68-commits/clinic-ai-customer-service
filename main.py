@@ -127,6 +127,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
     )
     provider_discovery_enabled = os.getenv("PROVIDER_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    local_discovery_enabled = provider_discovery_enabled and (
+        os.getenv("LOCAL_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    )
     doctor_inventory_enabled = clinic_directory_enabled and (
         os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
     )
@@ -187,6 +190,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.catalog.search import Catalog
 
         redact_catalog_access_logs()
+    if local_discovery_enabled:
+        from clinic_platform.local_discovery.routes import (
+            redact_local_discovery_access_logs,
+            router as local_discovery_router,
+        )
+        from clinic_platform.local_discovery.service import LocalDiscoveryService
+
+        redact_local_discovery_access_logs()
     if doctor_inventory_enabled:
         from clinic_platform.scheduling.routes import redact_schedule_access_logs, router as schedule_router
         from clinic_platform.scheduling.service import InventoryService
@@ -336,6 +347,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
             QueueUpdatesService(account.engine, account.trusted_origins)
             if queue_updates_enabled and account is not None else None
         )
+        app.state.local_discovery = (
+            LocalDiscoveryService(account.engine, account.trusted_origins)
+            if local_discovery_enabled and account is not None else None
+        )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
             try:
@@ -440,6 +455,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(clinic_directory_router)
     if provider_discovery_enabled:
         api.include_router(catalog_router)
+    if local_discovery_enabled:
+        api.include_router(local_discovery_router)
     if doctor_inventory_enabled:
         api.include_router(schedule_router)
     if booking_authority_enabled:

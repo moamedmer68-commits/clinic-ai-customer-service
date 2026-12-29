@@ -110,6 +110,11 @@ jobs:
             name: Sandbox checkout, refund and daily reconciliation
             database: caredesk_003_test
             path: tests/reconcile_clinic_payments
+          - id: '017'
+            fixture: '003'
+            name: Extend local discovery, branch insurance validity and conditional reviews
+            database: caredesk_003_test
+            path: tests/extend_local_discovery
     services:
       postgres:
         image: postgres:16-alpine
@@ -235,7 +240,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           elif [[ "$SUITE_ID" == 010 ]]; then
@@ -299,6 +304,8 @@ jobs:
         run: npx playwright test --config=playwright.queue.config.ts --forbid-only
       - name: Run Playwright sandbox checkout, refund and daily reconciliation tests
         run: npx playwright test --config=playwright.finance.config.ts --forbid-only
+      - name: Run Playwright local discovery tests
+        run: npx playwright test --config=playwright.local-discovery.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -359,7 +366,8 @@ jobs:
             const assistant = files("npx playwright test --config=playwright.assistant.config.ts --list");
             const queue = files("npx playwright test --config=playwright.queue.config.ts --list");
             const finance = files("npx playwright test --config=playwright.finance.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance };
+            const localDiscovery = files("npx playwright test --config=playwright.local-discovery.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);
