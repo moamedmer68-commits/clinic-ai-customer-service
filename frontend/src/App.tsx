@@ -37,6 +37,8 @@ const WorkplaceTeam = import.meta.env.VITE_WORKPLACE_GRANTS_ENABLED === "1"
   ? lazy(() => import("./features/workplace-grants/Team")) : undefined;
 const ClinicSetup = import.meta.env.VITE_CLINIC_DIRECTORY_ENABLED === "1"
   ? lazy(() => import("./features/clinics/Setup")) : undefined;
+const ProviderDiscovery = import.meta.env.VITE_PROVIDER_DISCOVERY_ENABLED === "1"
+  ? lazy(() => import("./features/search/Discovery")) : undefined;
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
@@ -48,6 +50,13 @@ export default function App() {
   }
   if (ShellGallery && window.location.pathname === "/") {
     return <Suspense fallback={null}><ShellGallery /></Suspense>;
+  }
+  const path = window.location.pathname;
+  const guestHome = path === "/" && !new URLSearchParams(window.location.search).has("token") &&
+    !sessionStorage.getItem(TOKEN_KEY);
+  if (ProviderDiscovery && (guestHome || ["/search", "/specialties", "/clinics", "/compare"].includes(path) ||
+    /^\/(?:doctors|clinics)\/[^/]+$/.test(path))) {
+    return <Suspense fallback={null}><ProviderDiscovery /></Suspense>;
   }
   return <LegacyApp />;
 }

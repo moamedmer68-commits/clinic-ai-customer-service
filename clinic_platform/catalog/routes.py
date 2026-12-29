@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 import logging
 import re
-from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -86,9 +85,19 @@ def clinic(request: Request, ref: str):
     return _respond(request, lambda service, _locale: service.detail("clinics", _reference(ref)))
 
 
-@router.get("/{kind}")
-def taxonomy(request: Request, kind: Literal["specializations", "areas", "governorates"]):
-    return _respond(request, lambda service, _locale: {"items": service.facets(kind)})
+@router.get("/specializations")
+def specializations(request: Request):
+    return _respond(request, lambda service, _locale: {"items": service.facets("specializations")})
+
+
+@router.get("/areas")
+def areas(request: Request):
+    return _respond(request, lambda service, _locale: {"items": service.facets("areas")})
+
+
+@router.get("/governorates")
+def governorates(request: Request):
+    return _respond(request, lambda service, _locale: {"items": service.facets("governorates")})
 
 
 class CatalogAccessFilter(logging.Filter):

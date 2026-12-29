@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from datetime import date as CalendarDate, datetime
+from datetime import date as CalendarDate, datetime, timedelta
 import hashlib
 import json
 import re
@@ -26,7 +26,9 @@ class AvailabilitySource(Protocol):
 
     live: bool
 
-    def next_times(self, service_ids: tuple[str, ...], day: CalendarDate | None) -> Mapping[str, str]: ...
+    def next_times(
+        self, service_ids: tuple[str, ...], start: CalendarDate | None, end: CalendarDate | None,
+    ) -> Mapping[str, str]: ...
 
 
 _ARABIC_LETTERS = str.maketrans("أإآٱىةـ", "اااايه ")
@@ -55,6 +57,8 @@ class Query(BaseModel):
     min_fee: int | None = Field(default=None, ge=0, le=100_000_000)
     max_fee: int | None = Field(default=None, ge=0, le=100_000_000)
     date: CalendarDate | None = None
+    date_from: CalendarDate | None = None
+    date_until: CalendarDate | None = None
     sort: Literal["relevance", "price", "earliest"] = "relevance"
     limit: int = Field(default=20, ge=1, le=50)
     cursor: str | None = Field(default=None, max_length=100)
@@ -67,10 +71,23 @@ class Query(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def fee_order(self):
+    def ranges(self):
         if self.min_fee is not None and self.max_fee is not None and self.min_fee > self.max_fee:
             raise ValueError("Invalid fee bounds")
+        interval = self.date_from is not None or self.date_until is not None
+        if interval:
+            if self.date is not None or self.date_from is None or self.date_until is None:
+                raise ValueError("Provide a date or both interval bounds")
+            if not timedelta(0) < self.date_until - self.date_from <= timedelta(days=60):
+                raise ValueError("Invalid date interval")
+        if self.date == CalendarDate.max:
+            raise ValueError("Invalid date")
         return self
+
+    def interval(self) -> tuple[CalendarDate | None, CalendarDate | None]:
+        if self.date is not None:
+            return self.date, self.date + timedelta(days=1)
+        return self.date_from, self.date_until
 
 
 class Cursors:
@@ -147,13 +164,14 @@ class Catalog:
         return self.availability is not None and self.availability.live
 
     def _availability(self, cards: list[dict], query: Query) -> Mapping[str, str]:
-        requested = query.date is not None or query.sort == "earliest"
+        start, end = query.interval()
+        requested = start is not None or query.sort == "earliest"
         if self.availability is None or not self.availability.live:
             if requested:
                 raise SearchError("availability_unavailable")
             return {}
         try:
-            times = self.availability.next_times(tuple(row["id"] for row in cards), query.date)
+            times = self.availability.next_times(tuple(row["id"] for row in cards), start, end)
             for time in times.values():
                 _instant(time)
             return times
@@ -181,6 +199,7 @@ class Catalog:
             if score is not None:
                 matches.append((score, row))
         times = self._availability([row for _, row in matches], query)
+        date_filtered = query.interval()[0] is not None
 
         def sort_key(item):
             score, row = item
@@ -193,7 +212,7 @@ class Catalog:
             return score, available, row["id"]
 
         return [dict(row, next_time=times.get(row["id"])) for _, row in sorted(matches, key=sort_key)
-                if query.date is None or row["id"] in times]
+                if not date_filtered or row["id"] in times]
 
     def _page(self, rows: list[dict], query: Query, locale: str, kind: str) -> dict:
         binding = hashlib.sha256(json.dumps(
@@ -219,7 +238,7 @@ class Catalog:
             rank.setdefault(row["clinic_id"], index)
         q = normalized(query.q)
         clinic_only = not any((query.specialty, query.gender, query.min_fee is not None,
-                               query.max_fee is not None, query.date, query.sort != "relevance"))
+                               query.max_fee is not None, query.interval()[0], query.sort != "relevance"))
         rows = [row for row in data["clinics"] if row["id"] in rank or (
             clinic_only and (not q or q in _words(row["name"])) and any(
                 _matches_location(branch, query) for branch in row["branches"]
@@ -245,7 +264,8 @@ class Catalog:
         current = {row["id"]: row for row in self.source()["cards"]}
         rows = [current[ref] for ref in refs if ref in current]
         types = {(row["service_type"], row["currency"]) for row in rows}
-        return {"items": self._doctor_matches(rows, Query()), "omitted": len(refs) - len(rows),
+        times = self._availability(rows, Query())
+        return {"items": [dict(row, next_time=times.get(row["id"])) for row in rows], "omitted": len(refs) - len(rows),
                 "comparable": len(rows) > 1 and len(types) == 1 and all(row["amount_minor"] is not None for row in rows)}
 
     def facets(self, kind: Literal["specializations", "areas", "governorates"]) -> list[dict]:

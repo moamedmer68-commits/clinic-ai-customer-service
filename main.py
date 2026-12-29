@@ -117,7 +117,7 @@ def _perform_pending_action(action: dict[str, Any], patient_id: int) -> str:
 _record_pending_turn = record_pending_turn
 
 
-def create_app(*, workplace_invite_notifier=None) -> FastAPI:
+def create_app(*, workplace_invite_notifier=None, provider_availability=None) -> FastAPI:
     workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
     account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
     workplace_grants_enabled = account_lifecycle_enabled and (
@@ -209,7 +209,9 @@ def create_app(*, workplace_invite_notifier=None) -> FastAPI:
         if provider_discovery_enabled and app.state.clinic_directory is not None:
             try:
                 aliases = approved_aliases(os.getenv("PROVIDER_DISCOVERY_APPROVED_ALIASES", ""))
-                app.state.provider_catalog = Catalog(DirectoryProjection(account.engine), approved_aliases=aliases)
+                app.state.provider_catalog = Catalog(
+                    DirectoryProjection(account.engine), approved_aliases=aliases, availability=provider_availability,
+                )
             except (OSError, ValueError):
                 logger.error("Provider discovery started without approved alias configuration")
         yield
