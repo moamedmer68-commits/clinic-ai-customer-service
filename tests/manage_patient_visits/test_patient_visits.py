@@ -250,3 +250,21 @@ def test_us3_account_switch_foreign_visit_and_cursor_isolation(patient_portal_en
     assert [row["id"] for row in expired_list.json()["items"]] == [hold_id]
     assert expired_list.json()["items"][0]["current_status"] == "expired"
     assert expired_list.json()["items"][0]["permitted_actions"] == []
+
+
+def test_cursor_decoder_handles_dot_bytes_in_hmac_signature():
+    import base64
+    from uuid import UUID, uuid4
+    from clinic_platform.patient_portal.service import PatientPortalService
+
+    svc = PatientPortalService(None, frozenset(), cursor_secret=b"0" * 32)  # type: ignore[arg-type]
+    dot_hits = 0
+    for index in range(200):
+        appt_id = str(uuid4())
+        cursor = svc._encode_cursor("actor-1", "filter-1", f"2026-12-31T10:00:{index % 60:02d}+02:00", appt_id)
+        if b"." in base64.urlsafe_b64decode(cursor)[-32:]:
+            dot_hits += 1
+        _, decoded_id = svc._decode_cursor(cursor, "actor-1", "filter-1")
+        assert decoded_id == UUID(appt_id)
+    assert dot_hits > 0
+

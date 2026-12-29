@@ -71,7 +71,9 @@ class PatientPortalService:
     def _decode_cursor(self, cursor: str, actor_id: str, filter_digest: str) -> tuple[datetime, UUID]:
         try:
             raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-            payload, sig = raw.rsplit(b".", 1)
+            if len(raw) <= 33 or raw[-33:-32] != b".":
+                raise PatientPortalError("validation_error")
+            payload, sig = raw[:-33], raw[-32:]
             expected_sig = hmac.new(self._cursor_secret, payload, hashlib.sha256).digest()
             if not hmac.compare_digest(sig, expected_sig):
                 raise PatientPortalError("validation_error")
