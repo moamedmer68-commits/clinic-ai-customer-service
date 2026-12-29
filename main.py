@@ -130,6 +130,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     doctor_inventory_enabled = clinic_directory_enabled and (
         os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
     )
+    booking_authority_enabled = doctor_inventory_enabled and (
+        os.getenv("BOOKING_AUTHORITY_ENABLED", "").strip().lower() == "true"
+    )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
 
@@ -167,6 +170,11 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.scheduling.service import InventoryService
 
         redact_schedule_access_logs()
+    if booking_authority_enabled:
+        from clinic_platform.booking.routes import redact_booking_access_logs, router as booking_router
+        from clinic_platform.booking.service import BookingService
+
+        redact_booking_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -217,6 +225,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.doctor_inventory = (
             InventoryService(account.engine, account.trusted_origins)
             if doctor_inventory_enabled and account is not None else None
+        )
+        app.state.booking_authority = (
+            BookingService(account.engine, account.trusted_origins)
+            if booking_authority_enabled and account is not None else None
         )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
@@ -324,6 +336,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(catalog_router)
     if doctor_inventory_enabled:
         api.include_router(schedule_router)
+    if booking_authority_enabled:
+        api.include_router(booking_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
