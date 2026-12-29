@@ -45,9 +45,16 @@ const BookingAuthority = import.meta.env.VITE_BOOKING_AUTHORITY_ENABLED === "1"
   ? lazy(() => import("./features/booking/Booking")) : undefined;
 const PatientPortal = import.meta.env.VITE_PATIENT_PORTAL_ENABLED === "1"
   ? lazy(() => import("./features/patient-portal/PatientPortal")) : undefined;
+const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
+  ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (ClinicShift && (SHIFT_PATHS.includes(window.location.pathname)
+    || /^\/work\/(?:visits|receipts)\/[^/]+$/.test(window.location.pathname))) {
+    return <Suspense fallback={null}><ClinicShift /></Suspense>;
+  }
   if (PatientPortal && (["/me", "/me/visits", "/me/profile", "/me/help", "/me/sign-in", "/book/review"].includes(window.location.pathname)
     || /^\/book\/[^/]+$/.test(window.location.pathname)
     || /^\/visits\/[^/]+(?:\/(?:receipt|move|cancel))?$/.test(window.location.pathname))) {
