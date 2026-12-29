@@ -578,7 +578,7 @@ test("US3 ar-EG 768px & en-EG 1280px: F01 cash retry, F02 printable receipt & F0
 
   // Submit variance close -> transitions to pending_approval; switch to en-EG 1280px and approve!
   await page.getByRole("button", { name: "تقديم إغلاق اليوم" }).click();
-  await expect(page.getByText("بانتظار اعتماد مستقل")).toBeVisible();
+  await expect(page.getByRole("status").getByText("بانتظار اعتماد مستقل")).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "English" }).click();
