@@ -49,10 +49,19 @@ const PrivacyRights = import.meta.env.VITE_PRIVACY_RIGHTS_ENABLED === "1"
   ? lazy(() => import("./features/privacy/PrivacyRights")) : undefined;
 const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
   ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
+const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
+  ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
+const SUPPORT_PATHS = [
+  "/work/handoffs", "/work/activity", "/work/inbox",
+  "/admin", "/admin/support", "/admin/users", "/admin/settings", "/admin/health", "/admin/audit",
+];
 const SHIFT_PATHS = ["/work/today", "/work/book", "/work/patients", "/work/queue", "/work/doctor", "/work/payments", "/work/close"];
 const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/work/offerings", "/work/preview", "/work/profile", "/admin/clinics", "/admin/doctors"];
 
 export default function App() {
+  if (SupportGovernance && SUPPORT_PATHS.includes(window.location.pathname)) {
+    return <Suspense fallback={null}><SupportGovernance /></Suspense>;
+  }
   if (PrivacyRights && ["/me/privacy", "/admin/privacy"].includes(window.location.pathname)) {
     return <Suspense fallback={null}><PrivacyRights /></Suspense>;
   }
