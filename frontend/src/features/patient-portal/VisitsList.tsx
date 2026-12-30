@@ -321,6 +321,11 @@ export function VisitsList({
                     <Button type="button" onClick={() => onOpenVisit(visit)}>
                       {copy.openDetail}
                     </Button>
+                    {import.meta.env.VITE_OUTCOMES_ENABLED === "1" && visit.status === "completed" && (
+                      <a href={"/visits/" + encodeURIComponent(visit.id) + "/review?lang=" + locale}>
+                        {locale === "ar-EG" ? "قيّم الزيارة" : "Review visit"}
+                      </a>
+                    )}
                     {visit.permitted_actions.includes("reschedule") && (
                       <Button type="button" variant="secondary" onClick={() => onMoveVisit(visit)}>
                         {copy.moveVisit}

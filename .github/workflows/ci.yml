@@ -130,6 +130,16 @@ jobs:
             name: Platform administration and 019-020 continuity integration
             database: caredesk_003_test
             path: tests/administer_platform
+          - id: '021'
+            fixture: '003'
+            name: Verified review moderation and suppressed outcome reports
+            database: caredesk_003_test
+            path: tests/review_and_measure
+          - id: '022'
+            fixture: '003'
+            name: Offline channel approval and 021-022 isolation integration
+            database: caredesk_003_test
+            path: tests/connect_approved_channel
     services:
       postgres:
         image: postgres:16-alpine
@@ -255,7 +265,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018 --ignore=tests/meter_subscriptions --ignore=tests/administer_platform --ignore=tests/integration_019_020)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018 --ignore=tests/meter_subscriptions --ignore=tests/administer_platform --ignore=tests/integration_019_020 --ignore=tests/review_and_measure --ignore=tests/connect_approved_channel --ignore=tests/integration_021_022)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           elif [[ "$SUITE_ID" == 010 ]]; then
@@ -270,6 +280,8 @@ jobs:
             args+=(tests/integration_017_018)
           elif [[ "$SUITE_ID" == 020 ]]; then
             args+=(tests/integration_019_020)
+          elif [[ "$SUITE_ID" == 022 ]]; then
+            args+=(tests/integration_021_022)
           fi
           # The feature suites include the Alembic upgrade, downgrade and re-upgrade tests.
           python -m pytest -q -p no:cacheprovider "${args[@]}"
@@ -296,13 +308,15 @@ jobs:
       - run: npm ci
       - name: Type-check and build the production frontend
         run: npm run build
-      - name: Verify subscription and administration bundle flags
+      - name: Verify subscription, administration, outcomes and channel bundle flags
         run: |
-          test -z "$(find dist/assets -name 'Subscriptions-*' -o -name 'PlatformAdmin-*')"
+          test -z "$(find dist/assets -name 'Subscriptions-*' -o -name 'PlatformAdmin-*' -o -name 'Outcomes-*' -o -name 'ApprovedChannel-*')"
           build_dir="$(mktemp -d)"
-          VITE_SUBSCRIPTIONS_ENABLED=1 VITE_PLATFORM_ADMIN_ENABLED=1 npx vite build --outDir "$build_dir"
+          VITE_SUBSCRIPTIONS_ENABLED=1 VITE_PLATFORM_ADMIN_ENABLED=1 VITE_OUTCOMES_ENABLED=1 VITE_APPROVED_CHANNEL_ENABLED=1 npx vite build --outDir "$build_dir"
           test -n "$(find "$build_dir/assets" -name 'Subscriptions-*.js')"
           test -n "$(find "$build_dir/assets" -name 'PlatformAdmin-*.js')"
+          test -n "$(find "$build_dir/assets" -name 'Outcomes-*.js')"
+          test -n "$(find "$build_dir/assets" -name 'ApprovedChannel-*.js')"
       - run: npx playwright install --with-deps chromium
       - name: Run Playwright application tests
         run: npm run test:ui -- --forbid-only
@@ -338,6 +352,10 @@ jobs:
         run: npx playwright test --config=playwright.subscriptions.config.ts --forbid-only
       - name: Run Playwright platform administration tests
         run: npx playwright test --config=playwright.platform-admin.config.ts --forbid-only
+      - name: Run Playwright verified review tests
+        run: npx playwright test --config=playwright.outcomes.config.ts --forbid-only
+      - name: Run Playwright approved channel tests
+        run: npx playwright test --config=playwright.approved-channel.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -402,7 +420,9 @@ jobs:
             const delegation = files("npx playwright test --config=playwright.delegation.config.ts --list");
             const subscriptions = files("npx playwright test --config=playwright.subscriptions.config.ts --list");
             const platformAdmin = files("npx playwright test --config=playwright.platform-admin.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation, subscriptions, platformAdmin };
+            const outcomes = files("npx playwright test --config=playwright.outcomes.config.ts --list");
+            const approvedChannel = files("npx playwright test --config=playwright.approved-channel.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation, subscriptions, platformAdmin, outcomes, approvedChannel };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);

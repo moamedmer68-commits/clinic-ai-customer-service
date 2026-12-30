@@ -2,6 +2,14 @@
 
 **2026-12-30 · local synthetic verification**
 
+## Features 021–022 · Integration handoff
+
+`chore/integrate-021-022` is stacked on PR #9 at `358c2f0`. Revision `020_connect_approved_channel` follows `019_review_and_measure`, which follows `018_administer_platform`.
+
+The outcomes API adds verified reviews and scoped monthly reports. Feature 017 keeps its existing public route with low-cohort suppression enabled for the new review capability. The calendar sandbox is limited to independently approved busy-interval previews. Its callback and receipts are separate from payment settlement and appointment booking. Disconnect fences receipt processing and removes the stored interval details. Both capabilities and both browser chunks are default-off.
+
+D01–D09, SC-003, native Egyptian Arabic review, vendor selection and the Feature 024 controlled pilot activation remain **OPEN**. Remaining technical acceptance is tracked in each feature review.
+
 ## Features 019–020 · Integration handoff
 
 `chore/integrate-019-020` starts at `36ff849` on the PR #8 branch and combines Features 019 and 020. Alembic revision `018_administer_platform` follows `017_meter_subscriptions`, which follows `016_delegate_patient_access`. Each feature stays default-off in the API and frontend.
