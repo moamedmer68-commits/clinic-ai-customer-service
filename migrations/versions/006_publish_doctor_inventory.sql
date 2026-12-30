@@ -521,7 +521,7 @@ $$;
 
 CREATE FUNCTION schedule_live_next_times(p_services uuid[],p_start date,p_end date)
 RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,@schema@,pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,@schema@,pg_temp SET jit=off AS $$
 DECLARE
     now_at timestamptz := clock_timestamp();
     horizon_end date := (now_at AT TIME ZONE 'Africa/Cairo')::date + 60;
@@ -533,7 +533,7 @@ BEGIN
     IF p_start IS NOT NULL AND p_end IS NOT NULL AND (p_end<=p_start OR p_end-p_start>60) THEN
         RAISE EXCEPTION 'validation_error';
     END IF;
-    WITH eligible AS (
+    WITH eligible AS MATERIALIZED (
         SELECT
             (preview->>'clinic_id')::uuid AS clinic_id,
             (branch->>'id')::uuid AS branch_id,
