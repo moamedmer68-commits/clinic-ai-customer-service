@@ -150,6 +150,11 @@ jobs:
             name: Controlled pilot validation and 023-024 rehearsal integration
             database: caredesk_003_test
             path: tests/validate_pilot
+          - id: geo-seo
+            fixture: '003'
+            name: Technical GEO and SEO discovery readiness
+            database: caredesk_003_test
+            path: tests/geo_seo_readiness
     services:
       postgres:
         image: postgres:16-alpine
@@ -275,7 +280,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018 --ignore=tests/meter_subscriptions --ignore=tests/administer_platform --ignore=tests/integration_019_020 --ignore=tests/review_and_measure --ignore=tests/connect_approved_channel --ignore=tests/integration_021_022 --ignore=tests/rehearse_recovery --ignore=tests/validate_pilot --ignore=tests/integration_023_024)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018 --ignore=tests/meter_subscriptions --ignore=tests/administer_platform --ignore=tests/integration_019_020 --ignore=tests/review_and_measure --ignore=tests/connect_approved_channel --ignore=tests/integration_021_022 --ignore=tests/rehearse_recovery --ignore=tests/validate_pilot --ignore=tests/integration_023_024 --ignore=tests/geo_seo_readiness)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           elif [[ "$SUITE_ID" == 010 ]]; then
@@ -368,6 +373,8 @@ jobs:
         run: npx playwright test --config=playwright.outcomes.config.ts --forbid-only
       - name: Run Playwright approved channel tests
         run: npx playwright test --config=playwright.approved-channel.config.ts --forbid-only
+      - name: Run Playwright Technical GEO and SEO tests
+        run: npx playwright test --config=playwright.geo-seo.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -434,7 +441,8 @@ jobs:
             const platformAdmin = files("npx playwright test --config=playwright.platform-admin.config.ts --list");
             const outcomes = files("npx playwright test --config=playwright.outcomes.config.ts --list");
             const approvedChannel = files("npx playwright test --config=playwright.approved-channel.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation, subscriptions, platformAdmin, outcomes, approvedChannel };
+            const geoSeo = files("npx playwright test --config=playwright.geo-seo.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation, subscriptions, platformAdmin, outcomes, approvedChannel, geoSeo };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);

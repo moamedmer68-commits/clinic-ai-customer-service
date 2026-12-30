@@ -1,6 +1,7 @@
 import { MapPin, Printer } from "lucide-react";
 import qrcode from "qrcode-generator";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { applyClinicSeo } from "../../seo/metadata";
 import { Button, Field, Select } from "../../ui/controls/Inputs";
 import { Feedback } from "../../ui/feedback/States";
 import { useDirectory, type Branch, type ClinicDetail } from "./api";
@@ -49,6 +50,23 @@ export function ClinicProfile() {
   const copy = discoveryCopy(locale);
   const [retry, setRetry] = useState(0);
   const data = useDirectory<ClinicDetail>("clinics/" + encodeURIComponent(location.path.split("/")[2]), locale, epoch + retry);
+  useEffect(() => {
+    if (data.status !== "ready") return;
+    const clinic = data.value;
+    const branch = clinic.branches.find((item) => item.id === location.filters.get("branch")) ?? clinic.branches[0];
+    const ar = locale === "ar-EG";
+    const street = branch
+      ? (ar ? branch.address.street_ar || branch.address.street_en : branch.address.street_en || branch.address.street_ar)
+      : undefined;
+    applyClinicSeo({
+      slugOrId: clinic.slug || clinic.id,
+      name: label(clinic.name, locale),
+      area: branch?.area ? label(branch.area, locale) : undefined,
+      phone: branch?.phone,
+      street,
+      locale: ar ? "ar-EG" : "en",
+    });
+  }, [data, locale, location.filters]);
   if (data.status === "loading") return <Loading />;
   if (data.status === "error") return <Unavailable notFound={data.code === "not_found"} retry={() => setRetry((value) => value + 1)} />;
   const clinic = data.value;

@@ -10,6 +10,7 @@ import { DoctorProfile } from "./DoctorProfile";
 import { discoveryCopy } from "./messages";
 import { browserHref, DiscoveryLink, DiscoveryNavigation, type LocationOptions, type SearchLocation } from "./navigation";
 import { Results, Specialties } from "./Results";
+import { applyRouteSeo } from "../../seo/metadata";
 import "../../ui/tokens.css";
 import "../../ui/typography.css";
 import "../../ui/layout.css";
@@ -80,6 +81,9 @@ export default function Discovery() {
     const address = browserHref(urlWith(location.path, location.filters), locale);
     if (window.location.pathname + window.location.search !== address) {
       history.replaceState({ ...history.state, discoveryQuery: location.query }, "", address);
+    }
+    if (!/^\/(?:clinics|doctors)\/[^/]+$/.test(location.path)) {
+      applyRouteSeo(location.path, locale === "ar-EG" ? "ar-EG" : "en");
     }
   }, [locale, location]);
 

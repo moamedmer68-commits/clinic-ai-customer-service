@@ -487,7 +487,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
                 logger.exception("Unhandled application error", extra={"request_id": request.state.request_id})
                 response = error_response(request, 500, "internal_error", "The request could not be processed.")
         response.headers["X-Request-ID"] = request.state.request_id
-        response.headers["Cache-Control"] = "no-store"
+        if request.url.path in ("/robots.txt", "/sitemap.xml", "/llms.txt") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=300"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         with api.state.metrics_lock:
             api.state.metrics[f"http_{response.status_code // 100}xx"] += 1
         return response
@@ -518,9 +521,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
             "request_id": request.state.request_id,
         }
 
+    from clinic_platform.geo_seo.routes import router as geo_seo_router
+
     api.include_router(patient_router)
     api.include_router(chat_router)
     api.include_router(staff_router)
+    api.include_router(geo_seo_router)
     if workplace_enabled:
         api.include_router(workplace_router)
     if account_lifecycle_enabled:

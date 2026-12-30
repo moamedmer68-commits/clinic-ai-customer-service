@@ -1,0 +1,52 @@
+# CareDesk Static Fallback Crawl Policy
+User-agent: *
+Allow: /
+Allow: /search
+Allow: /clinics
+Allow: /specialties
+Allow: /doctors/
+Allow: /nearby
+Allow: /llms.txt
+Disallow: /me
+Disallow: /me/
+Disallow: /work
+Disallow: /work/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api
+Disallow: /api/
+Disallow: /auth
+Disallow: /auth/
+Disallow: /visits
+Disallow: /visits/
+Disallow: /book
+Disallow: /book/
+Disallow: /payments
+Disallow: /payments/
+Disallow: /webhooks
+Disallow: /webhooks/
+Disallow: /patient
+Disallow: /staff
+Disallow: /execute
+Disallow: /health
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /me
+Disallow: /work
+Disallow: /admin
+Disallow: /api
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /me
+Disallow: /work
+Disallow: /admin
+Disallow: /api
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /me
+Disallow: /work
+Disallow: /admin
+Disallow: /api

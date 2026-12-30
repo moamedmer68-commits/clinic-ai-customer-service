@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { applyDoctorSeo } from "../../seo/metadata";
 import { Field, Select } from "../../ui/controls/Inputs";
 import { Feedback } from "../../ui/feedback/States";
 import { useDirectory, type Doctor } from "./api";
@@ -12,6 +13,19 @@ export function DoctorProfile() {
   const copy = discoveryCopy(locale);
   const [retry, setRetry] = useState(0);
   const doctor = useDirectory<Doctor>("doctors/" + encodeURIComponent(location.path.split("/")[2]), locale, retry + epoch);
+  useEffect(() => {
+    if (doctor.status !== "ready") return;
+    const { id, name, offerings } = doctor.value;
+    const specs = [...new Map(offerings.flatMap((item) => item.specialties).map((item) => [item.code, item])).values()]
+      .map((item) => label(item, locale))
+      .filter(Boolean);
+    applyDoctorSeo({
+      id,
+      name: label(name, locale),
+      specialties: specs,
+      locale: locale === "ar-EG" ? "ar-EG" : "en",
+    });
+  }, [doctor, locale]);
   if (doctor.status === "loading") return <Loading />;
   if (doctor.status === "error") return <Unavailable doctor notFound={doctor.code === "not_found"} retry={() => setRetry((value) => value + 1)} />;
   const { name, offerings } = doctor.value;
