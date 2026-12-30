@@ -120,6 +120,9 @@ _record_pending_turn = record_pending_turn
 def create_app(*, workplace_invite_notifier=None, provider_availability=None) -> FastAPI:
     workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
     account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
+    platform_admin_enabled = account_lifecycle_enabled and (
+        os.getenv("PLATFORM_ADMIN_ENABLED", "").strip().lower() == "true"
+    )
     workplace_grants_enabled = account_lifecycle_enabled and (
         os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
     )
@@ -286,6 +289,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
 
         redact_delegation_access_logs()
 
+    if platform_admin_enabled:
+        from clinic_platform.platform_admin.routes import redact_platform_admin_access_logs, router as platform_admin_router
+        from clinic_platform.platform_admin.service import PlatformAdminService
+
+        redact_platform_admin_access_logs()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.graph = None
@@ -330,12 +339,17 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
             if workplace_grants_enabled and account is not None else None
         )
         app.state.clinic_directory = (
-            ClinicDirectoryService(account.engine, account.trusted_origins, subscription_metering=subscriptions_enabled)
+            ClinicDirectoryService(account.engine, account.trusted_origins, subscription_metering=subscriptions_enabled,
+                                   reviewed_clinic_control=platform_admin_enabled)
             if clinic_directory_enabled and account is not None else None
         )
         app.state.doctor_inventory = (
             InventoryService(account.engine, account.trusted_origins)
             if doctor_inventory_enabled and account is not None else None
+        )
+        app.state.platform_admin = (
+            PlatformAdminService(account.engine, account.trusted_origins)
+            if platform_admin_enabled and account is not None else None
         )
         app.state.booking_authority = (
             BookingService(account.engine, account.trusted_origins)
@@ -517,6 +531,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(favorites_router)
     if delegated_access_enabled:
         api.include_router(delegation_router)
+    if platform_admin_enabled:
+        api.include_router(platform_admin_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

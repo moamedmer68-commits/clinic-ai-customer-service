@@ -542,6 +542,8 @@ def get_admin_flags(request: Request):
 def put_admin_flag(request: Request, body: UpsertFeatureFlagBody):
     try:
         svc = _service(request)
+        if getattr(request.app.state, "platform_admin", None) is not None and body.key == "clinic.published":
+            raise SupportGovernanceError("forbidden")
         result = svc.upsert_feature_flag(
             body.model_dump(mode="json"),
             expected_version=_optional_if_match(request),

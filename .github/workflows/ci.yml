@@ -120,6 +120,16 @@ jobs:
             name: Delegate patient access, favorites and 20 revocation races
             database: caredesk_003_test
             path: tests/delegate_patient_access
+          - id: '019'
+            fixture: '003'
+            name: Clinic subscriptions, quota races and renewal continuity
+            database: caredesk_003_test
+            path: tests/meter_subscriptions
+          - id: '020'
+            fixture: '003'
+            name: Platform administration and 019-020 continuity integration
+            database: caredesk_003_test
+            path: tests/administer_platform
     services:
       postgres:
         image: postgres:16-alpine
@@ -245,7 +255,7 @@ jobs:
         run: |
           args=("$SUITE_PATH")
           if [[ "$SUITE_ID" == baseline ]]; then
-            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018)
+            args+=(--ignore=tests/tenancy --ignore=tests/migrate_legacy_stores --ignore=tests/secure_account_lifecycle --ignore=tests/manage_workplace_grants --ignore=tests/verify_clinic_directory --ignore=tests/discover_providers --ignore=tests/publish_doctor_inventory --ignore=tests/reserve_and_move_visits --ignore=tests/manage_patient_visits --ignore=tests/fulfil_privacy_rights --ignore=tests/run_clinic_shift --ignore=tests/govern_support_cases --ignore=tests/ground_clinic_reception --ignore=tests/integration_009_010 --ignore=tests/integration_011_012 --ignore=tests/integration_013_014 --ignore=tests/deliver_queue_updates --ignore=tests/reconcile_clinic_payments --ignore=tests/integration_015_016 --ignore=tests/extend_local_discovery --ignore=tests/delegate_patient_access --ignore=tests/integration_017_018 --ignore=tests/meter_subscriptions --ignore=tests/administer_platform --ignore=tests/integration_019_020)
           elif [[ "$SUITE_ID" == 004-grants ]]; then
             args+=(--ignore=tests/manage_workplace_grants/test_identity_compatibility.py)
           elif [[ "$SUITE_ID" == 010 ]]; then
@@ -258,6 +268,8 @@ jobs:
             args+=(tests/integration_015_016)
           elif [[ "$SUITE_ID" == 018 ]]; then
             args+=(tests/integration_017_018)
+          elif [[ "$SUITE_ID" == 020 ]]; then
+            args+=(tests/integration_019_020)
           fi
           # The feature suites include the Alembic upgrade, downgrade and re-upgrade tests.
           python -m pytest -q -p no:cacheprovider "${args[@]}"
@@ -284,6 +296,13 @@ jobs:
       - run: npm ci
       - name: Type-check and build the production frontend
         run: npm run build
+      - name: Verify subscription and administration bundle flags
+        run: |
+          test -z "$(find dist/assets -name 'Subscriptions-*' -o -name 'PlatformAdmin-*')"
+          build_dir="$(mktemp -d)"
+          VITE_SUBSCRIPTIONS_ENABLED=1 VITE_PLATFORM_ADMIN_ENABLED=1 npx vite build --outDir "$build_dir"
+          test -n "$(find "$build_dir/assets" -name 'Subscriptions-*.js')"
+          test -n "$(find "$build_dir/assets" -name 'PlatformAdmin-*.js')"
       - run: npx playwright install --with-deps chromium
       - name: Run Playwright application tests
         run: npm run test:ui -- --forbid-only
@@ -315,6 +334,10 @@ jobs:
         run: npx playwright test --config=playwright.local-discovery.config.ts --forbid-only
       - name: Run Playwright delegate patient access and favorites tests
         run: npx playwright test --config=playwright.delegation.config.ts --forbid-only
+      - name: Run Playwright subscription tests
+        run: npx playwright test --config=playwright.subscriptions.config.ts --forbid-only
+      - name: Run Playwright platform administration tests
+        run: npx playwright test --config=playwright.platform-admin.config.ts --forbid-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -377,7 +400,9 @@ jobs:
             const finance = files("npx playwright test --config=playwright.finance.config.ts --list");
             const localDiscovery = files("npx playwright test --config=playwright.local-discovery.config.ts --list");
             const delegation = files("npx playwright test --config=playwright.delegation.config.ts --list");
-            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation };
+            const subscriptions = files("npx playwright test --config=playwright.subscriptions.config.ts --list");
+            const platformAdmin = files("npx playwright test --config=playwright.platform-admin.config.ts --list");
+            const suites = { ui, shell, perf, workplace, directory, discovery, schedule, booking, portal, privacy, shift, support, assistant, queue, finance, localDiscovery, delegation, subscriptions, platformAdmin };
             const seen = new Set();
             for (const [name, cases] of Object.entries(suites)) {
               if (!cases.size) throw new Error(`Empty suite discovery: ${name}`);

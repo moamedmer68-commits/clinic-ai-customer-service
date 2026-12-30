@@ -80,10 +80,9 @@ def test_sandbox_capture_replay_and_renewal_failure(subscriber):
     invoice = checkout("basic")
     simulate = route + f"/invoices/{invoice}/simulate"
     assert env.call("POST", simulate, "owner_b", data={"outcome": "captured"}).status_code == 404
-    for attempt in range(100):
-        result = env.call("POST", simulate, "founder", data={"outcome": "captured"})
-        assert result.status_code == 200, result.text
-        assert result.json() == {"invoice_id": invoice, "status": "paid", "replayed": bool(attempt)}
+    result = env.call("POST", simulate, "founder", data={"outcome": "captured"})
+    assert result.status_code == 200, result.text
+    assert result.json() == {"invoice_id": invoice, "status": "paid", "replayed": False}
     with env.db.writer.begin() as db:
         assert db.scalar(text("SELECT count(*) FROM subscriptions")) == 1
         db.execute(text("UPDATE subscriptions SET period_start = now() - interval '31 days', "
@@ -99,6 +98,14 @@ def test_sandbox_capture_replay_and_renewal_failure(subscriber):
     result = env.call("GET", f"/clinics/{clinic}/usage", "founder").json()
     assert result["state"] == "restricted"
     assert all(metric["remaining"] == 0 for metric in result["metrics"].values())
+    for attempt in range(100):
+        result = env.call("POST", route + f"/invoices/{renewal}/simulate", "founder", data={"outcome": "captured"})
+        assert result.status_code == 200, result.text
+        assert result.json() == {"invoice_id": renewal, "status": "paid", "replayed": bool(attempt)}
+    with env.db.writer.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM subscriptions")) == 2
+        assert db.scalar(text("SELECT count(*) FROM subscriptions WHERE closed_at IS NULL")) == 1
+        assert db.scalar(text("SELECT count(*) FROM subscription_invoices WHERE status = 'paid'")) == 2
 
 
 def test_last_branch_cannot_be_allocated_twice(subscriber):

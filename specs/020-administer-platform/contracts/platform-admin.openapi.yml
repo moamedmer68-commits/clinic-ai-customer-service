@@ -1,0 +1,121 @@
+openapi: 3.1.0
+info:
+  title: CareDesk platform administration
+  version: 0.1.0
+servers:
+  - url: /api/v1/admin/platform
+paths:
+  /{view}:
+    get:
+      summary: Read the permitted platform projection
+      security: [{ session: [] }]
+      parameters:
+        - in: path
+          name: view
+          required: true
+          schema:
+            type: string
+            enum: [overview, decisions, clinics, doctors, users, subscriptions, catalog, payments, settings, health, audit, privacy, analytics, ai]
+      responses:
+        '200': { description: Redacted projection }
+        '401': { description: Platform session required }
+        '403': { description: Insufficient authority }
+  /clinics/{clinic_id}/decisions:
+    post:
+      summary: Propose a suspension, reopening or compensating rollback
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { name: clinic_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, reason_code]
+              properties:
+                action: { type: string, enum: [suspend, reopen, enable_publication, disable_publication, rollback] }
+                reason_code: { type: string, enum: [verification, continuity, policy, rollback] }
+                rollback_of: { type: [string, 'null'], format: uuid }
+      responses:
+        '200': { description: Pending decision with expiry and expected clinic policy revision }
+        '403': { description: Fresh MFA and current review authority required }
+        '412': { description: Stale clinic policy revision }
+  /settings/decisions:
+    post:
+      summary: Propose a platform-wide publication change or rollback
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, reason_code]
+              properties:
+                action: { type: string, enum: [enable_publication, disable_publication, rollback] }
+                reason_code: { type: string, enum: [verification, continuity, policy, rollback] }
+                rollback_of: { type: [string, 'null'], format: uuid }
+      responses:
+        '200': { description: Pending publication decision }
+        '403': { description: Fresh platform MFA required }
+  /decisions/{decision_id}:
+    post:
+      summary: Apply or decline an unexpired decision as a distinct reviewer
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { name: decision_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [apply, decline] }
+      responses:
+        '200': { description: Decision outcome and applied snapshot }
+        '403': { description: Independent reviewer with fresh MFA required }
+        '410': { description: Proposal expired }
+        '412': { description: Stale decision or target policy revision }
+  /clinics/{clinic_id}/branding:
+    servers:
+      - url: /api/v1
+    patch:
+      summary: Set an allowlisted clinic theme with fresh owner MFA
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - { name: clinic_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [theme]
+              properties:
+                theme: { type: string, enum: [default, navy, forest] }
+      responses:
+        '200': { description: Updated branding revision }
+        '422': { description: Theme is outside the preset list }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: caredesk_session }
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token }
+  parameters:
+    Key: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+    Revision: { name: If-Match, in: header, required: true, schema: { type: string } }

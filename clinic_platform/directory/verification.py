@@ -57,6 +57,7 @@ class ClinicDirectoryService:
     engine: Engine
     trusted_origins: frozenset[str]
     subscription_metering: bool = False
+    reviewed_clinic_control: bool = False
     _cache_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _preview_cache: dict[tuple[UUID, str], dict] = field(default_factory=dict, init=False, repr=False)
 
@@ -99,6 +100,8 @@ class ClinicDirectoryService:
                     verify_csrf_and_origin(session, csrf_header, origin_header, self.trusted_origins)
                     if self.subscription_metering:
                         db.execute(text("SET LOCAL caredesk.subscription_metering = 'on'"))
+                if self.reviewed_clinic_control and operation == "clinic_control":
+                    raise IdentityError("forbidden")
                 payload = dict(params, locale=locale)
                 result = db.scalar(
                     text("SELECT directory_execute(:operation, CAST(:payload AS jsonb), :request_id)"),
