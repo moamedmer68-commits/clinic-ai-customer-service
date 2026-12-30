@@ -2,6 +2,16 @@
 
 **2026-12-30 · local synthetic verification**
 
+## Features 023–024 · Integration handoff
+
+`chore/integrate-023-024` is stacked on PR #10 (`chore/integrate-021-022` at `1c8aae5`). Neither feature introduces a public API, new production service, or new Alembic migration; the single linear Alembic head remains `020_connect_approved_channel`.
+
+- **Feature 023 (`Rehearse release and recovery` / `REL-01`):** Adds `deployment/release_rehearsal.py`, `deployment/runbooks/release-recovery.md`, and `tests/rehearse_recovery/` verifying backup corruption/overwrite protection, fail-closed `decision = "hold"` on missing scope, over-budget RPO (> 5 min) / RTO (> 60 min), or unresolved high findings, JUnit payload redaction, and a live PG16 outage canary (`graph = None`) enforcing bilingual discovery/booking/cancel, cross-patient `404` non-disclosure, cross-tenant denial, and local synthetic p95 budgets (`search <= 500 ms`, `slot <= 350 ms`, `read <= 300 ms`, `write <= 750 ms`).
+- **Feature 024 (`Validate a controlled pilot` / `PIL-01`):** Adds `deployment/pilot_scorecard.py`, `deployment/runbooks/pilot.md`, and `tests/validate_pilot/` enforcing independent 7-day & 50-confirmation gates, distinct conversion/lost-slot/interrupted denominators, small-group suppression (`< 5`), per-language `>= 90%` unaided completion, strict `1 -> 3 -> 10` cohort progression with `owner_signoff = "OPEN"` and `approval_to_expand = false`, incident freeze (`status = "stop"`, `freeze_new_exposure = true`), and a PG16 two-branch + shared-doctor cohort rehearsal with manual `ar-EG`/`en-EG` booking, clinic cash, offline-assistant support intake, and cross-tenant isolation.
+- **Integration `023–024`:** `tests/integration_023_024/` verifies revision continuity between `deployment.release_rehearsal` and `deployment.pilot_scorecard` plus the single linear Alembic head. CI adds dedicated PG16 matrix lanes `023` and `024` (with `tests/integration_023_024` attached to `024`).
+
+All human, governance, legal, staging load/failover, native Egyptian Arabic, SC-003, and actual clinic/owner pilot sign-off gates (`D01–D09`) remain explicitly **OPEN**.
+
 ## Features 021–022 · Integration handoff
 
 `chore/integrate-021-022` is stacked on PR #9 at `358c2f0`. Revision `020_connect_approved_channel` follows `019_review_and_measure`, which follows `018_administer_platform`.
