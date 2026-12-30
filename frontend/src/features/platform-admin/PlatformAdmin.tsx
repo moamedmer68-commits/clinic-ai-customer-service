@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from "react";
+import { Brand } from "../../ui/brand/Brand";
+import { Button } from "../../ui/controls/Inputs";
+import { initialLocale, LocaleProvider } from "../../ui/locale/LocaleProvider";
+import type { Locale } from "../../ui/locale/messages";
+import { FinanceError, financeRequest, financeWrite } from "../finance/api";
+import "../../ui/tokens.css";
+import "../../ui/typography.css";
+import "../../ui/layout.css";
+import "../finance/finance.css";
+import { copy, views, type View } from "./messages";
+
+const prefix = "/admin/platform";
+type Clinic = { id: string; name_ar: string; name_en: string; status: string; policy_version: number };
+type Decision = { id: string; clinic_id: string | null; action: string; state: string; version: number;
+  before_status: string; after_status: string | null; expected_revision: number; after_revision: number | null;
+  expires_at: string; reason_code: string };
+type Flag = { key: string; clinic_id: string | null; enabled: boolean; version: number };
+
+function viewFromPath(): View {
+  const last = location.pathname.split("/").filter(Boolean).at(-1);
+  return views.find(key => key === last) ?? "overview";
+}
+
+export default function PlatformAdmin() {
+  const [locale, setLocale] = useState<Locale>(initialLocale);
+  return <LocaleProvider locale={locale}><Workspace locale={locale} setLocale={setLocale} /></LocaleProvider>;
+}
+
+function Workspace({ locale, setLocale }: { locale: Locale; setLocale: (loc: Locale) => void }) {
+  const strings = copy[locale];
+  const view = viewFromPath();
+  const other = locale === "ar-EG" ? "en-EG" : "ar-EG";
+  return <div className="cd-shell finance-shell">
+    <a className="cd-skip" href="#platform-main">{strings.skip}</a>
+    <header className="finance-header">
+      <Brand locale={locale} />
+      <Button variant="quiet" lang={other} onClick={() => setLocale(other)}>
+        {other === "ar-EG" ? "العربية" : "English"}
+      </Button>
+    </header>
+    <main id="platform-main" tabIndex={-1} className="finance-main">
+      <h1>{strings.views[view]}</h1>
+      <nav aria-label={strings.navigation} className="finance-date-filter">
+        {views.map(key => <a key={key} href={prefix + "/" + key + "?lang=" + locale}
+          aria-current={view === key ? "page" : undefined}>{strings.views[key]}</a>)}
+        <a href={"/admin/support?lang=" + locale}>{strings.support}</a>
+      </nav>
+      <PlatformView key={locale + view} view={view} locale={locale} />
+    </main>
+  </div>;
+}
+
+function PlatformView({ locale, view }: { locale: Locale; view: View }) {
+  const strings = copy[locale];
+  const [data, setData] = useState<Record<string, unknown>>();
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [revision, refresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [choice, setChoice] = useState<{ title: string; target: string; version: number; key: string; body: unknown }>();
+  const [reason, setReason] = useState("policy");
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    financeRequest<Record<string, unknown>>(prefix + "/" + view, locale, { signal: abort.signal })
+      .then(result => { if (!abort.signal.aborted) setData(result); })
+      .catch(err => {
+        if (!abort.signal.aborted) {
+          setData(undefined);
+          setError(err instanceof FinanceError && err.message ? err.message : strings.unavailable);
+        }
+      });
+    return () => abort.abort();
+  }, [locale, revision, strings.unavailable, view]);
+  useEffect(() => { if (choice) heading.current?.focus(); }, [choice]);
+
+  async function confirm() {
+    if (!choice || busy) return;
+    setBusy(true);
+    setNotice("");
+    setError("");
+    try {
+      await financeWrite(prefix + choice.target, locale, { body: choice.body, key: choice.key, version: choice.version });
+      setChoice(undefined);
+      setNotice(strings.saved);
+      refresh(current => current + 1);
+    } catch (err) {
+      setError(err instanceof FinanceError && err.message ? err.message : strings.unavailable);
+    } finally { setBusy(false); }
+  }
+
+  function choose(title: string, target: string, version: number, body: unknown) {
+    setChoice({ title, target, version, body, key: crypto.randomUUID() });
+  }
+
+  const label = (value: string) => strings.labels[value] ?? value.replaceAll("_", " ");
+  const format = (value: unknown) => {
+    if (typeof value === "number") return new Intl.NumberFormat(locale).format(value);
+    if (typeof value === "boolean") return value ? strings.yes : strings.no;
+    if (typeof value === "string") return label(value);
+    return strings.unknown;
+  };
+  const clinicName = (clinic: Clinic) => locale === "ar-EG" ? clinic.name_ar : clinic.name_en;
+  const items = data && Array.isArray(data.items) ? data.items : undefined;
+  const decisionPath = (id: string | null) => id ? "/clinics/" + id + "/decisions" : "/settings/decisions";
+  const flags = (items as Flag[] | undefined)?.filter(flag => flag.key === "clinic.published") ?? [];
+  const publicationFlags = flags.some(flag => flag.clinic_id === null) ? flags :
+    [{ key: "clinic.published", clinic_id: null, enabled: true, version: 1 }, ...flags];
+
+  return <section className="finance-panel" aria-busy={busy}>
+    {!data && !error && <p role="status">{strings.loading}</p>}
+    {error && <p role="alert">{error}</p>}
+    {!data && error && <Button variant="quiet" onClick={() => { setError(""); refresh(x => x + 1); }}>
+      {strings.retry}
+    </Button>}
+    {notice && <p role="status">{notice}</p>}
+    {data && view === "clinics" && <>
+      <label>{strings.reason}{" "}<select value={reason} onChange={event => setReason(event.target.value)}>
+        {["policy", "continuity", "verification"].map(code => <option value={code} key={code}>{label(code)}</option>)}
+      </select></label>
+      {(items as Clinic[] | undefined)?.map(clinic => <article className="finance-stack" key={clinic.id}>
+        <h2>{clinicName(clinic)}</h2>
+        <p>{label(clinic.status)} · {strings.revision} {clinic.policy_version}</p>
+        {(clinic.status === "active" || clinic.status === "suspended") && (() => {
+          const action = clinic.status === "active" ? "suspend" : "reopen";
+          return <Button variant="quiet" disabled={busy || !!choice} onClick={() =>
+            choose(label(action) + " · " + clinicName(clinic), "/clinics/" + clinic.id + "/decisions",
+              clinic.policy_version, { action, reason_code: reason })}>{label(action)}</Button>;
+        })()}
+      </article>)}
+    </>}
+    {data && view === "decisions" && (items as Decision[] | undefined)?.map(decision => <article className="finance-stack" key={decision.id}>
+      <h2>{label(decision.action)} · {label(decision.state)}</h2>
+      <p>{decision.clinic_id ? <>{strings.clinic} <bdi>{decision.clinic_id}</bdi></> : strings.platform}</p>
+      <p>{strings.reason} {label(decision.reason_code)} · {strings.revision} {decision.expected_revision}
+        {decision.after_revision !== null && <> → {decision.after_revision}</>}</p>
+      <p>{label(decision.before_status)}{decision.after_status && <> → {label(decision.after_status)}</>}</p>
+      {decision.state === "pending" && <div className="finance-date-filter">
+        <Button disabled={busy || !!choice} onClick={() =>
+          choose(strings.apply, "/decisions/" + decision.id, decision.version, { decision: "apply" })}>{strings.apply}</Button>
+        <Button variant="quiet" disabled={busy || !!choice} onClick={() =>
+          choose(strings.decline, "/decisions/" + decision.id, decision.version, { decision: "decline" })}>{strings.decline}</Button>
+      </div>}
+      {decision.state === "applied" && decision.after_revision !== null && <Button variant="quiet" disabled={busy || !!choice}
+        onClick={() => choose(strings.rollback, decisionPath(decision.clinic_id), decision.after_revision!,
+          { action: "rollback", reason_code: "rollback", rollback_of: decision.id })}>{strings.rollback}</Button>}
+    </article>)}
+    {data && view === "settings" && publicationFlags.map(flag => {
+      const action = flag.enabled ? "disable_publication" : "enable_publication";
+      return <article className="finance-stack" key={flag.clinic_id ?? "platform"}>
+        <h2>{strings.publication}</h2>
+        <p>{flag.clinic_id ? <bdi>{flag.clinic_id}</bdi> : strings.platform} · {label(flag.enabled ? "enabled" : "disabled")}</p>
+        <Button variant="quiet" disabled={busy || !!choice} onClick={() =>
+          choose(label(action), decisionPath(flag.clinic_id), flag.version, { action, reason_code: "policy" })}>
+          {label(action)}
+        </Button>
+      </article>;
+    })}
+    {data && view !== "clinics" && view !== "decisions" && (items ?? [data]).map((item, index) =>
+      <dl className="finance-amounts" key={index}>
+        {Object.entries(item as Record<string, unknown>).filter(([, value]) => value === null || typeof value !== "object")
+          .map(([field, value]) => <div key={field}><dt>{label(field)}</dt><dd><bdi>{format(value)}</bdi></dd></div>)}
+      </dl>)}
+    {items?.length === 0 && view !== "settings" && <p>{strings.empty}</p>}
+    {choice && <section className="finance-panel" aria-labelledby="platform-review">
+      <h2 id="platform-review" ref={heading} tabIndex={-1}>{choice.title}</h2>
+      <p>{strings.revision} {choice.version}</p>
+      <div className="finance-date-filter">
+        <Button disabled={busy} onClick={() => void confirm()}>{strings.confirm}</Button>
+        <Button variant="quiet" disabled={busy} onClick={() => setChoice(undefined)}>{strings.back}</Button>
+      </div>
+    </section>}
+  </section>;
+}

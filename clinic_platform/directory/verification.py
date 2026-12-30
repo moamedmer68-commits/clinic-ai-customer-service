@@ -56,6 +56,7 @@ INVALIDATING_OPERATIONS = frozenset({
 class ClinicDirectoryService:
     engine: Engine
     trusted_origins: frozenset[str]
+    reviewed_clinic_control: bool = False
     _cache_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _preview_cache: dict[tuple[UUID, str], dict] = field(default_factory=dict, init=False, repr=False)
 
@@ -96,6 +97,8 @@ class ClinicDirectoryService:
                     raise IdentityError("unauthorized")
                 if operation in MUTATION_OPERATIONS:
                     verify_csrf_and_origin(session, csrf_header, origin_header, self.trusted_origins)
+                if self.reviewed_clinic_control and operation == "clinic_control":
+                    raise IdentityError("forbidden")
                 payload = dict(params, locale=locale)
                 result = db.scalar(
                     text("SELECT directory_execute(:operation, CAST(:payload AS jsonb), :request_id)"),

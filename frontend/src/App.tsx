@@ -51,6 +51,8 @@ const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
   ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
 const SandboxFinance = import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1"
   ? lazy(() => import("./features/finance/Finance")) : undefined;
+const PlatformAdmin = import.meta.env.VITE_PLATFORM_ADMIN_ENABLED === "1"
+  ? lazy(() => import("./features/platform-admin/PlatformAdmin")) : undefined;
 const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
   ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
 const SUPPORT_PATHS = [
@@ -72,6 +74,9 @@ const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/w
 
 export default function App() {
   const currentPath = window.location.pathname;
+  if (PlatformAdmin && (currentPath === "/admin" || /^\/admin\/platform(?:\/[a-z]+)?$/.test(currentPath))) {
+    return <Suspense fallback={null}><PlatformAdmin /></Suspense>;
+  }
   if (LocalDiscovery && currentPath === "/nearby") {
     return <Suspense fallback={null}><LocalDiscovery /></Suspense>;
   }
