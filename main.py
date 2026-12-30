@@ -120,6 +120,9 @@ _record_pending_turn = record_pending_turn
 def create_app(*, workplace_invite_notifier=None, provider_availability=None) -> FastAPI:
     workplace_enabled = os.getenv("WORKPLACE_DIRECTORY_ENABLED", "").strip().lower() == "true"
     account_lifecycle_enabled = os.getenv("ACCOUNT_LIFECYCLE_ENABLED", "").strip().lower() == "true"
+    platform_admin_enabled = account_lifecycle_enabled and (
+        os.getenv("PLATFORM_ADMIN_ENABLED", "").strip().lower() == "true"
+    )
     workplace_grants_enabled = account_lifecycle_enabled and (
         os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
     )
@@ -149,6 +152,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         os.getenv("SANDBOX_PAYMENTS_ENABLED", "").strip().lower() == "true"
     )
     sandbox_signing_secret = os.getenv("SANDBOX_PAYMENTS_SIGNING_SECRET", "").strip() if sandbox_payments_enabled else ""
+    subscriptions_enabled = sandbox_payments_enabled and (
+        os.getenv("SUBSCRIPTIONS_ENABLED", "").strip().lower() == "true"
+    )
     support_governance_enabled = booking_authority_enabled and (
         os.getenv("SUPPORT_GOVERNANCE_ENABLED", "").strip().lower() == "true"
     )
@@ -247,6 +253,11 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.billing.service import BillingService
 
         redact_billing_access_logs()
+    if subscriptions_enabled:
+        from clinic_platform.subscriptions.routes import redact_subscription_access_logs, router as subscriptions_router
+        from clinic_platform.subscriptions.service import SubscriptionService
+
+        redact_subscription_access_logs()
     if support_governance_enabled:
         from clinic_platform.support_governance.routes import (
             redact_support_governance_access_logs,
@@ -277,6 +288,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.delegation.service import DelegationService
 
         redact_delegation_access_logs()
+
+    if platform_admin_enabled:
+        from clinic_platform.platform_admin.routes import redact_platform_admin_access_logs, router as platform_admin_router
+        from clinic_platform.platform_admin.service import PlatformAdminService
+
+        redact_platform_admin_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -317,16 +334,22 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         )
         account = app.state.account_lifecycle
         app.state.workplace_grants = (
-            WorkplaceGrantService(account.engine, account.trusted_origins, workplace_invite_notifier)
+            WorkplaceGrantService(account.engine, account.trusted_origins, workplace_invite_notifier,
+                                  subscription_metering=subscriptions_enabled)
             if workplace_grants_enabled and account is not None else None
         )
         app.state.clinic_directory = (
-            ClinicDirectoryService(account.engine, account.trusted_origins)
+            ClinicDirectoryService(account.engine, account.trusted_origins, subscription_metering=subscriptions_enabled,
+                                   reviewed_clinic_control=platform_admin_enabled)
             if clinic_directory_enabled and account is not None else None
         )
         app.state.doctor_inventory = (
             InventoryService(account.engine, account.trusted_origins)
             if doctor_inventory_enabled and account is not None else None
+        )
+        app.state.platform_admin = (
+            PlatformAdminService(account.engine, account.trusted_origins)
+            if platform_admin_enabled and account is not None else None
         )
         app.state.booking_authority = (
             BookingService(account.engine, account.trusted_origins)
@@ -348,6 +371,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
             BillingService(account.engine, account.trusted_origins, SandboxAdapter(sandbox_signing_secret))
             if sandbox_payments_enabled and account is not None and len(sandbox_signing_secret) >= 32 else None
         )
+        app.state.subscriptions = (
+            SubscriptionService(account.engine, account.trusted_origins, app.state.sandbox_billing.sandbox)
+            if subscriptions_enabled and app.state.sandbox_billing is not None else None
+        )
         app.state.support_governance = (
             SupportGovernanceService(account.engine, account.trusted_origins)
             if support_governance_enabled and account is not None else None
@@ -358,6 +385,7 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
                 account.trusted_origins,
                 booking_service=app.state.booking_authority,
                 support_service=getattr(app.state, "support_governance", None),
+                subscription_metering=subscriptions_enabled,
             )
             if ai_receptionist_enabled and account is not None else None
         )
@@ -491,6 +519,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(clinic_shift_router)
     if sandbox_payments_enabled:
         api.include_router(billing_router)
+    if subscriptions_enabled:
+        api.include_router(subscriptions_router)
     if support_governance_enabled:
         api.include_router(support_governance_router)
     if ai_receptionist_enabled:
@@ -501,6 +531,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(favorites_router)
     if delegated_access_enabled:
         api.include_router(delegation_router)
+    if platform_admin_enabled:
+        api.include_router(platform_admin_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

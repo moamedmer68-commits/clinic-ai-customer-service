@@ -2,6 +2,18 @@
 
 **2026-12-30 · local synthetic verification**
 
+## Features 019–020 · Integration handoff
+
+`chore/integrate-019-020` starts at `36ff849` on the PR #8 branch and combines Features 019 and 020. Alembic revision `018_administer_platform` follows `017_meter_subscriptions`, which follows `016_delegate_patient_access`. Each feature stays default-off in the API and frontend.
+
+The Feature 019 branch contains the sandbox terms, quotes, invoice replay, growth metering and C09 workspace. Feature 020 contains revision-bound proposals, independent MFA decisions, rollback, masked oversight projections, a publication stop and palette presets. The integrated A05 view is available with both features enabled. CI runs the dedicated Feature 019 and 020 PostgreSQL 16 suites, the continuity regression in the 020 lane, and both Playwright suites.
+
+Local PostgreSQL 16 verification passed 33 tests across the pair and selected 016–018 and privacy regressions. A follow-up run passed all 10 focused tests after expanding the continuity check to include rescheduling and exercising 100 replays of a successful renewal. Both Edge suites passed. The default production build omitted both feature chunks and the opt-in build emitted both. Playwright discovered 19 non-empty, pairwise-disjoint suites.
+
+The follow-up adds an explicit offline renewal batch for opted-in due terms and a purpose-bound audit export. The renewal batch reuses the invoice after interruption. Audit exports expire after five minutes, require current authority and fresh MFA on download, and are single-use. The focused PostgreSQL checks cover concurrent renewal runs and export denial after reviewer role withdrawal.
+
+Review records cover technical acceptance still outstanding. Owner and governance decisions D01–D09, native Egyptian Arabic review, SC-003 independent walkthroughs, and controlled pilot activation under Feature 024 remain **OPEN**. Preserve committed records when withdrawing either capability.
+
 ## Integration 017 and 018
 
 `chore/integrate-017-018` starts at `origin/main` (`97fb359`, after PR #7 merged Features `001–016`). It merges Feature `017` (`b17ce64`) and Feature `018` (`aaa60fc`, merge `eaa95d4`), deterministically pins `016_delegate_patient_access.down_revision = "015_extend_local_discovery"`, and adds the combined PostgreSQL 16 integration suite under `tests/integration_017_018/`.
@@ -24,7 +36,7 @@
 
 ### Open human & release gates
 
-Human acceptance, independent two-reviewer walkthroughs (`SC-003`), native Egyptian Arabic review, Risk Register decisions (`D02`/`D03`/`D04`/`D09`), and the Feature `024` pilot gate remain explicitly **OPEN** in [017 review](specs/017-extend-local-discovery/review.md) and [018 review](specs/018-delegate-patient-access/review.md). Features `019`–`024` remain unstarted.
+Human acceptance, independent two-reviewer walkthroughs (`SC-003`), native Egyptian Arabic review, Risk Register decisions (`D02`/`D03`/`D04`/`D09`), and the Feature `024` pilot gate remain explicitly **OPEN** in [017 review](specs/017-extend-local-discovery/review.md) and [018 review](specs/018-delegate-patient-access/review.md). At that checkpoint, Features `019`–`024` were unstarted.
 
 ---
 

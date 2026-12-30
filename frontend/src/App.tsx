@@ -51,6 +51,10 @@ const ClinicShift = import.meta.env.VITE_CLINIC_SHIFT_ENABLED === "1"
   ? lazy(() => import("./features/desk/ClinicShift")) : undefined;
 const SandboxFinance = import.meta.env.VITE_SANDBOX_PAYMENTS_ENABLED === "1"
   ? lazy(() => import("./features/finance/Finance")) : undefined;
+const Subscriptions = import.meta.env.VITE_SUBSCRIPTIONS_ENABLED === "1"
+  ? lazy(() => import("./features/subscriptions/Subscriptions")) : undefined;
+const PlatformAdmin = import.meta.env.VITE_PLATFORM_ADMIN_ENABLED === "1"
+  ? lazy(() => import("./features/platform-admin/PlatformAdmin")) : undefined;
 const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
   ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
 const SUPPORT_PATHS = [
@@ -72,6 +76,13 @@ const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/w
 
 export default function App() {
   const currentPath = window.location.pathname;
+  if (Subscriptions && currentPath === "/work/subscription") {
+    return <Suspense fallback={null}><Subscriptions /></Suspense>;
+  }
+  if (PlatformAdmin && (currentPath === "/admin" || /^\/admin\/(?:analytics|ai|platform(?:\/[a-z]+)?)$/.test(currentPath)
+    || (import.meta.env.VITE_SUBSCRIPTIONS_ENABLED === "1" && currentPath === "/admin/subscriptions"))) {
+    return <Suspense fallback={null}><PlatformAdmin /></Suspense>;
+  }
   if (LocalDiscovery && currentPath === "/nearby") {
     return <Suspense fallback={null}><LocalDiscovery /></Suspense>;
   }

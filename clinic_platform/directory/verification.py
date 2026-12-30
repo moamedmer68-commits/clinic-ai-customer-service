@@ -56,6 +56,8 @@ INVALIDATING_OPERATIONS = frozenset({
 class ClinicDirectoryService:
     engine: Engine
     trusted_origins: frozenset[str]
+    subscription_metering: bool = False
+    reviewed_clinic_control: bool = False
     _cache_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _preview_cache: dict[tuple[UUID, str], dict] = field(default_factory=dict, init=False, repr=False)
 
@@ -96,6 +98,10 @@ class ClinicDirectoryService:
                     raise IdentityError("unauthorized")
                 if operation in MUTATION_OPERATIONS:
                     verify_csrf_and_origin(session, csrf_header, origin_header, self.trusted_origins)
+                    if self.subscription_metering:
+                        db.execute(text("SET LOCAL caredesk.subscription_metering = 'on'"))
+                if self.reviewed_clinic_control and operation == "clinic_control":
+                    raise IdentityError("forbidden")
                 payload = dict(params, locale=locale)
                 result = db.scalar(
                     text("SELECT directory_execute(:operation, CAST(:payload AS jsonb), :request_id)"),
@@ -162,7 +168,8 @@ class ClinicDirectoryService:
                     bind_session_token(db, raw_token, expected_audience=None)
                 db.execute(
                     text("SELECT directory_record_denial(:operation, :reason, :request_id)"),
-                    {"operation": operation, "reason": code, "request_id": request_id},
+                    {"operation": operation, "reason": "throttled" if code == "subscription_limit" else code,
+                     "request_id": request_id},
                 )
         except SQLAlchemyError:
             logger.warning("Clinic directory audit unavailable", extra={"request_id": request_id})

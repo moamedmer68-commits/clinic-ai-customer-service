@@ -79,6 +79,7 @@ class AssistantService:
     extractor: GeminiExtractorAdapter = field(default_factory=GeminiExtractorAdapter)
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     handoff_fault_injector: Callable[[], None] | None = None
+    subscription_metering: bool = False
 
     def __post_init__(self) -> None:
         self.orchestrator = GroundedReceptionOrchestrator(self.extractor)
@@ -511,6 +512,8 @@ class AssistantService:
         try:
             with self.engine.begin() as db:
                 self._authenticate(db, raw_token=raw_token, csrf=csrf, origin=origin, write=True, expected_audience="patient")
+                if self.subscription_metering:
+                    db.execute(text("SET LOCAL caredesk.subscription_metering = 'on'"))
                 result = db.scalar(
                     text("SELECT assistant_create_conversation(:clinic, CAST(:body AS jsonb), :req)"),
                     {"clinic": clinic_id, "body": json.dumps(payload, default=str), "req": request_id},

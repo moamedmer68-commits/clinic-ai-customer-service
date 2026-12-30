@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: CareDesk subscription sandbox
+  version: 0.1.0
+servers:
+  - url: /api/v1
+paths:
+  /plans:
+    get:
+      summary: Read versioned sandbox tier prices and limits
+      responses:
+        '200': { description: Versioned plan catalog in Egyptian pounds }
+        '404': { description: Disallowed by the deployment flag }
+  /subscriptions/workplaces:
+    get:
+      summary: Read the signed-in owner's available clinics
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Owned clinic references and localized labels }
+        '401': { description: Staff session required }
+  /clinics/{clinic_id}/subscription:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    get:
+      security: [{ session: [] }]
+      summary: Read the current subscription terms
+      responses:
+        '200': { description: Current terms and ETag }
+        '404': { description: Clinic or feature unavailable }
+  /clinics/{clinic_id}/usage:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    get:
+      security: [{ session: [] }]
+      summary: Read allowance totals and thresholds
+      responses:
+        '200': { description: Current usage without individual identifiers }
+  /clinics/{clinic_id}/subscription/export:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    get:
+      security: [{ session: [] }]
+      summary: Export the latest 100 subscription invoices
+      responses:
+        '200': { description: Subscription invoice statement }
+  /clinics/{clinic_id}/subscription/preview:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    post:
+      security: [{ session: [], csrf: [] }]
+      summary: Stage a quote for the requested plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [plan_code]
+              properties:
+                plan_code: { type: string, enum: [free, basic, professional, premium] }
+                trial: { type: boolean, default: false }
+                renewal_opt_in: { type: boolean, default: false }
+      responses:
+        '200': { description: Quoted price, dates, next charge and limits }
+  /clinics/{clinic_id}/subscription/change:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    post:
+      security: [{ session: [], csrf: [] }]
+      summary: Apply a zero-price quote with fresh owner MFA
+      parameters: [{ $ref: '#/components/parameters/Revision' }, { $ref: '#/components/parameters/Key' }]
+      requestBody: { $ref: '#/components/requestBodies/AcceptedQuote' }
+      responses:
+        '200': { description: Terms applied or scheduled }
+        '410': { description: Quote expired }
+        '412': { description: Terms changed }
+  /clinics/{clinic_id}/subscription/checkout:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    post:
+      security: [{ session: [], csrf: [] }]
+      summary: Open a sandbox invoice from a paid quote with fresh owner MFA
+      parameters: [{ $ref: '#/components/parameters/Revision' }, { $ref: '#/components/parameters/Key' }]
+      requestBody: { $ref: '#/components/requestBodies/AcceptedQuote' }
+      responses:
+        '200': { description: Open sandbox invoice }
+        '410': { description: Quote expired }
+        '412': { description: Terms changed }
+  /clinics/{clinic_id}/subscription/cancel:
+    parameters: [{ $ref: '#/components/parameters/Clinic' }]
+    post:
+      security: [{ session: [], csrf: [] }]
+      summary: Schedule cancellation at the end of the current term
+      parameters: [{ $ref: '#/components/parameters/Revision' }, { $ref: '#/components/parameters/Key' }]
+      responses:
+        '200': { description: Cancellation scheduled }
+        '412': { description: Terms changed }
+  /clinics/{clinic_id}/subscription/invoices/{invoice_id}/simulate:
+    parameters:
+      - $ref: '#/components/parameters/Clinic'
+      - { name: invoice_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ session: [], csrf: [] }]
+      summary: Simulate a signed capture or failure for an owned sandbox invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [captured, failed] }
+      responses:
+        '200': { description: Authoritative sandbox invoice status }
+  /callbacks/subscriptions/sandbox:
+    post:
+      summary: Reconcile a signed Feature 016 sandbox event against a subscription invoice
+      parameters:
+        - { name: X-Sandbox-Time, in: header, required: true, schema: { type: string } }
+        - { name: X-Sandbox-Signature, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Sandbox event outcome }
+        '401': { description: Invalid sandbox signature or event }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: caredesk_session }
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token }
+  parameters:
+    Clinic: { name: clinic_id, in: path, required: true, schema: { type: string, format: uuid } }
+    Key: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+    Revision: { name: If-Match, in: header, required: true, schema: { type: string } }
+  requestBodies:
+    AcceptedQuote:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [quote_id, agreed_to_terms]
+            properties:
+              quote_id: { type: string, format: uuid }
+              agreed_to_terms: { const: true }

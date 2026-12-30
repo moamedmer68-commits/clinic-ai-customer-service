@@ -36,6 +36,7 @@ class WorkplaceGrantService:
     engine: Engine
     trusted_origins: frozenset[str]
     invite_notifier: InviteNotifier | None = None
+    subscription_metering: bool = False
 
     def execute(
         self,
@@ -57,6 +58,8 @@ class WorkplaceGrantService:
                     raise IdentityError("unauthorized")
                 if operation in OPERATIONS_WITH_CSRF:
                     verify_csrf_and_origin(session, csrf_header, origin_header, self.trusted_origins)
+                    if self.subscription_metering:
+                        db.execute(text("SET LOCAL caredesk.subscription_metering = 'on'"))
                 payload = dict(params, locale=locale)
                 proof = self._prepare_payload(operation, payload)
                 result = db.scalar(
@@ -131,7 +134,8 @@ class WorkplaceGrantService:
                     bind_session_token(db, raw_token, expected_audience="staff")
                 db.execute(
                     text("SELECT workplace_record_denial(:operation, :reason, :request_id)"),
-                    {"operation": operation, "reason": code, "request_id": request_id},
+                    {"operation": operation, "reason": "throttled" if code == "subscription_limit" else code,
+                     "request_id": request_id},
                 )
         except SQLAlchemyError:
             logger.warning("Workplace grant audit unavailable", extra={"request_id": request_id})
