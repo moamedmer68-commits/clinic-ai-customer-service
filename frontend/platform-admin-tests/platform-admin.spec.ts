@@ -24,3 +24,24 @@ test("reviews a bound decision using keyboard focus and handles a rejected self-
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "قائمة القرارات" })).toBeVisible();
 });
+
+test("creates a purpose-bound audit export and offers one download", async ({ page }) => {
+  const root = "/api/v1/admin/platform/audit";
+  const id = "655dad99-c827-4716-bf2c-6c76cfcf7bdb";
+  await page.route(root, route => route.fulfill({ json: { items: [] } }));
+  await page.route(root + "/exports", route => {
+    expect(route.request().postDataJSON()).toEqual({ purpose: "decision_review" });
+    expect(route.request().headers()["idempotency-key"]).toBeTruthy();
+    return route.fulfill({ json: { id, purpose: "decision_review", expires_at: "2027-01-01T00:00:00Z" } });
+  });
+  await page.route(root + "/exports/" + id + "/download", route =>
+    route.fulfill({ json: { purpose: "decision_review", items: [{ action: "decide", result: "allow" }] } }));
+  await page.goto("/admin/platform/audit?lang=en-EG");
+  await page.getByRole("button", { name: "Prepare export" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download once" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("caredesk-platform-audit.json");
+  await expect(page.getByText("Audit exported.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download once" })).toHaveCount(0);
+});

@@ -11,12 +11,13 @@ down_revision = "017_meter_subscriptions"
 branch_labels = None
 depends_on = None
 
-TABLES = ("platform_decisions", "platform_admin_audit")
+TABLES = ("platform_decisions", "platform_admin_audit", "platform_audit_exports")
 COMMANDS = (
     "platform_admin_read(text, text)",
     "platform_admin_propose(uuid, jsonb, text)",
     "platform_admin_decide(uuid, jsonb, text)",
     "platform_admin_branding(uuid, jsonb, text)",
+    "platform_admin_export(text, uuid, jsonb, text)",
     "platform_admin_denial(text, text, text)",
 )
 

@@ -21,6 +21,9 @@ COMMANDS = {
     "propose": "platform_admin_propose(:target, CAST(:payload AS jsonb), :request_id)",
     "decide": "platform_admin_decide(:target, CAST(:payload AS jsonb), :request_id)",
     "branding": "platform_admin_branding(:target, CAST(:payload AS jsonb), :request_id)",
+    "export_create": "platform_admin_export('export_create', :target, CAST(:payload AS jsonb), :request_id)",
+    "export_download": "platform_admin_export('export_download', :target, CAST(:payload AS jsonb), :request_id)",
+    "export_revoke": "platform_admin_export('export_revoke', :target, CAST(:payload AS jsonb), :request_id)",
 }
 
 

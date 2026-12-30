@@ -33,7 +33,7 @@ CREATE TABLE platform_admin_audit (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     actor_id uuid,
     decision_id uuid,
-    action text NOT NULL CHECK (action IN ('read', 'propose', 'decide', 'branding')),
+    action text NOT NULL CHECK (action IN ('read', 'propose', 'decide', 'branding', 'export_create', 'export_download', 'export_revoke')),
     result text NOT NULL CHECK (result IN ('allow', 'deny')),
     reason_code text,
     request_id text NOT NULL CHECK (request_id ~ '^[A-Za-z0-9._:-]{1,128}$'),
@@ -41,6 +41,20 @@ CREATE TABLE platform_admin_audit (
 );
 CREATE TRIGGER platform_admin_audit_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON platform_admin_audit
     FOR EACH STATEMENT EXECUTE FUNCTION protect_audit();
+
+CREATE TABLE platform_audit_exports (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id uuid NOT NULL REFERENCES users(id),
+    session_id uuid NOT NULL,
+    purpose text NOT NULL CHECK (purpose IN ('decision_review', 'compliance_review')),
+    key_digest text NOT NULL CHECK (key_digest ~ '^[0-9a-f]{64}$'),
+    created_at timestamptz NOT NULL,
+    expires_at timestamptz NOT NULL CHECK (expires_at > created_at),
+    downloaded_at timestamptz,
+    revoked_at timestamptz,
+    CHECK (num_nonnulls(downloaded_at, revoked_at) <= 1),
+    UNIQUE(actor_id, key_digest)
+);
 
 CREATE FUNCTION platform_admin_is_reviewer(p_user uuid) RETURNS boolean
 LANGUAGE sql VOLATILE SET search_path = pg_catalog, @schema@, pg_temp AS $$
@@ -255,6 +269,10 @@ BEGIN
     IF who.audience <> 'platform' THEN RAISE EXCEPTION 'forbidden'; END IF;
     IF p_view = 'health' THEN
         reply := support_gov_admin_health(false, p_request);
+        reply := reply || jsonb_build_object('items', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object('component', component, 'status', info->>'status')),
+                '[]'::jsonb) FROM jsonb_each(reply->'components') health(component, info) WHERE info ? 'status'
+        ) || (reply->'incidents'));
     ELSE
         IF NOT platform_admin_is_reviewer(who.actor_id) THEN RAISE EXCEPTION 'forbidden'; END IF;
         CASE p_view
@@ -290,10 +308,15 @@ BEGIN
                 ) q;
             WHEN 'payments' THEN
                 reply := billing_admin_exceptions(p_request);
+                reply := jsonb_build_object('items', reply->'exceptions');
             WHEN 'subscriptions' THEN
                 SELECT jsonb_build_object('items', coalesce(jsonb_agg(to_jsonb(q)), '[]'::jsonb)) INTO reply FROM (
-                    SELECT plan_code, plan_revision, period_end, clinic_id, subscription_state(s, statement_timestamp()) AS state
-                    FROM subscriptions s WHERE closed_at IS NULL ORDER BY clinic_id LIMIT 100
+                    SELECT s.plan_code, s.plan_revision, s.period_end, s.clinic_id,
+                        subscription_state(s, statement_timestamp()) AS state,
+                        p.limits->'branches' AS branch_limit, p.limits->'doctors' AS doctor_limit,
+                        p.limits->'staff_seats' AS seat_limit, p.limits->'ai_conversations' AS assistant_limit
+                    FROM subscriptions s JOIN subscription_plans() p ON (p.code, p.revision) = (s.plan_code, s.plan_revision)
+                    WHERE s.closed_at IS NULL ORDER BY s.clinic_id LIMIT 100
                 ) q;
             WHEN 'analytics' THEN
                 SELECT jsonb_build_object('window_days', 30, 'suppressed', count(*) < 5,
@@ -360,6 +383,75 @@ BEGIN
     PERFORM directory_receipt_save(who.actor_id, c.id, 'platform_branding', change_request, answer);
     INSERT INTO platform_admin_audit(actor_id, action, result, request_id)
         VALUES (who.actor_id, 'branding', 'allow', p_request);
+    RETURN answer;
+END
+$$;
+
+CREATE FUNCTION platform_admin_export(p_action text, p_id uuid, p_input jsonb, p_request text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    who record;
+    job platform_audit_exports%ROWTYPE;
+    p_now timestamptz;
+    answer jsonb;
+BEGIN
+    SELECT * INTO who FROM account_session_identity();
+    IF NOT FOUND THEN RAISE EXCEPTION 'unauthorized'; END IF;
+    IF who.audience <> 'platform' OR NOT platform_admin_is_reviewer(who.actor_id) THEN
+        RAISE EXCEPTION 'forbidden';
+    END IF;
+    PERFORM workplace_assert_fresh_mfa(who.mfa_at);
+    IF p_action = 'export_create' THEN
+        IF coalesce(p_input->>'purpose', '') NOT IN ('decision_review', 'compliance_review')
+            OR coalesce(p_input->>'key', '') !~ '^[A-Za-z0-9_-]{1,128}$' THEN
+            RAISE EXCEPTION 'validation_error';
+        END IF;
+        p_now := clock_timestamp();
+        INSERT INTO platform_audit_exports(actor_id, session_id, purpose, key_digest, created_at, expires_at)
+            VALUES (who.actor_id, who.session_id, p_input->>'purpose', workplace_digest(p_input->>'key'),
+                    p_now, p_now + interval '5 minutes')
+            ON CONFLICT (actor_id, key_digest) DO NOTHING RETURNING * INTO job;
+        IF NOT FOUND THEN
+            SELECT * INTO STRICT job FROM platform_audit_exports
+                WHERE actor_id = who.actor_id AND key_digest = workplace_digest(p_input->>'key');
+            IF job.session_id <> who.session_id OR job.purpose <> p_input->>'purpose' THEN
+                RAISE EXCEPTION 'conflict';
+            END IF;
+        END IF;
+        IF job.expires_at <= clock_timestamp() THEN RAISE EXCEPTION 'expired'; END IF;
+        answer := jsonb_build_object('id', job.id, 'purpose', job.purpose, 'expires_at', job.expires_at,
+            'status', CASE WHEN job.downloaded_at IS NOT NULL THEN 'downloaded'
+                           WHEN job.revoked_at IS NOT NULL THEN 'revoked' ELSE 'ready' END);
+    ELSIF p_action IN ('export_download', 'export_revoke') THEN
+        SELECT * INTO job FROM platform_audit_exports
+            WHERE id = p_id AND actor_id = who.actor_id AND session_id = who.session_id FOR UPDATE;
+        IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+        SELECT * INTO who FROM account_session_identity();
+        IF NOT FOUND THEN RAISE EXCEPTION 'unauthorized'; END IF;
+        IF NOT platform_admin_is_reviewer(who.actor_id) THEN RAISE EXCEPTION 'forbidden'; END IF;
+        PERFORM workplace_assert_fresh_mfa(who.mfa_at);
+        p_now := clock_timestamp();
+        IF job.expires_at <= p_now OR job.downloaded_at IS NOT NULL OR job.revoked_at IS NOT NULL THEN
+            RAISE EXCEPTION 'expired';
+        END IF;
+        IF p_action = 'export_revoke' THEN
+            UPDATE platform_audit_exports SET revoked_at = p_now WHERE id = job.id;
+            answer := jsonb_build_object('id', job.id, 'status', 'revoked');
+        ELSE
+            SELECT jsonb_build_object('purpose', job.purpose, 'as_of', job.created_at,
+                      'items', coalesce(jsonb_agg(to_jsonb(events) ORDER BY created_at DESC, id DESC), '[]'::jsonb))
+                INTO answer FROM (
+                    SELECT id, actor_id, decision_id, action, result, created_at FROM platform_admin_audit
+                    WHERE created_at < job.created_at AND (job.purpose = 'compliance_review' OR decision_id IS NOT NULL)
+                    ORDER BY created_at DESC, id DESC LIMIT 100
+                ) events;
+            UPDATE platform_audit_exports SET downloaded_at = p_now WHERE id = job.id;
+        END IF;
+    ELSE
+        RAISE EXCEPTION 'validation_error';
+    END IF;
+    INSERT INTO platform_admin_audit(actor_id, action, result, reason_code, request_id)
+        VALUES (who.actor_id, p_action, 'allow', job.purpose, p_request);
     RETURN answer;
 END
 $$;

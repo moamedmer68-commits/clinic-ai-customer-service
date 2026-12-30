@@ -130,3 +130,32 @@ def test_platform_stop_wins_and_branding_accepts_only_presets(admin):
     with env.db.writer.connect() as db:
         visible = db.scalar(text("SELECT directory_is_clinic_published(:clinic, now())"), {"clinic": clinic})
         assert visible is False
+
+
+def test_audit_export_is_session_bound_single_use_and_rechecks_authority(admin):
+    env, _ = admin
+    health = env.call("GET", f"{PREFIX}/health", "super_admin")
+    assert health.status_code == 200 and health.json()["items"], health.text
+    audited = env.call("GET", f"{PREFIX}/audit", "super_admin")
+    assert audited.status_code == 200, audited.text
+    path = f"{PREFIX}/audit/exports"
+    ready = env.call("POST", path, "super_admin", data={"purpose": "compliance_review"}, key="test-audit-export")
+    assert ready.status_code == 200 and ready.json()["status"] == "ready", ready.text
+    export = path + "/" + ready.json()["id"] + "/download"
+    assert env.call("POST", export, "affiliated_admin").status_code == 404
+    set_session_mfa(env, "super_admin", fresh=False)
+    assert env.call("POST", export, "super_admin").status_code == 403
+    set_session_mfa(env, "super_admin", fresh=True)
+    downloaded = env.call("POST", export, "super_admin")
+    assert downloaded.status_code == 200, downloaded.text
+    assert downloaded.json()["items"]
+    for row in downloaded.json()["items"]:
+        assert set(row) == {"id", "actor_id", "decision_id", "action", "result", "created_at"}
+    assert env.call("POST", export, "super_admin").status_code == 410
+
+    another = env.call("POST", path, "super_admin", data={"purpose": "decision_review"})
+    assert another.status_code == 200, another.text
+    with env.db.writer.begin() as db:
+        db.execute(text("UPDATE user_roles SET revoked_at = now() WHERE user_id = :user AND clinic_id IS NULL"),
+                   {"user": env.actors["super_admin"].id})
+    assert env.call("POST", path + "/" + another.json()["id"] + "/download", "super_admin").status_code == 403

@@ -17,6 +17,7 @@ type Decision = { id: string; clinic_id: string | null; action: string; state: s
   before_status: string; after_status: string | null; expected_revision: number; after_revision: number | null;
   expires_at: string; reason_code: string };
 type Flag = { key: string; clinic_id: string | null; enabled: boolean; version: number };
+type AuditJob = { id: string; expires_at: string };
 
 function viewFromPath(): View {
   const last = location.pathname.split("/").filter(Boolean).at(-1);
@@ -111,6 +112,9 @@ function PlatformView({ locale, view }: { locale: Locale; view: View }) {
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState<{ title: string; target: string; version: number; key: string; body: unknown }>();
   const [reason, setReason] = useState("policy");
+  const [exportJob, setExportJob] = useState<AuditJob>();
+  const [purpose, setPurpose] = useState("decision_review");
+  const exportKey = useRef("");
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -144,6 +148,36 @@ function PlatformView({ locale, view }: { locale: Locale; view: View }) {
 
   function choose(title: string, target: string, version: number, body: unknown) {
     setChoice({ title, target, version, body, key: crypto.randomUUID() });
+  }
+
+  async function exportAudit(action: "create" | "download" | "revoke") {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    setError("");
+    try {
+      const endpoint = prefix + "/audit/exports";
+      if (action === "create") {
+        exportKey.current ||= crypto.randomUUID();
+        setExportJob(await financeWrite<AuditJob>(endpoint, locale, { key: exportKey.current, body: { purpose } }));
+        exportKey.current = "";
+      } else if (exportJob) {
+        const receipt = await financeWrite(endpoint + "/" + exportJob.id + "/" + action, locale);
+        if (action === "download") {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "caredesk-platform-audit.json";
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        setExportJob(undefined);
+        setNotice(action === "download" ? strings.exported : strings.revoked);
+      }
+    } catch (err) {
+      setError(err instanceof FinanceError && err.message ? err.message : strings.unavailable);
+      if (action !== "create" && err instanceof FinanceError && err.status === 410) setExportJob(undefined);
+    } finally { setBusy(false); }
   }
 
   const label = (value: string) => strings.labels[value] ?? value.replaceAll("_", " ");
@@ -215,6 +249,25 @@ function PlatformView({ locale, view }: { locale: Locale; view: View }) {
           .map(([field, value]) => <div key={field}><dt>{label(field)}</dt><dd><bdi>{format(value)}</bdi></dd></div>)}
       </dl>)}
     {items?.length === 0 && view !== "settings" && <p>{strings.empty}</p>}
+    {data && view === "audit" && <section className="finance-panel">
+      <h2>{strings.auditExport}</h2>
+      {exportJob ? <>
+        <p>{strings.exportExpires} <bdi>{new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "Africa/Cairo" })
+          .format(new Date(exportJob.expires_at))}</bdi></p>
+        <div className="finance-date-filter">
+          <Button disabled={busy} onClick={() => void exportAudit("download")}>{strings.download}</Button>
+          <Button disabled={busy} variant="quiet" onClick={() => void exportAudit("revoke")}>{strings.revoke}</Button>
+        </div>
+      </> : <div className="finance-date-filter">
+        <label>{strings.purpose}{" "}<select value={purpose} onChange={event => {
+          setPurpose(event.target.value); exportKey.current = "";
+        }}>
+          <option value="decision_review">{strings.decisionReview}</option>
+          <option value="compliance_review">{strings.complianceReview}</option>
+        </select></label>
+        <Button disabled={busy} onClick={() => void exportAudit("create")}>{strings.prepare}</Button>
+      </div>}
+    </section>}
     {choice && <section className="finance-panel" aria-labelledby="platform-review">
       <h2 id="platform-review" ref={heading} tabIndex={-1}>{choice.title}</h2>
       <p>{strings.revision} {choice.version}</p>

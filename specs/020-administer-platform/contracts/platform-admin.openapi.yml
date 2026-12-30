@@ -112,6 +112,39 @@ paths:
       responses:
         '200': { description: Updated branding revision }
         '422': { description: Theme is outside the preset list }
+  /audit/exports:
+    post:
+      summary: Prepare a short-lived audit export for the current reviewer session
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/Key' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose]
+              properties:
+                purpose: { type: string, enum: [decision_review, compliance_review] }
+      responses:
+        '200': { description: Export reference and expiry }
+  /audit/exports/{export_id}/download:
+    post:
+      summary: Retrieve the redacted audit snapshot once after checking current reviewer authority
+      parameters: [{ name: export_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      security: [{ session: [], csrf: [] }]
+      responses:
+        '200': { description: Purpose-bound audit records }
+        '410': { description: Already downloaded, revoked or expired }
+  /audit/exports/{export_id}/revoke:
+    post:
+      summary: Invalidate an unused audit export from its creating session
+      parameters: [{ name: export_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      security: [{ session: [], csrf: [] }]
+      responses:
+        '200': { description: Export revoked }
+        '410': { description: Already downloaded, revoked or expired }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: caredesk_session }

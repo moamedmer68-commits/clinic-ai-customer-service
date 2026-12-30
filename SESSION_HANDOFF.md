@@ -10,6 +10,8 @@ The Feature 019 branch contains the sandbox terms, quotes, invoice replay, growt
 
 Local PostgreSQL 16 verification passed 33 tests across the pair and selected 016–018 and privacy regressions. A follow-up run passed all 10 focused tests after expanding the continuity check to include rescheduling and exercising 100 replays of a successful renewal. Both Edge suites passed. The default production build omitted both feature chunks and the opt-in build emitted both. Playwright discovered 19 non-empty, pairwise-disjoint suites.
 
+The follow-up adds an explicit offline renewal batch for opted-in due terms and a purpose-bound audit export. The renewal batch reuses the invoice after interruption. Audit exports expire after five minutes, require current authority and fresh MFA on download, and are single-use. The focused PostgreSQL checks cover concurrent renewal runs and export denial after reviewer role withdrawal.
+
 Review records cover technical acceptance still outstanding. Owner and governance decisions D01–D09, native Egyptian Arabic review, SC-003 independent walkthroughs, and controlled pilot activation under Feature 024 remain **OPEN**. Preserve committed records when withdrawing either capability.
 
 ## Integration 017 and 018

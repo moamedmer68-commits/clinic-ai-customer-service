@@ -45,6 +45,10 @@ class Branding(StrictBody):
     theme: Literal["default", "navy", "forest"]
 
 
+class AuditExport(StrictBody):
+    purpose: Literal["decision_review", "compliance_review"]
+
+
 def _run(request, action, target, body=None):
     try:
         if any(header in request.headers for header in OVERRIDE_HEADERS):
@@ -56,7 +60,9 @@ def _run(request, action, target, body=None):
                       request.headers.get("Origin"), request.state.request_id)
         payload = None
         if body is not None:
-            payload = {**body.model_dump(mode="json"), "revision": _revision(request), "key": _key(request)}
+            payload = {**body.model_dump(mode="json"), "key": _key(request)}
+            if action != "export_create":
+                payload["revision"] = _revision(request)
         result = service.execute(action, target, actor, payload)
         response = _reply(request, result)
         if "version" in result:
@@ -93,6 +99,21 @@ def decide(request: Request, decision_id: UUID, body: Decision):
 @router.patch("/clinics/{clinic_id}/branding")
 def branding(request: Request, clinic_id: UUID, body: Branding):
     return _run(request, "branding", clinic_id, body)
+
+
+@router.post(PREFIX + "/audit/exports")
+def create_export(request: Request, body: AuditExport):
+    return _run(request, "export_create", None, body)
+
+
+@router.post(PREFIX + "/audit/exports/{export_id}/download")
+def download_export(request: Request, export_id: UUID):
+    return _run(request, "export_download", export_id)
+
+
+@router.post(PREFIX + "/audit/exports/{export_id}/revoke")
+def revoke_export(request: Request, export_id: UUID):
+    return _run(request, "export_revoke", export_id)
 
 
 class PlatformAdminAccessFilter(logging.Filter):
