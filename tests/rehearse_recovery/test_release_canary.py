@@ -31,7 +31,8 @@ def test_t10_t14_local_outage_canary_and_response_budgets(booking_env, record_pr
     assert env.call("GET", "/directory/doctors", locale="en-EG").status_code == 200
     assert env.call("GET", slot_query, locale="en-EG").status_code == 200
 
-    for iteration in range(12):
+    # 20 bilingual iterations ensure ceil(0.95 * n) - 1 is a true p95 rather than p100 max.
+    for iteration in range(20):
         locale = "ar-EG" if iteration % 2 else "en-EG"
         found = measure("search", lambda: env.call("GET", "/directory/doctors", locale=locale))
         assert found.status_code == 200, found.text
