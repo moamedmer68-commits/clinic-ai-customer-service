@@ -55,6 +55,8 @@ const Subscriptions = import.meta.env.VITE_SUBSCRIPTIONS_ENABLED === "1"
   ? lazy(() => import("./features/subscriptions/Subscriptions")) : undefined;
 const PlatformAdmin = import.meta.env.VITE_PLATFORM_ADMIN_ENABLED === "1"
   ? lazy(() => import("./features/platform-admin/PlatformAdmin")) : undefined;
+const Outcomes = import.meta.env.VITE_OUTCOMES_ENABLED === "1"
+  ? lazy(() => import("./features/outcomes/Outcomes")) : undefined;
 const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
   ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
 const SUPPORT_PATHS = [
@@ -76,6 +78,10 @@ const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/w
 
 export default function App() {
   const currentPath = window.location.pathname;
+  if (Outcomes && (["/work/performance", "/work/reviews", "/admin/reviews", "/admin/analytics", "/admin/ai"].includes(currentPath)
+    || /^\/visits\/[a-f0-9-]{36}\/review$/i.test(currentPath))) {
+    return <Suspense fallback={null}><Outcomes /></Suspense>;
+  }
   if (Subscriptions && currentPath === "/work/subscription") {
     return <Suspense fallback={null}><Subscriptions /></Suspense>;
   }

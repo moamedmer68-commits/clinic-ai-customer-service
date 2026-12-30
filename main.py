@@ -148,6 +148,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     clinic_shift_enabled = booking_authority_enabled and (
         os.getenv("CLINIC_SHIFT_ENABLED", "").strip().lower() == "true"
     )
+    outcomes_enabled = patient_portal_enabled and clinic_shift_enabled and (
+        os.getenv("OUTCOMES_ENABLED", "").strip().lower() == "true"
+    )
     sandbox_payments_enabled = clinic_shift_enabled and (
         os.getenv("SANDBOX_PAYMENTS_ENABLED", "").strip().lower() == "true"
     )
@@ -295,6 +298,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
 
         redact_platform_admin_access_logs()
 
+    if outcomes_enabled:
+        from clinic_platform.outcomes.routes import redact_outcomes_access_logs, router as outcomes_router
+        from clinic_platform.outcomes.service import OutcomesService
+
+        redact_outcomes_access_logs()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.graph = None
@@ -394,8 +403,11 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
             if queue_updates_enabled and account is not None else None
         )
         app.state.local_discovery = (
-            LocalDiscoveryService(account.engine, account.trusted_origins)
+            LocalDiscoveryService(account.engine, account.trusted_origins, outcomes_enabled=outcomes_enabled)
             if local_discovery_enabled and account is not None else None
+        )
+        app.state.outcomes = (
+            OutcomesService(account.engine, account.trusted_origins) if outcomes_enabled and account is not None else None
         )
         app.state.delegated_access = (
             DelegationService(account.engine, account.trusted_origins)
@@ -533,6 +545,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(delegation_router)
     if platform_admin_enabled:
         api.include_router(platform_admin_router)
+    if outcomes_enabled:
+        api.include_router(outcomes_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

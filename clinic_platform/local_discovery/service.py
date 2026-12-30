@@ -191,6 +191,7 @@ def _project_local_cards(
 class LocalDiscoveryService:
     engine: Engine
     origins: frozenset[str]
+    outcomes_enabled: bool = False
 
     def _deny(self, action: str, reason: str, actor: Caller) -> None:
         try:
@@ -252,6 +253,8 @@ class LocalDiscoveryService:
 
         try:
             with self.engine.begin() as db:
+                if self.outcomes_enabled:
+                    db.execute(text("SET LOCAL caredesk.outcomes = 'on'"))
                 snapshot = db.scalar(
                     text("SELECT local_discovery_published_snapshot(:visit_date, :req, :action)"),
                     {"visit_date": visit_date, "req": request_id, "action": action},
@@ -301,6 +304,8 @@ class LocalDiscoveryService:
         actor = Caller(None, None, None, request_id)
         try:
             with self.engine.begin() as db:
+                if self.outcomes_enabled:
+                    db.execute(text("SET LOCAL caredesk.outcomes = 'on'"))
                 snapshot = db.scalar(
                     text("SELECT local_discovery_published_snapshot(:visit_date, :req, 'local_doctors_search')"),
                     {"visit_date": visit_date, "req": request_id},
@@ -333,6 +338,8 @@ class LocalDiscoveryService:
         actor = Caller(None, None, None, request_id)
         try:
             with self.engine.begin() as db:
+                if self.outcomes_enabled:
+                    db.execute(text("SET LOCAL caredesk.outcomes = 'on'"))
                 return db.scalar(
                     text("SELECT local_discovery_doctor_reviews(:doctor_id, :req)"),
                     {"doctor_id": doctor_id, "req": request_id},
