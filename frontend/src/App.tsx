@@ -18,6 +18,7 @@ import {
 import { AuthView } from "./components/AuthView";
 import { PortalView } from "./components/PortalView";
 import { apiError, errorCode, text, type ErrorCode, type Language } from "./i18n";
+import { applyRouteSeo } from "./seo/metadata";
 
 function initialResetTokenFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
@@ -80,6 +81,9 @@ const CLINIC_PATHS = ["/work/start", "/work/applications", "/work/branches", "/w
 
 export default function App() {
   const currentPath = window.location.pathname;
+  useEffect(() => {
+    applyRouteSeo(currentPath);
+  }, [currentPath]);
   if (Outcomes && (["/work/performance", "/work/reviews", "/admin/reviews", "/admin/analytics", "/admin/ai"].includes(currentPath)
     || /^\/visits\/[a-f0-9-]{36}\/review$/i.test(currentPath))) {
     return <Suspense fallback={null}><Outcomes /></Suspense>;
