@@ -23,6 +23,8 @@ BRANCH = CLINIC + "/branches/{branch_id}"
 _IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 _MESSAGES: dict[str, tuple[str, str]] = {
+    "subscription_limit": ("The clinic’s assistant allowance is unavailable. You can still book directly.",
+                           "استخدام مساعد العيادة مش متاح حاليًا. تقدر تحجز مباشرة."),
     "unauthorized": ("Authentication is required.", "يلزم تسجيل الدخول."),
     "forbidden": ("You do not have permission for this receptionist operation.", "مش مسموح لك تنفذ العملية دي."),
     "self_approval_forbidden": (

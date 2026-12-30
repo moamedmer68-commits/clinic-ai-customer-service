@@ -29,6 +29,7 @@ ERRORS = {
     "stale_revision": 412,
     "validation_error": 422,
     "throttled": 429,
+    "subscription_limit": 429,
     "unavailable": 503,
 }
 

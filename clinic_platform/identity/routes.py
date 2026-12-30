@@ -48,6 +48,7 @@ MESSAGES = {
     "stale_revision": ("Profile was updated elsewhere; reload and retry", "تم تحديث الملف في مكان آخر؛ أعد التحميل وحاول مجددًا"),
     "validation_error": ("Invalid request", "طلب غير صالح"),
     "throttled": ("Too many attempts; try again later", "محاولات كثيرة؛ حاول مجددًا لاحقًا"),
+    "subscription_limit": ("This clinic has reached its current subscription allowance.", "العيادة وصلت للحد المسموح في الاشتراك الحالي."),
     "unavailable": ("Service unavailable", "الخدمة غير متاحة"),
 }
 

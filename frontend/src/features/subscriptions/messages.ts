@@ -1,0 +1,43 @@
+const en = {
+  title: "Clinic subscription", skip: "Skip to content", sandbox: "Sandbox prices and payments are simulated.",
+  loading: "Loading subscriptions…", error: "Couldn’t load the subscription. Check again.",
+  clinic: "Clinic", signIn: "Open the workplace sign-in", empty: "No clinic subscriptions are available for your account.",
+  current: "Current plan", periodEnd: "Term ends", scheduled: "Scheduled plan", cancelScheduled: "Renewal cancellation scheduled.",
+  continuity: "Existing visits and patient rights stay available if the plan or payment status changes.",
+  cancel: "Cancel renewal", confirmCancel: "Confirm cancellation at term end", back: "Go back", usage: "Allowance usage",
+  warning: "Usage threshold", change: "Review a plan change", plan: "Plan", trial: "Start a 14-day trial",
+  renew: "Opt in to renewal", preview: "Preview quote", quote: "Plan quote", price: "Due for this change",
+  effective: "Effective date (Cairo)", nextCharge: "Next charge", noCharge: "No automatic charge",
+  agree: "I agree to the quoted terms", confirm: "Confirm plan terms", invoices: "Subscription invoices",
+  noInvoices: "No subscription invoices yet.", download: "Download invoices", retry: "Try again",
+  updated: "Subscription terms updated.", invoiceOpened: "Sandbox invoice opened. Check the invoice status below.",
+  capture: "Simulate successful payment", fail: "Simulate failed payment",
+  plans: { free: "Free", basic: "Basic", professional: "Professional", premium: "Premium" } as Record<string, string>,
+  states: { free: "Free", trial: "Trial", active: "Active", cancelled: "Cancelled", grace: "Renewal grace",
+    restricted: "Growth restricted", open: "Awaiting payment", expired: "Checkout expired", failed: "Payment failed", paid: "Payment verified",
+    review: "Payment under review" } as Record<string, string>,
+  metrics: { branches: "Branches", doctors: "Doctors", staff_seats: "Staff seats", ai_conversations: "Assistant conversations" },
+};
+
+const ar: typeof en = {
+  title: "اشتراك العيادة", skip: "انتقل للمحتوى", sandbox: "الأسعار والمدفوعات هنا للتجربة.",
+  loading: "جارٍ تحميل الاشتراكات…", error: "تعذّر تحميل الاشتراك. حاول تاني.",
+  clinic: "العيادة", signIn: "افتح تسجيل الدخول لمساحة العمل", empty: "مفيش اشتراكات عيادات متاحة لحسابك.",
+  current: "الباقة الحالية", periodEnd: "نهاية المدة", scheduled: "الباقة المجدولة", cancelScheduled: "تم تحديد إلغاء التجديد.",
+  continuity: "الزيارات الحالية وحقوق المرضى تفضل متاحة لو الباقة أو حالة الدفع اتغيّرت.",
+  cancel: "إلغاء التجديد", confirmCancel: "أكّد الإلغاء عند نهاية المدة", back: "ارجع", usage: "استخدام الباقة",
+  warning: "مستوى الاستخدام", change: "راجع تغيير الباقة", plan: "الباقة", trial: "ابدأ تجربة لمدة ١٤ يوم",
+  renew: "الموافقة على التجديد", preview: "اعرض السعر", quote: "عرض الباقة", price: "المبلغ المستحق للتغيير",
+  effective: "تاريخ التطبيق (القاهرة)", nextCharge: "الدفعة الجاية", noCharge: "مفيش خصم تلقائي",
+  agree: "أوافق على الشروط المعروضة", confirm: "أكّد شروط الباقة", invoices: "فواتير الاشتراك",
+  noInvoices: "لسه مفيش فواتير اشتراك.", download: "نزّل الفواتير", retry: "حاول تاني",
+  updated: "تم تحديث شروط الاشتراك.", invoiceOpened: "الفاتورة التجريبية جاهزة. راجع حالتها تحت.",
+  capture: "حاكي دفع ناجح", fail: "حاكي دفع فاشل",
+  plans: { free: "مجانية", basic: "أساسية", professional: "احترافية", premium: "مميزة" },
+  states: { free: "مجانية", trial: "تجريبية", active: "نشطة", cancelled: "ملغاة", grace: "مهلة التجديد",
+    restricted: "التوسع موقوف", open: "في انتظار الدفع", expired: "مهلة الدفع انتهت", failed: "الدفع فشل", paid: "الدفع متأكد",
+    review: "الدفع قيد المراجعة" },
+  metrics: { branches: "الفروع", doctors: "الأطباء", staff_seats: "حسابات الموظفين", ai_conversations: "محادثات المساعد" },
+};
+
+export const copy = { "en-EG": en, "ar-EG": ar };
