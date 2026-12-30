@@ -57,6 +57,8 @@ const PlatformAdmin = import.meta.env.VITE_PLATFORM_ADMIN_ENABLED === "1"
   ? lazy(() => import("./features/platform-admin/PlatformAdmin")) : undefined;
 const Outcomes = import.meta.env.VITE_OUTCOMES_ENABLED === "1"
   ? lazy(() => import("./features/outcomes/Outcomes")) : undefined;
+const ApprovedChannel = import.meta.env.VITE_APPROVED_CHANNEL_ENABLED === "1"
+  ? lazy(() => import("./features/approved-channel/ApprovedChannel")) : undefined;
 const SupportGovernance = import.meta.env.VITE_SUPPORT_GOVERNANCE_ENABLED === "1"
   ? lazy(() => import("./features/support/SupportGovernance")) : undefined;
 const SUPPORT_PATHS = [
@@ -81,6 +83,9 @@ export default function App() {
   if (Outcomes && (["/work/performance", "/work/reviews", "/admin/reviews", "/admin/analytics", "/admin/ai"].includes(currentPath)
     || /^\/visits\/[a-f0-9-]{36}\/review$/i.test(currentPath))) {
     return <Suspense fallback={null}><Outcomes /></Suspense>;
+  }
+  if (ApprovedChannel && ["/work/integrations", "/admin/channel-approvals"].includes(currentPath)) {
+    return <Suspense fallback={null}><ApprovedChannel /></Suspense>;
   }
   if (Subscriptions && currentPath === "/work/subscription") {
     return <Suspense fallback={null}><Subscriptions /></Suspense>;

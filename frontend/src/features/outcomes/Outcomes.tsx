@@ -21,6 +21,11 @@ const copy = {
     back: "Back to visits", skip: "Skip to content",
     reviews: "Visit ratings", growth: "Clinic growth", cost: "Assistant cost and usage", complain: "Report a rating",
     appeal: "Appeal the decision", received: "The case was recorded.", eligible: "Eligible", content: "Content", privacy: "Privacy",
+    terms: { publication: "Publication", complaint: "Complaint", appeal: "Appeal", pending: "Pending", published: "Published",
+      accepted: "Accepted", dismissed: "Dismissed", hidden: "Withheld", completed: "Completed visits", no_show: "No-shows",
+      attendance_ratio: "Attendance rate", active_staff: "Active staff", active_new_clinics: "New active clinics",
+      currency: "Currency", settled_minor: "Net settlement (minor units)", calls: "Calls", cost_micros: "Cost (millionths)",
+      submission: "Submission", privacy: "Privacy", eligibility: "Eligibility", eligible: "Eligible", content: "Content" },
   },
   "ar-EG": {
     review: "تقييم زيارة مؤكدة", moderation: "مراجعة التقييمات", reports: "أداء العيادة",
@@ -32,11 +37,21 @@ const copy = {
     back: "ارجع للزيارات", skip: "انتقل للمحتوى",
     reviews: "تقييمات الزيارات", growth: "نمو العيادات", cost: "تكلفة واستخدام المساعد", complain: "بلّغ عن تقييم",
     appeal: "استأنف القرار", received: "اتسجّل الطلب.", eligible: "مؤهل", content: "المحتوى", privacy: "الخصوصية",
+    terms: { publication: "النشر", complaint: "بلاغ", appeal: "استئناف", pending: "قيد المراجعة", published: "منشور",
+      accepted: "مقبول", dismissed: "مرفوض", hidden: "محجوب", completed: "الزيارات المكتملة", no_show: "عدم الحضور",
+      attendance_ratio: "نسبة الحضور", active_staff: "الموظفون النشطون", active_new_clinics: "العيادات الجديدة النشطة",
+      currency: "العملة", settled_minor: "صافي التحصيل (أصغر وحدة)", calls: "الطلبات", cost_micros: "التكلفة (بأجزاء من المليون)",
+      submission: "تقديم تقييم", privacy: "الخصوصية", eligibility: "الأهلية", eligible: "مؤهل", content: "المحتوى" },
   },
 };
 
 function errorText(error: unknown, locale: Locale) {
   return error instanceof FinanceError && error.message ? error.message : copy[locale].error;
+}
+
+function term(value: string, locale: Locale) {
+  const terms: Record<string, string> = copy[locale].terms;
+  return terms[value] ?? value;
 }
 
 type Visit = { id: string; clinic_id: string; branch_id: string; status: string };
@@ -153,8 +168,8 @@ function Moderation({ locale }: { locale: Locale }) {
     {!items && !error && <p role="status">{content.loading}</p>}
     {items?.length === 0 && <p>{content.empty}</p>}
     {items?.map(item => <article className="finance-stack" key={item.id}>
-      <h2>{item.kind} · {item.stars}/5</h2>
-      <p>{item.reason}</p>
+      <h2>{term(item.kind, locale)} · {item.stars}/5</h2>
+      <p>{term(item.reason, locale)}</p>
       {item.private_comment && <p>{item.private_comment}</p>}
       <div className="finance-date-filter">
         <Button disabled={busy} onClick={() => void decide(item, item.kind !== "complaint")}>{content.approve}</Button>
@@ -240,8 +255,9 @@ function Reports({ locale, reviews }: { locale: Locale; reviews: boolean }) {
     </div>}
     {reviews && !loading && !!scopes.length && ratings.length === 0 && <p>{content.empty}</p>}
     {ratings.map(rating => <article key={rating.id} className="finance-stack">
-      <p><bdi>{rating.stars}/5</bdi> · {rating.status}</p>
-      {rating.own_case && <p>{rating.own_case.status} · {rating.own_case.decision_reason}</p>}
+      <p><bdi>{rating.stars}/5</bdi> · {term(rating.status, locale)}</p>
+      {rating.own_case && <p>{term(rating.own_case.status, locale)}
+        {rating.own_case.decision_reason && <> · {term(rating.own_case.decision_reason, locale)}</>}</p>}
       {rating.can_report && !rating.own_case && <form className="finance-date-filter" onSubmit={event => {
         event.preventDefault(); void fileCase(rating, String(new FormData(event.currentTarget).get("reason")));
       }}>
@@ -280,7 +296,7 @@ function ReportTable({ report, locale }: { report: Report; locale: Locale }) {
     <p>{content.month} <bdi>{report.month}</bdi></p>
     {report.suppressed && <p role="status">{content.suppressed}</p>}
     {rows?.map((row, index) => <dl key={index} className="finance-amounts">
-      {Object.entries(row).map(([key, value]) => <div key={key}><dt>{key.replaceAll("_", " ")}</dt>
+      {Object.entries(row).map(([key, value]) => <div key={key}><dt>{term(key, locale)}</dt>
         <dd><bdi>{typeof value === "number" ? value.toLocaleString(locale) : value}</bdi></dd></div>)}
     </dl>)}
   </>;

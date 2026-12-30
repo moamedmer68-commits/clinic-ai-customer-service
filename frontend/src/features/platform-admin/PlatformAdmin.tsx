@@ -51,6 +51,12 @@ function Workspace({ locale, setLocale }: { locale: Locale; setLocale: (loc: Loc
         {availableViews.map(key => <a key={key} href={prefix + "/" + key + "?lang=" + locale}
           aria-current={view === key ? "page" : undefined}>{strings.views[key]}</a>)}
         <a href={"/admin/support?lang=" + locale}>{strings.support}</a>
+        {import.meta.env.VITE_OUTCOMES_ENABLED === "1" && <a href={"/admin/reviews?lang=" + locale}>
+          {locale === "ar-EG" ? "مراجعة التقييمات" : "Review moderation"}
+        </a>}
+        {import.meta.env.VITE_APPROVED_CHANNEL_ENABLED === "1" && <a href={"/admin/channel-approvals?lang=" + locale}>
+          {locale === "ar-EG" ? "موافقات القنوات" : "Channel approvals"}
+        </a>}
       </nav>
       {signingIn ? <PlatformSignIn key={locale} locale={locale} onClose={() => setSigningIn(false)} />
         : <PlatformView key={locale + view} view={view} locale={locale} />}

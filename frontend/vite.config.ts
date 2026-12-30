@@ -13,6 +13,7 @@ const sandboxPaymentPath = /^\/api\/v1\/(?:me\/(?:payment-quotes\/[^/]+|payments
 const subscriptionsPath = /^\/api\/v1\/(?:plans|subscriptions\/workplaces|clinics\/[^/]+\/(?:usage|subscription(?:\/(?:export|preview|change|checkout|cancel|invoices\/[^/]+\/simulate))?))$/;
 const platformAdminPath = /^\/api\/v1\/(?:admin\/platform\/(?:[a-z]+|decisions\/[^/]+|settings\/decisions|clinics\/[^/]+\/decisions|audit\/exports(?:\/[^/]+\/(?:download|revoke))?)|clinics\/[^/]+\/branding|auth\/(?:login|mfa\/verify))$/;
 const outcomesPath = /^\/api\/v1\/(?:me\/workplaces|visits\/[^/]+|admin\/(?:moderation(?:\/[^/]+\/decision)?|reports\/[a-z]+)|reviews\/[^/]+\/(?:reports|appeals)|clinics\/[^/]+\/(?:reports\/usage|branches\/[^/]+\/(?:reviews|reports\/[a-z]+|appointments\/[^/]+\/review)))$/;
+const approvedChannelPath = /^\/api\/v1\/(?:admin\/integrations(?:\/[^/]+\/decision)?|integrations\/workplaces|clinics\/[^/]+\/integrations(?:\/[^/]+)?)$/;
 const aiReceptionistPath = /^\/api\/v1\/(?:me\/conversations|clinics\/[^/]+\/(?:receptionist(?:\/preview)?|knowledge(?:\/[^/]+\/(?:publish|withdraw))?|conversations(?:\/[^/]+(?:\/(?:messages|handoff))?)?|handoffs(?:\/[^/]+\/acknowledge)?|branches\/[^/]+\/actions\/[^/]+\/decision))$/;
 
 const queueUpdatesPath = /^\/api\/v1\/(?:me\/(?:queue\/[A-Za-z0-9_-]+|notification-preferences|notifications(?:\/[^/]+\/read)?)|clinics\/[^/]+\/branches\/[^/]+\/(?:waitlist(?:\/(?:match|[^/]+\/(?:accept|decline|leave)))?|queue\/events|delay-notices|queue-reminders|queue-notifications(?:\/[^/]+\/simulate)?|queue-outbox\/[^/]+\/replay))$/;
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
   const subscriptions = env.VITE_SUBSCRIPTIONS_ENABLED === "1";
   const platformAdmin = env.VITE_PLATFORM_ADMIN_ENABLED === "1";
   const outcomes = env.VITE_OUTCOMES_ENABLED === "1";
+  const approvedChannel = env.VITE_APPROVED_CHANNEL_ENABLED === "1";
   const aiReceptionist = env.VITE_AI_RECEPTIONIST_ENABLED === "1";
   const queueUpdates = env.VITE_QUEUE_UPDATES_ENABLED === "1";
   const localDiscovery = env.VITE_LOCAL_DISCOVERY_ENABLED === "1";
@@ -65,6 +67,7 @@ export default defineConfig(({ mode }) => {
             || (subscriptions && subscriptionsPath.test(path))
             || (platformAdmin && platformAdminPath.test(path))
             || (outcomes && outcomesPath.test(path))
+            || (approvedChannel && approvedChannelPath.test(path))
             || (aiReceptionist && aiReceptionistPath.test(path))
             || (queueUpdates && queueUpdatesPath.test(path))
             || (localDiscovery && localDiscoveryStaffPath.test(path))
@@ -94,6 +97,7 @@ export default defineConfig(({ mode }) => {
               (subscriptions && subscriptionsPath.test(clean)) ||
               (platformAdmin && platformAdminPath.test(clean)) ||
               (outcomes && outcomesPath.test(clean)) ||
+              (approvedChannel && approvedChannelPath.test(clean)) ||
               (aiReceptionist && aiReceptionistPath.test(clean)) ||
               (queueUpdates && queueUpdatesPath.test(clean)) ||
               (localDiscovery && (localDiscoveryPublicPath.test(clean) || localDiscoveryStaffPath.test(clean))) ||

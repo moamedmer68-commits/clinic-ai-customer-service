@@ -123,6 +123,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     platform_admin_enabled = account_lifecycle_enabled and (
         os.getenv("PLATFORM_ADMIN_ENABLED", "").strip().lower() == "true"
     )
+    approved_channel_enabled = platform_admin_enabled and (
+        os.getenv("APPROVED_CHANNEL_ENABLED", "").strip().lower() == "true"
+    )
+    calendar_secret = os.getenv("APPROVED_CHANNEL_SIGNING_SECRET", "").strip() if approved_channel_enabled else ""
     workplace_grants_enabled = account_lifecycle_enabled and (
         os.getenv("WORKPLACE_GRANTS_ENABLED", "").strip().lower() == "true"
     )
@@ -303,6 +307,12 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.outcomes.service import OutcomesService
 
         redact_outcomes_access_logs()
+    if approved_channel_enabled:
+        from clinic_platform.approved_channel.routes import redact_approved_channel_access_logs, router as approved_channel_router
+        from clinic_platform.approved_channel.sandbox import OfflineCalendar
+        from clinic_platform.approved_channel.service import ChannelService
+
+        redact_approved_channel_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -359,6 +369,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.platform_admin = (
             PlatformAdminService(account.engine, account.trusted_origins)
             if platform_admin_enabled and account is not None else None
+        )
+        app.state.approved_channel = (
+            ChannelService(account.engine, account.trusted_origins, OfflineCalendar(calendar_secret))
+            if approved_channel_enabled and account is not None and len(calendar_secret) >= 32 else None
         )
         app.state.booking_authority = (
             BookingService(account.engine, account.trusted_origins)
@@ -547,6 +561,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(platform_admin_router)
     if outcomes_enabled:
         api.include_router(outcomes_router)
+    if approved_channel_enabled:
+        api.include_router(approved_channel_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.
