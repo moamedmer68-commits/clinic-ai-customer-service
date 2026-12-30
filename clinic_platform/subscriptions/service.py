@@ -117,3 +117,16 @@ class SubscriptionService:
         owned = self.owner(clinic_id, "simulate", actor, {"invoice_id": str(invoice_id)})
         event = self.sandbox.simulate(owned, outcome)
         return self._settle(event, Caller(None, None, None, actor.request_id))
+
+    def run_sandbox_renewals(self, *, outcome: str, limit: int, request_id: str):
+        if outcome not in {"captured", "failed"}:
+            raise BillingError("validation_error")
+        try:
+            with self.engine.begin() as db:
+                invoices = db.scalar(text("SELECT subscription_due_renewals(:limit, :request_id)"), {
+                    "limit": limit, "request_id": request_id,
+                })
+        except SQLAlchemyError as exc:
+            raise self._database_error(exc) from None
+        worker = Caller(None, None, None, request_id)
+        return [self._settle(self.sandbox.simulate(invoice, outcome), worker) for invoice in invoices]

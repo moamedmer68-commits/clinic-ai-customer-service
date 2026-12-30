@@ -5,6 +5,7 @@ DROP TRIGGER subscription_conversation_growth ON conversations;
 DROP FUNCTION subscription_enforce_growth();
 DROP FUNCTION subscription_owner_command(uuid, text, jsonb, text);
 DROP FUNCTION subscription_post_event(jsonb, text);
+DROP FUNCTION subscription_due_renewals(integer, text);
 DROP FUNCTION subscription_usage_view(uuid, subscriptions, timestamptz);
 DROP FUNCTION subscription_staff_seats(uuid, timestamptz);
 DROP FUNCTION subscription_state(subscriptions, timestamptz);

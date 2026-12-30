@@ -7,12 +7,14 @@ CREATE TABLE subscriptions (
     period_end timestamptz NOT NULL CHECK (period_end > period_start),
     trial boolean NOT NULL DEFAULT false,
     renewal_opt_in boolean NOT NULL DEFAULT false,
+    renewal_actor_id uuid REFERENCES users(id),
     cancel_at_end boolean NOT NULL DEFAULT false,
     next_plan_code text CHECK (next_plan_code IN ('free', 'basic', 'professional', 'premium')),
     grace_until timestamptz,
     closed_at timestamptz,
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
-    CHECK (NOT trial OR NOT renewal_opt_in)
+    CHECK (NOT trial OR NOT renewal_opt_in),
+    CHECK (renewal_opt_in = (renewal_actor_id IS NOT NULL))
 );
 CREATE UNIQUE INDEX subscriptions_current_clinic ON subscriptions(clinic_id) WHERE closed_at IS NULL;
 CREATE UNIQUE INDEX subscriptions_trial_per_clinic ON subscriptions(clinic_id) WHERE trial;
@@ -37,6 +39,7 @@ CREATE TABLE subscription_quotes (
 CREATE TABLE subscription_invoices (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     quote_id uuid NOT NULL UNIQUE REFERENCES subscription_quotes(id),
+    automatic_renewal_for uuid UNIQUE REFERENCES subscriptions(id),
     clinic_id uuid NOT NULL REFERENCES clinics(id),
     provider_reference uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     amount_minor bigint NOT NULL CHECK (amount_minor > 0),
@@ -68,7 +71,7 @@ CREATE TABLE subscription_audit (
     actor_id uuid,
     clinic_id uuid,
     action text NOT NULL CHECK (action IN ('status', 'usage', 'preview', 'change', 'checkout', 'cancel', 'export',
-        'simulate', 'callback')),
+        'simulate', 'callback', 'renewal')),
     result text NOT NULL CHECK (result IN ('allow', 'deny')),
     reason_code text,
     request_id text NOT NULL CHECK (request_id ~ '^[A-Za-z0-9._:-]{1,128}$'),
@@ -326,13 +329,15 @@ BEGIN
             ELSIF p_action = 'change' AND q.amount_minor = 0 THEN
                 IF q.kind = 'downgrade' THEN
                     UPDATE subscriptions SET next_plan_code = q.plan_code, renewal_opt_in = q.renewal_opt_in,
+                        renewal_actor_id = CASE WHEN q.renewal_opt_in THEN who.actor_id END,
                         cancel_at_end = false, version = version + 1 WHERE id = s.id;
                 ELSE
                     UPDATE subscriptions SET closed_at = p_now WHERE id = s.id;
                     INSERT INTO subscriptions(clinic_id, plan_code, plan_revision, period_start, period_end,
-                        trial, renewal_opt_in, version)
+                        trial, renewal_opt_in, renewal_actor_id, version)
                     VALUES (p_clinic, q.plan_code, q.plan_revision, q.effective_at, q.period_end,
-                        q.kind = 'trial', q.renewal_opt_in, coalesce(s.version, 1) + 1);
+                        q.kind = 'trial', q.renewal_opt_in, CASE WHEN q.renewal_opt_in THEN who.actor_id END,
+                        coalesce(s.version, 1) + 1);
                 END IF;
                 answer := jsonb_build_object('version', coalesce(s.version, 1) + 1,
                     'status', CASE WHEN q.kind = 'downgrade' THEN 'scheduled' WHEN q.kind = 'trial' THEN 'trial'
@@ -343,7 +348,7 @@ BEGIN
             UPDATE subscription_quotes SET accepted_at = p_now WHERE id = q.id;
         WHEN 'cancel' THEN
             IF s.id IS NULL THEN RAISE EXCEPTION 'not_found'; END IF;
-            UPDATE subscriptions SET cancel_at_end = true, renewal_opt_in = false,
+            UPDATE subscriptions SET cancel_at_end = true, renewal_opt_in = false, renewal_actor_id = NULL,
                 next_plan_code = NULL, version = version + 1 WHERE id = s.id;
             answer := jsonb_build_object('version', s.version + 1, 'status', 'scheduled', 'effective_at', s.period_end);
         ELSE
@@ -416,9 +421,9 @@ BEGIN
         ELSIF outcome = 'captured' THEN
             UPDATE subscriptions SET closed_at = p_now WHERE id = s.id;
             INSERT INTO subscriptions(clinic_id, plan_code, plan_revision, period_start, period_end,
-                renewal_opt_in, version)
+                renewal_opt_in, renewal_actor_id, version)
             VALUES (i.clinic_id, q.plan_code, q.plan_revision, p_now, q.period_end,
-                q.renewal_opt_in, q.expected_version + 1);
+                q.renewal_opt_in, CASE WHEN q.renewal_opt_in THEN q.actor_id END, q.expected_version + 1);
             next_status := 'paid';
         END IF;
     END IF;
@@ -488,3 +493,67 @@ CREATE TRIGGER subscription_invitation_growth BEFORE INSERT OR UPDATE OF expires
     FOR EACH ROW EXECUTE FUNCTION subscription_enforce_growth();
 CREATE TRIGGER subscription_conversation_growth BEFORE INSERT ON conversations
     FOR EACH ROW EXECUTE FUNCTION subscription_enforce_growth();
+
+CREATE FUNCTION subscription_due_renewals(p_limit integer, p_request text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, @schema@, pg_temp AS $$
+DECLARE
+    candidate record;
+    s subscriptions%ROWTYPE;
+    i subscription_invoices%ROWTYPE;
+    q subscription_quotes%ROWTYPE;
+    tier record;
+    p_now timestamptz := clock_timestamp();
+    queue jsonb := '[]'::jsonb;
+BEGIN
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'validation_error'; END IF;
+    FOR candidate IN
+        SELECT c.id FROM clinics c JOIN subscriptions term ON term.clinic_id = c.id
+        WHERE c.status = 'active' AND term.closed_at IS NULL AND term.renewal_opt_in AND NOT term.cancel_at_end
+            AND term.period_end <= p_now AND p_now < term.period_end + interval '7 days'
+            AND workplace_is_owner(term.renewal_actor_id, c.id)
+            AND NOT EXISTS (
+                SELECT FROM subscription_invoices invoice JOIN subscription_quotes quoted ON quoted.id = invoice.quote_id
+                WHERE invoice.clinic_id = c.id AND quoted.expected_version = term.version
+                    AND (invoice.status = 'open' OR quoted.kind = 'renewal')
+                    AND (invoice.automatic_renewal_for IS DISTINCT FROM term.id OR invoice.status <> 'open')
+            )
+        ORDER BY term.period_end, c.id LIMIT p_limit FOR UPDATE OF c SKIP LOCKED
+    LOOP
+        SELECT * INTO s FROM subscriptions WHERE clinic_id = candidate.id AND closed_at IS NULL;
+        IF NOT FOUND OR NOT s.renewal_opt_in OR s.cancel_at_end OR s.period_end > p_now
+            OR p_now >= s.period_end + interval '7 days' OR NOT workplace_is_owner(s.renewal_actor_id, s.clinic_id) THEN
+            CONTINUE;
+        END IF;
+        SELECT * INTO i FROM subscription_invoices WHERE automatic_renewal_for = s.id;
+        IF NOT FOUND THEN
+            IF EXISTS (
+                SELECT FROM subscription_invoices invoice JOIN subscription_quotes quoted ON quoted.id = invoice.quote_id
+                WHERE invoice.clinic_id = s.clinic_id AND quoted.expected_version = s.version
+                    AND (invoice.status = 'open' OR quoted.kind = 'renewal')
+            ) THEN CONTINUE; END IF;
+            SELECT * INTO STRICT tier FROM subscription_plans()
+                WHERE code = coalesce(s.next_plan_code, s.plan_code) AND revision = s.plan_revision;
+            IF tier.amount_minor = 0 THEN
+                UPDATE subscriptions SET closed_at = p_now WHERE id = s.id;
+                INSERT INTO subscriptions(clinic_id, plan_code, plan_revision, period_start, period_end, version)
+                    VALUES (s.clinic_id, tier.code, tier.revision, s.period_end, s.period_end + interval '30 days', s.version + 1);
+            ELSE
+                INSERT INTO subscription_quotes(clinic_id, actor_id, plan_code, plan_revision, expected_version,
+                    kind, amount_minor, effective_at, period_end, expires_at, renewal_opt_in, accepted_at)
+                VALUES (s.clinic_id, s.renewal_actor_id, tier.code, tier.revision, s.version, 'renewal', tier.amount_minor,
+                    s.period_end, s.period_end + interval '30 days', s.period_end + interval '7 days', true, p_now)
+                RETURNING * INTO q;
+                INSERT INTO subscription_invoices(quote_id, automatic_renewal_for, clinic_id, amount_minor)
+                    VALUES (q.id, s.id, s.clinic_id, q.amount_minor) RETURNING * INTO i;
+            END IF;
+            INSERT INTO subscription_audit(clinic_id, action, result, request_id)
+                VALUES (s.clinic_id, 'renewal', 'allow', p_request);
+        END IF;
+        IF i.status = 'open' THEN
+            queue := queue || jsonb_build_array(jsonb_build_object('provider_reference', i.provider_reference,
+                'amount_minor', i.amount_minor, 'currency', i.currency));
+        END IF;
+    END LOOP;
+    RETURN queue;
+END
+$$;

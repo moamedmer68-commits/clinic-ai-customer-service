@@ -30,3 +30,13 @@ For 100 repeated renewal events one period and charge survive, no cap is exceede
 | T19 | Simulate grace expiry, quota race, renewal, downgrade below active branch count and cancellation. | No loss of upcoming care, denied unlicensed growth, one renewal, no surprise charges or unattended closure. |
 
 Use fixtures for integrations outside this slice. Keep their full acceptance pending until explicitly enabled.
+
+## Sandbox renewal batch
+
+With the feature and its backend prerequisites enabled and the restricted disposable account database configured, run
+
+```powershell
+python -m clinic_platform.subscriptions.worker --outcome captured --limit 25
+```
+
+Run the same command with `--outcome failed` to exercise the grace path. The batch considers current, opted-in and due terms whose authorizing owner still has access. A retry reuses the outstanding invoice. The offline adapter produces and verifies the sandbox result before the subscription period changes.

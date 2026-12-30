@@ -129,3 +129,33 @@ def test_last_branch_cannot_be_allocated_twice(subscriber):
     assert results[1].json()["error"]["code"] == "subscription_limit"
     metric = env.call("GET", f"/clinics/{clinic}/usage", "founder").json()["metrics"]["branches"]
     assert (metric["used"], metric["remaining"]) == (2, 0)
+
+
+def test_sandbox_worker_renews_opted_in_term_once(subscriber):
+    env, clinic, route = subscriber
+    quote = env.call("POST", route + "/preview", "founder",
+                     data={"plan_code": "basic", "renewal_opt_in": True}).json()
+    checkout = env.call("POST", route + "/checkout", "founder", headers={"If-Match": f'"{quote["version"]}"'},
+                        data={"quote_id": quote["id"], "agreed_to_terms": True})
+    assert checkout.status_code == 200, checkout.text
+    capture = env.call("POST", route + f"/invoices/{checkout.json()['invoice_id']}/simulate", "founder",
+                       data={"outcome": "captured"})
+    assert capture.status_code == 200 and capture.json()["status"] == "paid", capture.text
+    worker = env.app.state.subscriptions
+    assert worker.run_sandbox_renewals(outcome="captured", limit=1, request_id="renewal-early") == []
+    with env.db.writer.begin() as db:
+        db.execute(text("UPDATE subscriptions SET period_start = now() - interval '31 days', "
+                        "period_end = now() - interval '1 day' WHERE clinic_id = :clinic"), {"clinic": clinic})
+    ready = Barrier(2, timeout=10)
+
+    def run(index):
+        ready.wait()
+        return worker.run_sandbox_renewals(outcome="captured", limit=1, request_id=f"renewal-race-{index}")
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = [result for batch in workers.map(run, (1, 2)) for result in batch]
+    assert len({item["invoice_id"] for item in results}) == 1
+    assert all(item["status"] == "paid" for item in results)
+    with env.db.writer.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM subscription_invoices WHERE automatic_renewal_for IS NOT NULL")) == 1
+        assert db.scalar(text("SELECT count(*) FROM subscriptions WHERE closed_at IS NULL")) == 1

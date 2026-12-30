@@ -22,6 +22,7 @@ COMMANDS = (
     "subscription_owner_command(uuid, text, jsonb, text)",
     "subscription_record_denial(text, text, text)",
     "subscription_post_event(jsonb, text)",
+    "subscription_due_renewals(integer, text)",
 )
 
 
