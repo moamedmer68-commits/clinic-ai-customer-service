@@ -127,6 +127,9 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         os.getenv("CLINIC_DIRECTORY_ENABLED", "").strip().lower() == "true"
     )
     provider_discovery_enabled = os.getenv("PROVIDER_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    local_discovery_enabled = provider_discovery_enabled and (
+        os.getenv("LOCAL_DISCOVERY_ENABLED", "").strip().lower() == "true"
+    )
     doctor_inventory_enabled = clinic_directory_enabled and (
         os.getenv("DOCTOR_INVENTORY_ENABLED", "").strip().lower() == "true"
     )
@@ -154,6 +157,15 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
     )
     queue_updates_enabled = clinic_shift_enabled and patient_portal_enabled and (
         os.getenv("QUEUE_UPDATES_ENABLED", "").strip().lower() == "true"
+    )
+    delegated_access_enabled = (
+        patient_portal_enabled
+        and privacy_rights_enabled
+        and os.getenv("DELEGATED_ACCESS_ENABLED", "").strip().lower() == "true"
+    )
+    _favorites_flag = os.getenv("PATIENT_FAVORITES_ENABLED", "").strip().lower()
+    patient_favorites_enabled = patient_portal_enabled and (
+        _favorites_flag == "true" or (delegated_access_enabled and _favorites_flag != "false")
     )
     if workplace_enabled:
         from clinic_platform.tenancy.routes import redact_directory_access_logs, router as workplace_router, start_directory
@@ -187,6 +199,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.catalog.search import Catalog
 
         redact_catalog_access_logs()
+    if local_discovery_enabled:
+        from clinic_platform.local_discovery.routes import (
+            redact_local_discovery_access_logs,
+            router as local_discovery_router,
+        )
+        from clinic_platform.local_discovery.service import LocalDiscoveryService
+
+        redact_local_discovery_access_logs()
     if doctor_inventory_enabled:
         from clinic_platform.scheduling.routes import redact_schedule_access_logs, router as schedule_router
         from clinic_platform.scheduling.service import InventoryService
@@ -248,6 +268,15 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         from clinic_platform.messaging.service import QueueUpdatesService
 
         redact_queue_updates_access_logs()
+    if delegated_access_enabled or patient_favorites_enabled:
+        from clinic_platform.delegation.routes import (
+            delegation_router,
+            favorites_router,
+            redact_delegation_access_logs,
+        )
+        from clinic_platform.delegation.service import DelegationService
+
+        redact_delegation_access_logs()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -335,6 +364,14 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         app.state.queue_updates = (
             QueueUpdatesService(account.engine, account.trusted_origins)
             if queue_updates_enabled and account is not None else None
+        )
+        app.state.local_discovery = (
+            LocalDiscoveryService(account.engine, account.trusted_origins)
+            if local_discovery_enabled and account is not None else None
+        )
+        app.state.delegated_access = (
+            DelegationService(account.engine, account.trusted_origins)
+            if (delegated_access_enabled or patient_favorites_enabled) and account is not None else None
         )
         app.state.provider_catalog = None
         if provider_discovery_enabled and app.state.clinic_directory is not None:
@@ -440,6 +477,8 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(clinic_directory_router)
     if provider_discovery_enabled:
         api.include_router(catalog_router)
+    if local_discovery_enabled:
+        api.include_router(local_discovery_router)
     if doctor_inventory_enabled:
         api.include_router(schedule_router)
     if booking_authority_enabled:
@@ -458,6 +497,10 @@ def create_app(*, workplace_invite_notifier=None, provider_availability=None) ->
         api.include_router(assistant_router)
     if queue_updates_enabled:
         api.include_router(queue_updates_router)
+    if patient_favorites_enabled:
+        api.include_router(favorites_router)
+    if delegated_access_enabled:
+        api.include_router(delegation_router)
 
     # Public browser entry point: patient bearer authentication is mandatory here.
     # The legacy /execute route remains protected by the service API key middleware.

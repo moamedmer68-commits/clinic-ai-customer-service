@@ -1,0 +1,297 @@
+/* Feature 018 (PAT-03) delegation & favorites styles using .cd-shell tokens */
+.del-shell {
+  min-height: 100dvh;
+  background: var(--cd-canvas);
+  color: var(--cd-ink);
+  overflow-x: clip;
+}
+
+.del-topbar {
+  background: var(--cd-surface);
+  border-block-end: 1px solid var(--cd-rule);
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+}
+
+.del-topbar-inner {
+  max-width: 64rem;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.del-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.del-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--cd-target);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--cd-radius-control);
+  color: var(--cd-secondary);
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.del-nav a[aria-current="page"] {
+  background: var(--cd-selected);
+  color: var(--cd-action);
+  border-color: var(--cd-action);
+}
+
+.del-main {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding-block: 1.25rem 3rem;
+  padding-inline: 1rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.del-header {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.del-header h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  overflow-wrap: anywhere;
+}
+
+.del-subtitle {
+  margin: 0;
+  color: var(--cd-secondary);
+  max-width: 65ch;
+}
+
+.del-subject-banner {
+  background: var(--cd-selected);
+  border: 2px solid var(--cd-action);
+  border-inline-start-width: 6px;
+  border-radius: var(--cd-radius-sheet);
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.del-subject-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.del-subject-grid dt {
+  font-size: 0.85rem;
+  color: var(--cd-secondary);
+  font-weight: 600;
+}
+
+.del-subject-grid dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.del-card {
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-sheet);
+  padding: 1rem;
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+}
+
+.del-card h2,
+.del-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.del-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.del-item {
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.65rem;
+  background: var(--cd-canvas);
+  min-inline-size: 0;
+}
+
+.del-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.del-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid var(--cd-rule);
+  background: var(--cd-surface);
+}
+
+.del-badge[data-status="active"] {
+  border-color: var(--cd-action);
+  color: var(--cd-action);
+  background: var(--cd-selected);
+}
+
+.del-badge[data-status="revoked"],
+.del-badge[data-status="declined"],
+.del-badge[data-status="expired"] {
+  border-color: var(--cd-danger, #9b1c1c);
+  color: var(--cd-danger, #9b1c1c);
+}
+
+.del-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.del-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: var(--cd-target);
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-action);
+  color: var(--cd-action);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--cd-surface);
+}
+
+.del-meta {
+  margin: 0;
+  color: var(--cd-secondary);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.del-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.del-chip {
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-rule);
+  background: var(--cd-surface);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.del-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.del-form input,
+.del-form select {
+  width: 100%;
+  box-sizing: border-box;
+  min-block-size: var(--cd-target);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  background: var(--cd-surface);
+  color: var(--cd-ink);
+  font: inherit;
+}
+
+.del-checkbox-group {
+  border: 1px solid var(--cd-rule);
+  border-radius: var(--cd-radius-control);
+  padding: 0.75rem;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.del-checkbox-group legend {
+  font-weight: 600;
+  padding-inline: 0.35rem;
+}
+
+.del-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--cd-target);
+  cursor: pointer;
+}
+
+.del-alert {
+  padding: 0.85rem 1rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-danger, #9b1c1c);
+  background: var(--cd-surface);
+  color: var(--cd-ink);
+  font-weight: 600;
+}
+
+.del-notice {
+  padding: 0.85rem 1rem;
+  border-radius: var(--cd-radius-control);
+  border: 1px solid var(--cd-action);
+  background: var(--cd-selected);
+  color: var(--cd-ink);
+  font-weight: 600;
+}
+
+.del-receipt {
+  border: 2px solid var(--cd-action);
+  border-radius: var(--cd-radius-sheet);
+  padding: 1rem;
+  background: var(--cd-surface);
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (forced-colors: active) {
+  .del-subject-banner,
+  .del-card,
+  .del-item,
+  .del-badge,
+  .del-chip,
+  .del-alert,
+  .del-notice,
+  .del-receipt,
+  .del-link-btn {
+    border: 2px solid CanvasText;
+  }
+}
